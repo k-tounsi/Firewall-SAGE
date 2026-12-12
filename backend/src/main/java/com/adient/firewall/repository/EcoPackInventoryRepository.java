@@ -1,0 +1,440 @@
+package com.adient.firewall.repository;
+
+import jakarta.annotation.PostConstruct;
+import lombok.RequiredArgsConstructor;
+import org.springframework.context.annotation.DependsOn;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.stereotype.Repository;
+
+import java.sql.Date;
+import java.sql.PreparedStatement;
+import java.sql.Timestamp;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+
+@Repository
+@DependsOn("douchageRepository")
+@RequiredArgsConstructor
+public class EcoPackInventoryRepository {
+    private final JdbcTemplate db;
+
+    public record Inventory(long id, int quantity, String pn, String champ, String operator,
+                            String status, LocalDateTime createdAt, long progress, boolean quantityKnown,
+                            boolean started, long scanCount, String mode, String poste, String serialCode,
+                            long duplicateCount, boolean melange, String melangeRefs) {
+        public Inventory(long id, int quantity, String pn, String champ, String operator,
+                         String status, LocalDateTime createdAt, long progress) {
+            this(id, quantity, pn, champ, operator, status, createdAt, progress, true, true, progress,
+                    "CONNUE", null, null, 0, false, null);
+        }
+        public Inventory(long id, int quantity, String pn, String champ, String operator,
+                         String status, LocalDateTime createdAt, long progress, boolean quantityKnown) {
+            this(id, quantity, pn, champ, operator, status, createdAt, progress, quantityKnown, true, progress,
+                    quantityKnown ? "CONNUE" : "RAFALE", null, null, 0, false, null);
+        }
+    }
+    public record Piece(long id, long inventoryId, String label, String result,
+                        LocalDate pieceDate, LocalDateTime scannedAt, String operator, String indicator,
+                        long indicatorCount) {
+        public Piece(long id, long inventoryId, String label, String result,
+                     LocalDate pieceDate, LocalDateTime scannedAt, String operator) {
+            this(id, inventoryId, label, result, pieceDate, scannedAt, operator, null, 0);
+        }
+        public Piece(long id, long inventoryId, String label, String result,
+                     LocalDate pieceDate, LocalDateTime scannedAt, String operator, String indicator) {
+            this(id, inventoryId, label, result, pieceDate, scannedAt, operator, indicator, 0);
+        }
+    }
+
+    @PostConstruct
+    public void init() {
+        ensure("ECOPACK_INVENTORY", """
+                CREATE TABLE SYSTEM.ECOPACK_INVENTORY (
+                    ID NUMBER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+                    QUANTITY NUMBER(10) NOT NULL CHECK (QUANTITY > 0),
+                    PN VARCHAR2(128 CHAR), CHAMP VARCHAR2(12 CHAR),
+                    OPERATOR_NAME VARCHAR2(100 CHAR) NOT NULL,
+                    STATUS VARCHAR2(16 CHAR) DEFAULT 'EN_COURS' NOT NULL
+                        CHECK (STATUS IN ('EN_COURS','INCOMPLET','TERMINE')),
+                    CREATED_AT TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL
+                )
+                """);
+        ensureColumn("ECOPACK_INVENTORY", "QUANTITY_KNOWN",
+                "NUMBER(1) DEFAULT 1 NOT NULL CHECK (QUANTITY_KNOWN IN (0,1))");
+        ensureColumn("ECOPACK_INVENTORY", "DUPLICATE_PROGRESS",
+                "NUMBER(10) DEFAULT 0 NOT NULL");
+        ensureColumn("ECOPACK_INVENTORY", "STARTED",
+                "NUMBER(1) DEFAULT 1 NOT NULL CHECK (STARTED IN (0,1))");
+        ensureColumn("ECOPACK_INVENTORY", "SCAN_COUNT",
+                "NUMBER(10) DEFAULT 0 NOT NULL");
+        ensureColumn("ECOPACK_INVENTORY", "\"MODE\"",
+                "VARCHAR2(16 CHAR) DEFAULT 'CONNUE' NOT NULL");
+        ensureColumn("ECOPACK_INVENTORY", "POSTE",
+                "VARCHAR2(64 CHAR)");
+        ensureColumn("ECOPACK_INVENTORY", "SERIAL_CODE",
+                "VARCHAR2(128 CHAR)");
+        ensureColumn("ECOPACK_INVENTORY", "DOUBLON_COUNT",
+                "NUMBER(10) DEFAULT 0 NOT NULL");
+        ensureColumn("ECOPACK_INVENTORY", "MELANGE",
+                "NUMBER(1) DEFAULT 0 NOT NULL");
+        ensureColumn("ECOPACK_INVENTORY", "MELANGE_REFS",
+                "CLOB");
+        db.update("""
+                UPDATE SYSTEM.ECOPACK_INVENTORY i
+                SET SCAN_COUNT=(SELECT COUNT(*) FROM SYSTEM.ECOPACK_INVENTORY_SCAN s WHERE s.INVENTORY_ID=i.ID)
+                WHERE NVL(SCAN_COUNT,0)=0
+                """);
+        ensure("ECOPACK_INVENTORY_SCAN", """
+                CREATE TABLE SYSTEM.ECOPACK_INVENTORY_SCAN (
+                    ID NUMBER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+                    INVENTORY_ID NUMBER NOT NULL REFERENCES SYSTEM.ECOPACK_INVENTORY(ID),
+                    PN VARCHAR2(128 CHAR) NOT NULL,
+                    LABEL VARCHAR2(512 CHAR) NOT NULL,
+                    RESULT VARCHAR2(7 CHAR) NOT NULL CHECK (RESULT IN ('OK','NOK','MELANGE')),
+                    PIECE_DATE DATE, SCANNED_AT TIMESTAMP NOT NULL,
+                    OPERATOR_NAME VARCHAR2(100 CHAR) NOT NULL,
+                    CONSTRAINT UQ_ECOPACK_SCAN UNIQUE (PN, LABEL)
+                )
+                """);
+        ensureColumn("ECOPACK_INVENTORY_SCAN", "INDICATOR",
+                "VARCHAR2(16 CHAR)");
+        ensureColumn("ECOPACK_INVENTORY_SCAN", "INDICATOR_COUNT",
+                "NUMBER(10) DEFAULT 0 NOT NULL");
+        try {
+            db.execute("ALTER TABLE SYSTEM.ECOPACK_INVENTORY_SCAN DROP CONSTRAINT UQ_ECOPACK_SCAN");
+        } catch (RuntimeException ignored) {
+        }
+    }
+
+    private void ensure(String name, String ddl) {
+        Integer count = db.queryForObject("SELECT COUNT(*) FROM ALL_TABLES WHERE OWNER='SYSTEM' AND TABLE_NAME=?", Integer.class, name);
+        if (count == null) throw new IllegalStateException("Impossible de verifier les tables de l'inventaire.");
+        if (count == 0) db.execute(ddl);
+    }
+
+    private void ensureColumn(String table, String column, String definition) {
+        String searchColumn = column.replace("\"", "");
+        Integer count = db.queryForObject("""
+                SELECT COUNT(*) FROM ALL_TAB_COLUMNS
+                WHERE OWNER='SYSTEM' AND TABLE_NAME=? AND COLUMN_NAME=?
+                """, Integer.class, table, searchColumn);
+        if (count == null) throw new IllegalStateException("Impossible de verifier les colonnes de l'inventaire.");
+        if (count == 0) db.execute("ALTER TABLE SYSTEM." + table + " ADD (" + column + " " + definition + ")");
+    }
+
+    private static final String INVENTORY_SQL = """
+            SELECT i.ID,i.QUANTITY,i.PN,i.CHAMP,i.OPERATOR_NAME,i.STATUS,i.CREATED_AT,
+              i.QUANTITY_KNOWN,
+              NVL(i.SCAN_COUNT,0) PROGRESS,
+              NVL(i.STARTED,1),
+              NVL(i.SCAN_COUNT,0),
+              NVL(i."MODE",'CONNUE') MODE_VALUE,
+              i.POSTE,
+              i.SERIAL_CODE,
+              NVL(i.DOUBLON_COUNT,0) DOUBLON_COUNT,
+              NVL(i.MELANGE,0) MELANGE,
+              i.MELANGE_REFS
+            FROM SYSTEM.ECOPACK_INVENTORY i
+            """;
+    private static final RowMapper<Inventory> INVENTORY = (rs, row) -> new Inventory(
+            rs.getLong(1), rs.getInt(2), rs.getString(3), rs.getString(4),
+            rs.getString(5), rs.getString(6), rs.getTimestamp(7).toLocalDateTime(),
+            rs.getLong(9), rs.getInt(8) == 1,
+            rs.getInt(10) == 1, rs.getLong(11), rs.getString(12),
+            rs.getString(13), rs.getString(14), rs.getLong(15),
+            rs.getInt(16) == 1, rs.getString(17));
+    private static final RowMapper<Piece> PIECE = (rs, row) -> new Piece(
+            rs.getLong("ID"), rs.getLong("INVENTORY_ID"), rs.getString("LABEL"), rs.getString("RESULT"),
+            rs.getDate("PIECE_DATE") == null ? null : rs.getDate("PIECE_DATE").toLocalDate(),
+            rs.getTimestamp("SCANNED_AT").toLocalDateTime(), rs.getString("OPERATOR_NAME"),
+            rs.getString("INDICATOR"), rs.getLong("INDICATOR_COUNT"));
+
+    public long create(int quantity, String operator) {
+        GeneratedKeyHolder keys = new GeneratedKeyHolder();
+        db.update(connection -> {
+            PreparedStatement statement = connection.prepareStatement(
+                    "INSERT INTO SYSTEM.ECOPACK_INVENTORY (QUANTITY,OPERATOR_NAME,QUANTITY_KNOWN,STARTED,SCAN_COUNT,\"MODE\") VALUES (?,?,1,0,0,'CONNUE')", new String[]{"ID"});
+            statement.setInt(1, quantity);
+            statement.setString(2, operator);
+            return statement;
+        }, keys);
+        Number key = keys.getKey();
+        if (key == null) throw new IllegalStateException("Impossible de recuperer le numero du lot d'inventaire.");
+        return key.longValue();
+    }
+
+    public long create(String mode, Integer quantity, String pn, String champ, String serialCode,
+                       String poste, String operator) {
+        boolean known = "CONNUE".equalsIgnoreCase(mode);
+        int lotQuantity = known ? quantity : 1;
+        GeneratedKeyHolder keys = new GeneratedKeyHolder();
+        db.update(connection -> {
+            PreparedStatement statement = connection.prepareStatement("""
+                    INSERT INTO SYSTEM.ECOPACK_INVENTORY
+                    (QUANTITY,PN,CHAMP,OPERATOR_NAME,QUANTITY_KNOWN,STARTED,SCAN_COUNT,"MODE",POSTE,SERIAL_CODE)
+                    VALUES (?,?,?,?,?,1,0,?,?,?)
+                    """, new String[]{"ID"});
+            statement.setInt(1, lotQuantity);
+            statement.setString(2, pn);
+            statement.setString(3, champ);
+            statement.setString(4, operator);
+            statement.setInt(5, known ? 1 : 0);
+            statement.setString(6, known ? "CONNUE" : "RAFALE");
+            statement.setString(7, poste);
+            statement.setString(8, serialCode);
+            return statement;
+        }, keys);
+        Number key = keys.getKey();
+        if (key == null) throw new IllegalStateException("Impossible de creer le lot d'inventaire.");
+        return key.longValue();
+    }
+
+    public long createUnknown(String operator) {
+        GeneratedKeyHolder keys = new GeneratedKeyHolder();
+        db.update(connection -> {
+            PreparedStatement statement = connection.prepareStatement(
+                    "INSERT INTO SYSTEM.ECOPACK_INVENTORY (QUANTITY,OPERATOR_NAME,QUANTITY_KNOWN,STARTED,SCAN_COUNT,\"MODE\") VALUES (1,?,0,0,0,'RAFALE')", new String[]{"ID"});
+            statement.setString(1, operator);
+            return statement;
+        }, keys);
+        Number key = keys.getKey();
+        if (key == null) throw new IllegalStateException("Impossible de recuperer le numero du lot d'inventaire.");
+        return key.longValue();
+    }
+
+    public void closeUnknown(long id, int quantity) {
+        db.update("""
+                UPDATE SYSTEM.ECOPACK_INVENTORY
+                SET QUANTITY=?,QUANTITY_KNOWN=1,STATUS='TERMINE'
+                WHERE ID=?
+                """, quantity, id);
+    }
+
+    public Inventory find(long id) {
+        return db.queryForObject(INVENTORY_SQL + " WHERE i.ID=?", INVENTORY, id);
+    }
+
+    public void lock(long id) {
+        db.queryForObject("SELECT ID FROM SYSTEM.ECOPACK_INVENTORY WHERE ID=? FOR UPDATE", Long.class, id);
+    }
+
+    public List<Inventory> list(int page) {
+        return db.query(INVENTORY_SQL + " ORDER BY i.ID DESC OFFSET ? ROWS FETCH NEXT 50 ROWS ONLY",
+                INVENTORY, (page - 1L) * 50);
+    }
+
+    public long count() {
+        Long count = db.queryForObject("SELECT COUNT(*) FROM SYSTEM.ECOPACK_INVENTORY", Long.class);
+        if (count == null) throw new IllegalStateException("Impossible de compter les inventaires.");
+        return count;
+    }
+
+    public List<Piece> pieces(long id, int page) {
+        return db.query("""
+                SELECT ID, INVENTORY_ID, LABEL, RESULT, PIECE_DATE, SCANNED_AT, OPERATOR_NAME, INDICATOR, INDICATOR_COUNT
+                FROM SYSTEM.ECOPACK_INVENTORY_SCAN WHERE INVENTORY_ID=? ORDER BY ID DESC
+                OFFSET ? ROWS FETCH NEXT 50 ROWS ONLY
+                """, PIECE, id, (page - 1L) * 50);
+    }
+
+    public long pieceCount(long id) {
+        Long count = db.queryForObject("SELECT COUNT(*) FROM SYSTEM.ECOPACK_INVENTORY_SCAN WHERE INVENTORY_ID=?",
+                Long.class, id);
+        if (count == null) throw new IllegalStateException("Impossible de compter les scans.");
+        return count;
+    }
+
+    public Optional<Piece> duplicate(String pn, String label) {
+        return db.query("""
+                SELECT ID, INVENTORY_ID, LABEL, RESULT, PIECE_DATE, SCANNED_AT, OPERATOR_NAME, INDICATOR, INDICATOR_COUNT
+                FROM SYSTEM.ECOPACK_INVENTORY_SCAN
+                WHERE PN=? AND (
+                    UPPER(LABEL)=UPPER(?)
+                    OR (UPPER(?) LIKE 'P%' AND UPPER(LABEL)=UPPER(SUBSTR(?,2)))
+                    OR (UPPER(LABEL) LIKE 'P%' AND UPPER(SUBSTR(LABEL,2))=UPPER(?))
+                ) ORDER BY ID
+                """, PIECE, pn, label, label, label, label).stream().findFirst();
+    }
+
+    public Optional<Piece> duplicateInInventory(long inventoryId, String label) {
+        return db.query("""
+                SELECT ID,INVENTORY_ID,LABEL,RESULT,PIECE_DATE,SCANNED_AT,OPERATOR_NAME,INDICATOR,INDICATOR_COUNT
+                FROM SYSTEM.ECOPACK_INVENTORY_SCAN
+                WHERE INVENTORY_ID=? AND UPPER(LABEL)=UPPER(?)
+                ORDER BY ID FETCH FIRST 1 ROW ONLY
+                """, PIECE, inventoryId, label).stream().findFirst();
+    }
+
+    public boolean serialUsed(String serialCode) {
+        Integer count = db.queryForObject("""
+                SELECT COUNT(*) FROM SYSTEM.ECOPACK_INVENTORY
+                WHERE UPPER(NVL(SERIAL_CODE,''))=UPPER(?)
+                """, Integer.class, serialCode);
+        return count != null && count > 0;
+    }
+
+    public boolean serialUsedExcluding(long inventoryId, String serialCode) {
+        Integer count = db.queryForObject("""
+                SELECT COUNT(*) FROM SYSTEM.ECOPACK_INVENTORY
+                WHERE ID<>? AND UPPER(NVL(SERIAL_CODE,''))=UPPER(?)
+                """, Integer.class, inventoryId, serialCode);
+        return count != null && count > 0;
+    }
+
+    public void setReference(long id, String pn, String champ) {
+        db.update("UPDATE SYSTEM.ECOPACK_INVENTORY SET PN=?,CHAMP=? WHERE ID=?", pn, champ, id);
+    }
+
+    public void setSessionDetails(long id, String mode, Integer quantity, String pn, String champ,
+                                  String serialCode, String poste) {
+        db.update("""
+                UPDATE SYSTEM.ECOPACK_INVENTORY
+                SET "MODE"=?,QUANTITY=?,QUANTITY_KNOWN=?,PN=?,CHAMP=?,SERIAL_CODE=?,POSTE=?,
+                    STATUS='EN_COURS',STARTED=1
+                WHERE ID=? AND NVL(SCAN_COUNT,0)=0
+                """, mode, quantity == null ? 1 : quantity,
+                "CONNUE".equalsIgnoreCase(mode) ? 1 : 0,
+                pn, champ, serialCode, poste, id);
+    }
+
+    public void setSerialCode(long id, String serialCode) {
+        db.update("UPDATE SYSTEM.ECOPACK_INVENTORY SET SERIAL_CODE=? WHERE ID=?", serialCode, id);
+    }
+
+    public void setStatus(long id, String status) {
+        db.update("UPDATE SYSTEM.ECOPACK_INVENTORY SET STATUS=? WHERE ID=?", status, id);
+    }
+
+    public void start(long id) {
+        db.update("""
+                UPDATE SYSTEM.ECOPACK_INVENTORY
+                SET STARTED=1,STATUS='EN_COURS'
+                WHERE ID=? AND NVL(STATUS,'EN_COURS')<> 'TERMINE'
+                """, id);
+    }
+
+    public long finish(long id) {
+        Long count = db.queryForObject("SELECT NVL(SCAN_COUNT,0) FROM SYSTEM.ECOPACK_INVENTORY WHERE ID=?", Long.class, id);
+        long scanCount = count == null ? 0L : count;
+        if (scanCount < 1) throw new IllegalArgumentException("Aucun code-barres n’a encore été scanné.");
+        db.update("""
+                UPDATE SYSTEM.ECOPACK_INVENTORY
+                SET QUANTITY=?,QUANTITY_KNOWN=1,STATUS='TERMINE'
+                WHERE ID=?
+                """, (int) Math.min(scanCount, 2147483647L), id);
+        return scanCount;
+    }
+
+    public void incrementScanCount(long id) {
+        db.update("""
+                UPDATE SYSTEM.ECOPACK_INVENTORY
+                SET SCAN_COUNT=NVL(SCAN_COUNT,0)+1
+                WHERE ID=?
+                """, id);
+    }
+
+    public void insert(long id, String pn, String label, String result, LocalDate pieceDate, String operator) {
+        insert(id, pn, label, result, pieceDate, operator, null);
+    }
+
+    public void insert(long id, String pn, String label, String result, LocalDate pieceDate, String operator, String indicator) {
+        db.update("""
+                INSERT INTO SYSTEM.ECOPACK_INVENTORY_SCAN
+                (INVENTORY_ID,PN,LABEL,RESULT,PIECE_DATE,SCANNED_AT,OPERATOR_NAME,INDICATOR,INDICATOR_COUNT)
+                VALUES (?,?,?,?,?,?,?,?,?)
+                """, id, pn, label, result, pieceDate == null ? null : Date.valueOf(pieceDate),
+                LocalDateTime.now(com.adient.firewall.service.impl.DouchageRules.ZONE), operator, indicator,
+                "MELANGE".equals(indicator) ? 1 : 0);
+        incrementScanCount(id);
+    }
+
+    public void markIndicator(String pn, String label, String indicator, String operator) {
+        db.update("""
+                UPDATE SYSTEM.ECOPACK_INVENTORY_SCAN
+                SET INDICATOR=?,INDICATOR_COUNT=NVL(INDICATOR_COUNT,0)+1,SCANNED_AT=?,OPERATOR_NAME=?
+                WHERE PN=? AND LABEL=?
+                """, indicator, Timestamp.valueOf(LocalDateTime.now(com.adient.firewall.service.impl.DouchageRules.ZONE)),
+                operator, pn, label);
+    }
+
+    public void confirmDuplicate(long inventoryId, String pn, String label, String operator) {
+        db.update("""
+                UPDATE SYSTEM.ECOPACK_INVENTORY
+                SET DUPLICATE_PROGRESS=NVL(DUPLICATE_PROGRESS,0)+1
+                WHERE ID=?
+                """, inventoryId);
+
+        var existing = duplicate(pn, label);
+        if (existing.isPresent()) {
+            markIndicator(pn, existing.get().label(), "DOUBLON", operator);
+        }
+    }
+
+    public void recalculateIndicators(long id) {
+        Long duplicateCount = db.queryForObject("""
+                SELECT COUNT(*) FROM SYSTEM.ECOPACK_INVENTORY_SCAN
+                WHERE INVENTORY_ID=? AND INDICATOR='DOUBLON'
+                """, Long.class, id);
+        if (duplicateCount == null) duplicateCount = 0L;
+
+        List<String> refs = db.queryForList("""
+                SELECT PN FROM SYSTEM.ECOPACK_INVENTORY_SCAN
+                WHERE INVENTORY_ID=? AND PN IS NOT NULL
+                GROUP BY PN ORDER BY PN
+                """, String.class, id);
+        boolean melange = refs.size() > 1;
+        String melangeRefs = null;
+        if (melange) {
+            List<String> parts = db.query("""
+                    SELECT PN || ' (' || COUNT(*) || ' pcs)' AS REF_COUNT
+                    FROM SYSTEM.ECOPACK_INVENTORY_SCAN
+                    WHERE INVENTORY_ID=? AND PN IS NOT NULL
+                    GROUP BY PN ORDER BY PN
+                    """, (rs, row) -> rs.getString("REF_COUNT"), id);
+            melangeRefs = String.join(", ", parts);
+        }
+
+        db.update("""
+                UPDATE SYSTEM.ECOPACK_INVENTORY
+                SET DOUBLON_COUNT=?,MELANGE=?,MELANGE_REFS=?,DUPLICATE_PROGRESS=?
+                WHERE ID=?
+                """, duplicateCount, melange ? 1 : 0, melangeRefs, duplicateCount, id);
+    }
+
+    public void cancelLast(long id) {
+        List<Piece> last = db.query("""
+                SELECT ID,INVENTORY_ID,LABEL,RESULT,PIECE_DATE,SCANNED_AT,OPERATOR_NAME,INDICATOR,INDICATOR_COUNT
+                FROM SYSTEM.ECOPACK_INVENTORY_SCAN
+                WHERE INVENTORY_ID=? ORDER BY ID DESC FETCH FIRST 1 ROW ONLY
+                """, PIECE, id);
+        if (last.isEmpty()) throw new IllegalArgumentException("Aucun scan à annuler.");
+        db.update("DELETE FROM SYSTEM.ECOPACK_INVENTORY_SCAN WHERE ID=?", last.get(0).id());
+        db.update("""
+                UPDATE SYSTEM.ECOPACK_INVENTORY
+                SET SCAN_COUNT=CASE WHEN NVL(SCAN_COUNT,0)>0 THEN SCAN_COUNT-1 ELSE 0 END,
+                    STATUS=CASE WHEN STATUS='TERMINE' THEN 'EN_COURS' ELSE STATUS END
+                WHERE ID=?
+                """, id);
+        recalculateIndicators(id);
+    }
+
+    public void clearScans(long id) {
+        db.update("DELETE FROM SYSTEM.ECOPACK_INVENTORY_SCAN WHERE INVENTORY_ID=?", id);
+        db.update("""
+                UPDATE SYSTEM.ECOPACK_INVENTORY
+                SET PN=NULL,CHAMP=NULL,STATUS='EN_COURS',STARTED=0,SCAN_COUNT=0,DUPLICATE_PROGRESS=0,
+                    DOUBLON_COUNT=0,MELANGE=0,MELANGE_REFS=NULL
+                WHERE ID=?
+                """, id);
+    }
+
+    public void clearAll() {
+        db.update("DELETE FROM SYSTEM.ECOPACK_INVENTORY_SCAN");
+        db.update("DELETE FROM SYSTEM.ECOPACK_INVENTORY");
+    }
+}

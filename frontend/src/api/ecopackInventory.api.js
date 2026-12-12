@@ -1,0 +1,21 @@
+import http, { unwrap } from '../utils/api.js'
+
+const base = '/douchage/inventaire-ecopacks'
+export const ecoPackInventoryApi = {
+  list: page => http.get(base, { params: { page } }).then(unwrap),
+  detail: (id, page = 1) => http.get(`${base}/${id}`, { params: { page } }).then(unwrap),
+  create: payload => http.post(base, payload).then(unwrap),
+  changeMode: (id, payload) => http.put(`${base}/${id}/mode`, payload).then(unwrap),
+  close: id => http.post(`${base}/${id}/close`).then(unwrap),
+  finish: id => http.post(`${base}/${id}/finish`).then(unwrap),
+  cancelLast: id => http.post(`${base}/${id}/scans/last/cancel`).then(unwrap),
+  print: (id, printerId) => http.post(`${base}/${id}/print`, null, {
+    params: printerId ? { printerId } : undefined,
+  }).then(unwrap),
+  clearScans: id => http.delete(`${base}/${id}/scans`).then(unwrap),
+  clearAll: () => http.delete(`${base}/all`).then(unwrap),
+  scan: (id, label, confirmDuplicate = false) =>
+    http.post(`${base}/${id}/scans`, { label, confirmDuplicate }).then(unwrap),
+  incomplete: id => http.post(`${base}/${id}/incomplete`).then(unwrap),
+  resume: id => http.post(`${base}/${id}/resume`).then(unwrap),
+}

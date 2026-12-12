@@ -1,0 +1,33 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { classifyGaliaCodes, validateGalia } from './galiaSimulator.js'
+
+const type = { projet: 'SK316_7', ligne: 'RSC60%+40%/CP60-40', version: 'SUITE LEATHER' }
+const values = { pn: 'P11261675N502', quantity: 'Q40', container: '260155305', typeIndex: '' }
+const api = {
+  prepare: async () => ({ pnGalia: values.pn, types: [type] }),
+  contenant: async () => ({ numeroContenant: 'S260155305', lotAReprendre: null }),
+}
+
+test('classifies barcodes without silently choosing ambiguous values', () => {
+  assert.deepEqual(classifyGaliaCodes(['P11261675N502', 'Q40', 'S260155305', 'Q50', 'Q40']).quantity, ['Q40', 'Q50'])
+})
+
+test('validates a GALIA without creating a lot', async () => {
+  const result = await validateGalia(values, api)
+  assert.equal(result.status, 'OK')
+  assert.equal(result.quantity, 40)
+  assert.equal(result.container, 'S260155305')
+})
+
+test('reports invalid fields and unavailable services separately', async () => {
+  assert.equal((await validateGalia({ ...values, quantity: 'Q0' }, api)).status, 'NOK')
+  assert.equal((await validateGalia(values, { ...api, prepare: async () => { throw new Error('network') } })).status, 'INDISPONIBLE')
+})
+
+test('requires a choice for multiple types and preserves the resumed quantity', async () => {
+  const multiple = { ...api, prepare: async () => ({ pnGalia: values.pn, types: [type, { ...type, ligne: 'OTHER' }] }) }
+  assert.equal((await validateGalia(values, multiple)).status, 'CHOIX')
+  const resumed = { ...api, contenant: async () => ({ numeroContenant: 'S260155305', lotAReprendre: { ...type, quantite: 25 } }) }
+  assert.equal((await validateGalia(values, resumed)).quantity, 25)
+})

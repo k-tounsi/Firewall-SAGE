@@ -1,0 +1,25 @@
+.dmc-progress-card {
+  background: #fff;
+  border: 1px solid #e8edf5;
+  border-radius: 14px;
+  padding: 20px 22px;
+}
+
+.dmc-progress-header, .dmc-progress-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.dmc-progress-header { justify-content: space-between; }
+.dmc-progress-header h3 { margin: 0; color: #1e293b; }
+.dmc-progress-header p, .dmc-progress-meta { color: #64748b; font-size: 12px; }
+.dmc-progress-controls select, .dmc-progress-controls button { padding: 8px 12px; font: inherit; border-radius: 8px; }
+.dmc-progress-controls select { border: 1px solid #e2e8f0; background: #fff; }
+.dmc-progress-controls button { border: 0; background: #166534; color: #fff; cursor: pointer; }
+.dmc-progress-error { color: #b91c1c; }
+.dmc-progress-table-wrap { overflow-x: auto; }
+.dmc-progress-table { width: 100%; border-collapse: collapse; }
+.dmc-progress-table th, .dmc-progress-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #e8edf5; }
+.dmc-progress-table th { background: #f8fafc; color: #64748b; }

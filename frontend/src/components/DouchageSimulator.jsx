@@ -1,0 +1,350 @@
+import { useEffect, useRef, useState } from 'react'
+import { douchageApi } from '../api/douchage.api.js'
+import { readGaliaImage } from '../utils/galiaImage.js'
+import { classifyGaliaCodes, validateGalia } from '../utils/galiaSimulator.js'
+import { readGaliaExcel } from '../utils/galiaExcelSimulator.js'
+import { saveGaliaExcelDecision } from '../utils/galiaExcelDecision.js'
+
+const emptyValues = { pn: '', quantity: '', container: '', typeIndex: '' }
+const labels = { pn: 'PN GALIA (P)', quantity: 'Quantité (Q)', container: 'Contenant (S/M)' }
+
+export default function DouchageSimulator() {
+  const [values, setValues] = useState(emptyValues)
+  const [candidates, setCandidates] = useState({})
+  const [imageUrl, setImageUrl] = useState('')
+  const [reading, setReading] = useState(false)
+  const [checking, setChecking] = useState(false)
+  const [message, setMessage] = useState('')
+  const [result, setResult] = useState(null)
+  const [types, setTypes] = useState([])
+  const [section, setSection] = useState('galia')
+  const [excelRows, setExcelRows] = useState([])
+  const [excelBusy, setExcelBusy] = useState(false)
+  const [excelMessage, setExcelMessage] = useState('')
+  const [excelFile, setExcelFile] = useState(null)
+  const [decisionResult, setDecisionResult] = useState(null)
+  const [existingLotAction, setExistingLotAction] = useState('skip')
+  const [importProgress, setImportProgress] = useState(null)
+  const [importReport, setImportReport] = useState(null)
+  const currentRead = useRef(0)
+  const dialog = useRef(null)
+
+  useEffect(() => () => { if (imageUrl) URL.revokeObjectURL(imageUrl) }, [imageUrl])
+  useEffect(() => () => { currentRead.current++ }, [])
+  useEffect(() => {
+    if (result && dialog.current && !dialog.current.open) dialog.current.showModal()
+  }, [result])
+
+  async function loadImage(event) {
+    const file = event.target.files?.[0]
+    if (!file) return
+    const readId = ++currentRead.current
+    setImageUrl(URL.createObjectURL(file))
+    setValues(emptyValues)
+    setTypes([])
+    setCandidates({})
+    setResult(null)
+    setMessage('')
+    setReading(true)
+    try {
+      const found = classifyGaliaCodes(await readGaliaImage(file))
+      if (readId !== currentRead.current) return
+      setCandidates(found)
+      const detected = { pn: found.pn.length === 1 ? found.pn[0] : '', quantity: found.quantity.length === 1 ? found.quantity[0] : '',
+        container: found.container.length === 1 ? found.container[0] : '', typeIndex: '' }
+      setValues(detected)
+      if (!found.pn.length || !found.quantity.length || !found.container.length) {
+        setMessage('Certains codes n’ont pas pu être lus. Vérifiez la photo ou saisissez les valeurs manquantes.')
+        setResult({ status: 'INCOMPLET', issues: ['Vérifiez que les codes P, Q et S/M sont visibles et nets sur la photo.', 'Saisissez les valeurs non lues, puis relancez la vérification.'] })
+      } else if (Object.values(found).some(items => items.length > 1)) {
+        setMessage('Plusieurs codes correspondent : choisissez les valeurs de cette étiquette.')
+        setResult({ status: 'INCOMPLET', issues: ['Plusieurs codes ont été détectés.', 'Choisissez les valeurs de cette étiquette, puis relancez la vérification.'] })
+      } else {
+        const outcome = await validateGalia(detected, douchageApi)
+        if (readId !== currentRead.current) return
+        setTypes(outcome.types || [])
+        setResult(outcome)
+      }
+    } catch (error) {
+      if (readId === currentRead.current) setMessage(error.message || 'Image illisible. Essayez une photo plus nette.')
+    } finally {
+      if (readId === currentRead.current) setReading(false)
+      event.target.value = ''
+    }
+  }
+
+  async function verify(event) {
+    event.preventDefault()
+    setChecking(true)
+    try {
+      const outcome = await validateGalia(values, douchageApi)
+      setTypes(outcome.types || [])
+      setResult(outcome)
+    } finally {
+      setChecking(false)
+    }
+  }
+
+  function update(key, value) {
+    setValues(previous => ({ ...previous, [key]: value, ...(key === 'pn' ? { typeIndex: '' } : {}) }))
+    if (key === 'pn') setTypes([])
+  }
+
+  async function recordExcelDecision(decision) {
+    if (!excelFile || !excelRows.length) return
+    setExcelBusy(true)
+    try {
+      const saved = await saveGaliaExcelDecision(excelFile, decision, excelRows)
+      setDecisionResult(saved)
+    } catch (error) {
+      setExcelMessage(error.message || 'Impossible d’enregistrer la décision dans le fichier Excel.')
+    } finally {
+      setExcelBusy(false)
+    }
+  }
+
+  async function importLotsIntoApplication() {
+    if (!excelRows.length) return
+    const sheets = new Set(excelRows.map(row => row.sheet))
+    const mode = existingLotAction === 'reuse' ? 'reprendre les contenants existants' : 'ignorer les contenants existants'
+    if (!window.confirm(`Importer ${sheets.size} feuille(s) en un lot par feuille ? Action : ${mode}. Les coiffes déjà présentes seront conservées sans doublon.`)) return
+    const groups = new Map()
+    for (const row of excelRows) {
+      if (!groups.has(row.sheet)) groups.set(row.sheet, { lot: null, coiffes: [] })
+      const group = groups.get(row.sheet)
+      if (row.kind === 'Lot') group.lot = row
+      if (row.kind === 'Coiffe') group.coiffes.push(row)
+    }
+
+    setExcelBusy(true)
+    setImportProgress({ created: 0, resumed: 0, skipped: 0, scanned: 0, current: 0, total: groups.size })
+    setImportReport(null)
+    const report = { created: 0, resumed: 0, skipped: 0, scanned: 0, duplicates: 0, errors: [] }
+    let index = 0
+    try {
+      for (const [sheet, group] of groups) {
+        index++
+        setImportProgress({ ...report, current: index, total: groups.size })
+        const lotRow = group.lot
+        if (!lotRow?.pn || !lotRow.quantity || !lotRow.container) {
+          report.skipped++
+          report.errors.push(`${sheet}: lot P/Q/S/M incomplet.`)
+          continue
+        }
+        const quantity = Number(String(lotRow.quantity).replace(/^Q/i, '').trim())
+        if (!Number.isInteger(quantity) || quantity < 1) {
+          report.skipped++
+          report.errors.push(`${sheet}: quantité invalide.`)
+          continue
+        }
+        let preparation
+        try {
+          preparation = await douchageApi.prepare(lotRow.pn)
+        } catch (error) {
+          report.skipped++
+          report.errors.push(`${sheet}: ${error.response?.data?.error || error.message}`)
+          continue
+        }
+        if (preparation.types.length !== 1) {
+          report.skipped++
+          report.errors.push(`${sheet}: choisissez manuellement sa correspondance dans le catalogue.`)
+          continue
+        }
+        const type = preparation.types[0]
+        let lot
+        try {
+          const resolved = await douchageApi.contenant(preparation.pnGalia, lotRow.container)
+          if (resolved.lotAReprendre) {
+            if (existingLotAction === 'reuse') {
+              lot = await douchageApi.resumeLot(resolved.lotAReprendre.id)
+              report.resumed++
+            } else {
+              report.skipped++
+              continue
+            }
+          } else {
+            lot = await douchageApi.startLot({
+              pnGalia: preparation.pnGalia,
+              quantite: quantity,
+              projet: type.projet,
+              ligne: type.ligne || 'Sans ligne',
+              version: type.version || 'Sans version',
+              repriseLotId: null,
+              numeroContenant: resolved.numeroContenant,
+            })
+            report.created++
+          }
+        } catch (error) {
+          report.skipped++
+          report.errors.push(`${sheet}: ${error.response?.data?.error || error.message}`)
+          continue
+        }
+
+        for (const coiffe of group.coiffes) {
+          if (!coiffe.coiffe) continue
+          try {
+            const scanResult = await douchageApi.scan(lot, coiffe.coiffe, false)
+            if (scanResult.doublon) report.duplicates++
+            else report.scanned++
+          } catch (error) {
+            if (!String(error.response?.data?.error || error.message).includes('doublon')) {
+              report.errors.push(`${sheet}: scan ${coiffe.coiffe} refusé.`)
+            }
+          }
+        }
+      }
+      setImportReport(report)
+      setDecisionResult({ stampedName: 'Lots et coiffes importés dans la base', now: new Date().toLocaleString('fr-FR', { timeZone: 'Africa/Tunis' }), validated: true, importReport: report })
+    } finally {
+      setExcelBusy(false)
+    }
+  }
+
+  async function importExcel(event) {
+    const file = event.target.files?.[0]
+    if (!file) return
+    setExcelBusy(true)
+    setExcelMessage('')
+    setExcelRows([])
+    setExcelFile(file)
+    try {
+      const sourceRows = await readGaliaExcel(file)
+      const diagnosed = []
+      for (const row of sourceRows) {
+        if (row.pn || row.quantity || row.container) {
+          const outcome = await validateGalia({ pn: row.pn, quantity: row.quantity, container: row.container, typeIndex: '' }, douchageApi)
+          diagnosed.push({ ...row, kind: 'Lot', status: outcome.status, details: outcome.status === 'OK'
+            ? `${outcome.type.projet} / ${outcome.type.ligne || 'Sans ligne'} / ${outcome.type.version || 'Sans version'} ; Q${outcome.quantity} ; ${outcome.container}`
+            : outcome.issues?.join(' ') || 'Contrôle NOK.' })
+        } else {
+          const status = row.coiffe.length >= 18 ? 'OK' : 'NOK'
+          diagnosed.push({ ...row, kind: 'Coiffe', status, details: status === 'OK'
+            ? 'Scan brut suffisamment complet pour être analysé.'
+            : 'Scan brut incomplet ou illisible : vérifiez le code pièce.' })
+        }
+      }
+      setExcelRows(diagnosed)
+      setExcelMessage(`${diagnosed.length} ligne(s) analysée(s). Aucun lot ni coiffe n’a été importé.`)
+    } catch (error) {
+      setExcelMessage(error.response?.data?.error || error.message || 'Import impossible.')
+    } finally {
+      setExcelBusy(false)
+      event.target.value = ''
+    }
+  }
+
+  return <section className="douchage-simulator">
+    <div className="douchage-simulator-heading">
+      <div>
+        <span className="douchage-simulator-eyebrow">Contrôle préparatoire</span>
+        <h3>Simulateur</h3>
+      </div>
+      <div className="douchage-simulator-sections" role="tablist" aria-label="Sections du simulateur">
+        <button type="button" role="tab" aria-selected={section === 'galia'} className={section === 'galia' ? 'active' : ''} onClick={() => setSection('galia')}>
+          <span>1</span> Simulateur GALIA
+        </button>
+        <button type="button" role="tab" aria-selected={section === 'excel'} className={section === 'excel' ? 'active' : ''} onClick={() => setSection('excel')}>
+          <span>2</span> Lots / coiffes Excel
+        </button>
+      </div>
+    </div>
+    {section === 'galia' && <div className="douchage-simulator-layout">
+      <div className="douchage-simulator-panel douchage-simulator-image-panel">
+        <div className="douchage-simulator-panel-heading">
+          <span className="douchage-simulator-step">Étape 1</span>
+          <h4>Photo de l’étiquette</h4>
+        </div>
+        <div className="douchage-simulator-image">
+        <label className="btn btn-outline" htmlFor="galia-simulator-image">Importer une image</label>
+        <input id="galia-simulator-image" className="douchage-simulator-file" type="file" accept="image/*" disabled={reading || checking} onChange={loadImage} />
+        {imageUrl && <img src={imageUrl} alt="Étiquette GALIA importée" />}
+        {!imageUrl && <div className="douchage-simulator-dropzone">Importer une photo nette des codes P, Q et S/M</div>}
+        </div>
+      </div>
+      <form className="douchage-simulator-panel douchage-simulator-form" onSubmit={verify}>
+        <div className="douchage-simulator-panel-heading">
+          <span className="douchage-simulator-step">Étape 2</span>
+          <h4>Vérification des codes</h4>
+        </div>
+        {Object.keys(labels).map(key => <label key={key}>{labels[key]}
+          <input className="form-input" value={values[key]} maxLength={128} disabled={reading || checking}
+            onChange={event => update(key, event.target.value)} list={`galia-candidates-${key}`} autoComplete="off" />
+          <datalist id={`galia-candidates-${key}`}>{(candidates[key] || []).map(code => <option key={code} value={code} />)}</datalist>
+        </label>)}
+        {types.length > 1 && <label>Correspondance
+          <select className="form-select" value={values.typeIndex} onChange={event => update('typeIndex', event.target.value)}>
+            <option value="">Choisir le type</option>
+            {types.map((type, index) => <option key={`${type.projet}-${type.ligne}-${type.version}`} value={String(index)}>{type.projet} / {type.ligne || 'Sans ligne'} / {type.version || 'Sans version'}</option>)}
+          </select>
+        </label>}
+        {reading && <p role="status">Lecture de l’image…</p>}
+        {message && <p className="douchage-notice" role="status">{message}</p>}
+        <button type="submit" className="btn btn-primary douchage-simulator-submit" disabled={reading || checking}>{checking ? 'Vérification…' : 'Vérifier la GALIA'}</button>
+      </form>
+    </div>}
+    {section === 'excel' && <div className="douchage-simulator-excel">
+      <div className="douchage-simulator-excel-heading">
+        <div>
+          <span className="douchage-simulator-step">Import diagnostique</span>
+          <h4>Lots ou coiffes depuis Excel</h4>
+        </div>
+        <p>Colonnes reconnues : <strong>PN GALIA</strong>, <strong>Quantité Q</strong>, <strong>Contenant S/M</strong>, <strong>Scan brut / Coiffe</strong>, <strong>Projet</strong>, <strong>Ligne</strong> et <strong>Version</strong>.</p>
+      </div>
+      <label className="btn btn-outline" htmlFor="galia-simulator-excel">Choisir un fichier Excel</label>
+      <input id="galia-simulator-excel" className="douchage-simulator-file" type="file" accept=".xlsx" disabled={excelBusy} onChange={importExcel} />
+      {excelBusy && <p role="status">Analyse du fichier…</p>}
+      {excelMessage && <p className="douchage-notice" role="status">{excelMessage}</p>}
+      {excelRows.length > 0 && <>
+      <div className="douchage-simulator-import-options">
+        <fieldset>
+          <legend>Contenants déjà enregistrés</legend>
+          <label><input type="radio" name="existing-lot-action" value="skip" checked={existingLotAction === 'skip'} onChange={() => setExistingLotAction('skip')} /> Ignorer ces lots</label>
+          <label><input type="radio" name="existing-lot-action" value="reuse" checked={existingLotAction === 'reuse'} onChange={() => setExistingLotAction('reuse')} /> Reprendre le lot existant</label>
+        </fieldset>
+      </div>
+      {importProgress && <p role="status">Import : {importProgress.current} / {importProgress.total} feuilles — {importProgress.created} créés — {importProgress.resumed} repris — {importProgress.scanned} coiffes analysées.</p>}
+      {importReport && <p className="douchage-notice">Résumé : {importReport.created} lots créés, {importReport.resumed} lots repris, {importReport.skipped} ignorés, {importReport.scanned} coiffes ajoutées, {importReport.duplicates} déjà présentes, {importReport.errors.length} erreur(s).</p>}
+      <div className="douchage-simulator-validation-actions">
+        <button type="button" className="btn btn-primary" disabled={excelBusy} onClick={importLotsIntoApplication}>Importer dans les lots</button>
+        <button type="button" className="btn btn-danger" disabled={excelBusy} onClick={() => recordExcelDecision('NON_VALIDER')}>Ne pas importer</button>
+      </div>
+      <div className="table-wrapper"><table className="data-table douchage-simulator-excel-table">
+        <thead><tr><th>Feuille</th><th>Ligne</th><th>Type</th><th>Valeurs</th><th>Résultat</th><th>Détail / Correctif</th></tr></thead>
+        <tbody>{excelRows.map((row, index) => <tr key={`${row.sheet}-${row.line}-${index}`}>
+          <td>{row.sheet}</td><td>{row.line}</td><td>{row.kind}</td>
+          <td>{row.pn || row.coiffe || '—'}{row.quantity ? ` / ${row.quantity}` : ''}{row.container ? ` / ${row.container}` : ''}</td>
+          <td><span className={`douchage-badge ${row.status === 'OK' ? 'ok' : 'nok'}`}>{row.status}</span></td>
+          <td>{row.details}</td>
+        </tr>)}</tbody>
+      </table></div>
+      </>}
+    </div>}
+    {decisionResult && <dialog open className="douchage-simulator-dialog douchage-simulator-success" aria-labelledby="excel-success-title">
+      <header className="ok"><h3 id="excel-success-title">Import terminé</h3></header>
+      <div className="douchage-simulator-result">
+        <p><strong>{decisionResult.importReport ? 'IMPORT RÉALISÉ' : decisionResult.validated ? 'VALIDÉ' : 'NON VALIDÉ'}</strong></p>
+        <p>Date et heure : <strong>{decisionResult.now}</strong></p>
+        {decisionResult.importReport && <>
+          <p>Lots créés : <strong>{decisionResult.importReport.created}</strong></p>
+          <p>Lots repris : <strong>{decisionResult.importReport.resumed}</strong></p>
+          <p>Lots ignorés : <strong>{decisionResult.importReport.skipped}</strong></p>
+          <p>Coiffes ajoutées : <strong>{decisionResult.importReport.scanned}</strong></p>
+          <p>Coiffes déjà présentes : <strong>{decisionResult.importReport.duplicates}</strong></p>
+        </>}
+        {!decisionResult.importReport && <p>Fichier téléchargé : <strong>{decisionResult.stampedName}</strong></p>}
+      </div>
+      <footer><button type="button" className="btn btn-primary" onClick={() => setDecisionResult(null)}>Fermer</button></footer>
+    </dialog>}
+    {result && <dialog ref={dialog} className="douchage-simulator-dialog" onClose={() => setResult(null)} aria-labelledby="galia-result-title">
+      <header className={result.status === 'OK' ? 'ok' : 'nok'}><h3 id="galia-result-title">{result.status === 'OK' ? 'OK' : result.status === 'NOK' ? 'NOK' : 'Vérification à compléter'}</h3></header>
+      <div className="douchage-simulator-result">
+        {result.status === 'OK' ? <dl>
+          <dt>PN GALIA</dt><dd>{result.pn}</dd><dt>Projet</dt><dd>{result.type.projet}</dd>
+          <dt>Ligne</dt><dd>{result.type.ligne || 'Sans ligne'}</dd><dt>Version</dt><dd>{result.type.version || 'Sans version'}</dd>
+          <dt>Quantité</dt><dd>{result.quantity}{result.resumed ? ' (lot repris)' : ''}</dd><dt>Contenant S/M</dt><dd>{result.container}</dd>
+        </dl> : <ol>{result.issues.map((issue, index) => <li key={index}>{issue}</li>)}</ol>}
+      </div>
+      <footer><button type="button" className="btn btn-primary" onClick={() => dialog.current.close()}>Fermer</button></footer>
+    </dialog>}
+  </section>
+}

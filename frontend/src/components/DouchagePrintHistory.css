@@ -1,0 +1,12 @@
+.douchage-print-history .douchage-print-explanation { padding: 12px; background: #eff6ff; color: #1e40af; border-radius: 8px; }
+.douchage-print-history .douchage-print-destination { display: grid; gap: 8px; max-width: 480px; margin: 18px 0; }
+.douchage-print-history td { vertical-align: top; }
+.douchage-print-history .data-table { table-layout: fixed; min-width: 800px; }
+.douchage-print-history .data-table th { white-space: normal; }
+.douchage-print-history .data-table th:last-child { width: 180px; }
+.douchage-print-history .douchage-print-ip { overflow-wrap: anywhere; }
+.douchage-print-history summary { cursor: pointer; font-weight: 700; padding: 10px 0; }
+.douchage-print-history dl { min-width: 0; }
+.douchage-print-history dt { font-weight: 700; margin-top: 8px; }
+.douchage-print-history dd { margin: 3px 0 8px; overflow-wrap: anywhere; }
+.douchage-print-history td .btn { margin-top: 8px; }

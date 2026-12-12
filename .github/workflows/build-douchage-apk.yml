@@ -1,0 +1,57 @@
+name: Build Douchage Zebra MC330L APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "android/**"
+      - ".github/workflows/build-douchage-apk.yml"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: 12266719
+          accept-android-sdk-licenses: true
+          packages: platform-tools platforms;android-34 build-tools;34.0.0
+
+      - name: Build APK
+        working-directory: android
+        run: |
+          gradle wrapper --gradle-version 8.7 --no-daemon
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Douchage-Zebra-MC330L
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Copy named APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk Douchage-Zebra-MC330L.apk
+
+      - name: Publish GitHub release asset
+        if: github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: douchage-pda-apk
+          name: Douchage Zebra MC330L APK
+          prerelease: true
+          files: Douchage-Zebra-MC330L.apk

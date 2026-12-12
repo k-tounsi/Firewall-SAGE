@@ -1,0 +1,116 @@
+package com.adient.firewall.controller;
+
+import com.adient.firewall.dto.ApiResponse;
+import com.adient.firewall.service.impl.EcoPackInventoryService;
+import com.adient.firewall.service.impl.EcoPackPrintService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/douchage/inventaire-ecopacks")
+@RequiredArgsConstructor
+@Slf4j
+public class EcoPackInventoryController {
+    private final EcoPackInventoryService service;
+    private final EcoPackPrintService printService;
+    public record CreateRequest(Integer quantity, String mode, String pn, String serial, String poste) {}
+    public record ModeRequest(String mode, Integer quantity, String pn, String serial, String poste) {}
+    public record ScanRequest(String label, boolean confirmDuplicate) {
+        public ScanRequest(String label) {
+            this(label, false);
+        }
+    }
+
+    @GetMapping
+    public ApiResponse<EcoPackInventoryService.Page> list(@RequestParam(defaultValue = "1") int page) {
+        return ApiResponse.ok(service.list(page));
+    }
+
+    @GetMapping("/{id}")
+    public ApiResponse<EcoPackInventoryService.Detail> detail(@PathVariable long id,
+                                                              @RequestParam(defaultValue = "1") int page) {
+        return ApiResponse.ok(service.detail(id, page));
+    }
+
+    @PostMapping
+    public ApiResponse<EcoPackInventoryService.Detail> create(@RequestBody CreateRequest request, Authentication auth) {
+        return ApiResponse.ok(service.create(
+                request.mode(), request.quantity(), request.pn(), request.serial(), request.poste(),
+                auth.getName()));
+    }
+
+    @PutMapping("/{id}/mode")
+    public ApiResponse<EcoPackInventoryService.Detail> changeMode(@PathVariable long id,
+                                                                  @RequestBody ModeRequest request,
+                                                                  Authentication auth) {
+        return ApiResponse.ok(service.changeMode(id, request.mode(), request.quantity(),
+                request.pn(), request.serial(), request.poste(), auth.getName()));
+    }
+
+    @PostMapping("/{id}/scans")
+    public ApiResponse<EcoPackInventoryService.ScanResult> scan(@PathVariable long id, @RequestBody ScanRequest request,
+                                                               Authentication auth) {
+        return ApiResponse.ok(request.confirmDuplicate()
+                ? service.scan(id, request.label(), auth.getName(), true)
+                : service.scan(id, request.label(), auth.getName()));
+    }
+
+    @PostMapping("/{id}/incomplete")
+    public ApiResponse<EcoPackInventoryService.Detail> incomplete(@PathVariable long id, Authentication auth) {
+        return ApiResponse.ok(service.changeStatus(id, false, auth.getName()));
+    }
+
+    @PostMapping("/{id}/close")
+    public ApiResponse<EcoPackInventoryService.Detail> closeUnknown(@PathVariable long id, Authentication auth) {
+        return ApiResponse.ok(service.closeUnknown(id, auth.getName()));
+    }
+
+    @PostMapping("/{id}/finish")
+    public ApiResponse<EcoPackInventoryService.Detail> finish(@PathVariable long id, Authentication auth) {
+        return ApiResponse.ok(service.finish(id, auth.getName()));
+    }
+
+    @PostMapping("/{id}/scans/last/cancel")
+    public ApiResponse<EcoPackInventoryService.Detail> cancelLast(@PathVariable long id, Authentication auth) {
+        return ApiResponse.ok(service.cancelLast(id, auth.getName()));
+    }
+
+    @PostMapping("/{id}/print")
+    public ApiResponse<com.adient.firewall.dto.DouchageDto.PrinterLotResult> printInventory(
+            @PathVariable long id,
+            @RequestParam(required=false) Long printerId,
+            Authentication auth) {
+        return ApiResponse.ok(printService.printInventoryLot(id, printerId, auth.getName()));
+    }
+
+    @DeleteMapping("/{id}/scans")
+    @PreAuthorize("hasAnyRole('ADMIN','SUPERADMIN')")
+    public ApiResponse<EcoPackInventoryService.Detail> clearScans(@PathVariable long id) {
+        return ApiResponse.ok(service.clearScans(id));
+    }
+
+    @DeleteMapping("/all")
+    @PreAuthorize("hasAnyRole('ADMIN','SUPERADMIN')")
+    public ApiResponse<Void> clearAll() {
+        service.clearAll();
+        return ApiResponse.ok(null, "Tout l'historique inventaire a ete supprimé.");
+    }
+
+    @PostMapping("/{id}/resume")
+    public ApiResponse<EcoPackInventoryService.Detail> resume(@PathVariable long id, Authentication auth) {
+        return ApiResponse.ok(service.changeStatus(id, true, auth.getName()));
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ApiResponse<Void>> conflict(DataIntegrityViolationException error) {
+        log.warn("Inventaire EcoPack : conflit de donnees", error);
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(ApiResponse.error(
+                "Conflit de donnees : la piece a peut-etre ete enregistree simultanement. Rechargez le lot."));
+    }
+}

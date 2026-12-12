@@ -1,0 +1,409 @@
+.douchage-pda {
+  width: 100%;
+  min-height: 100dvh;
+  background: #f1f5f9;
+  color: #0f172a;
+  font-size: 18px;
+  overflow-x: hidden;
+}
+
+.douchage-pda-header {
+  min-height: 68px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px;
+  background: #1e293b;
+  color: white;
+}
+
+.douchage-pda-header div:first-child {
+  display: grid;
+  gap: 2px;
+}
+
+.douchage-pda-header strong {
+  font-size: 17px;
+}
+
+.douchage-pda-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.douchage-pda-menu {
+  min-height: 44px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0 10px;
+  border: 1px solid rgba(255,255,255,.45);
+  border-radius: 8px;
+  color: white;
+  background: #334155;
+  font-size: 13px;
+  font-weight: 900;
+  text-decoration: none;
+}
+
+.douchage-pda-apk {
+  min-height: 44px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, .45);
+  border-radius: 8px;
+  color: white;
+  background: #2563eb;
+  font-size: 13px;
+  font-weight: 900;
+  text-decoration: none;
+}
+
+.douchage-pda-header span {
+  font-size: 13px;
+  opacity: .9;
+}
+
+.douchage-pda-user {
+  min-width: 52px;
+  min-height: 52px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: #334155;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.pda-app-switcher {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 8px;
+  background: #e2e8f0;
+  border-bottom: 1px solid #cbd5e1;
+}
+
+.pda-app-switcher a {
+  min-height: 48px;
+  display: grid;
+  place-items: center;
+  border: 2px solid #94a3b8;
+  border-radius: 9px;
+  background: #fff;
+  color: #334155;
+  font-size: 16px;
+  font-weight: 900;
+  text-decoration: none;
+}
+
+.pda-app-switcher a.active {
+  border-color: #2563eb;
+  background: #2563eb;
+  color: #fff;
+}
+
+.douchage-pda-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  padding: 8px;
+  background: white;
+  border-bottom: 1px solid #cbd5e1;
+}
+
+.douchage-pda-tabs button {
+  min-height: 56px;
+  border: 2px solid #cbd5e1;
+  border-radius: 10px;
+  background: white;
+  color: #334155;
+  font-size: 18px;
+  font-weight: 900;
+}
+
+.douchage-pda-tabs button.active {
+  border-color: #2563eb;
+  background: #2563eb;
+  color: white;
+}
+
+.douchage-pda-error,
+.douchage-pda-notice {
+  margin: 8px;
+  padding: 12px;
+  border-radius: 8px;
+  font-weight: 700;
+}
+
+.douchage-pda-error {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.douchage-pda-notice {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.douchage-pda-content,
+.douchage-pda-history {
+  display: grid;
+  gap: 10px;
+  padding: 10px;
+}
+
+.douchage-pda-lot,
+.douchage-pda-scanner,
+.douchage-pda-history-row {
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  background: white;
+  padding: 12px;
+}
+
+.douchage-pda-lot {
+  display: grid;
+  gap: 10px;
+}
+
+.douchage-pda-lot-top {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.douchage-pda-lot-top div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  padding: 8px;
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.douchage-pda-lot-top span {
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.douchage-pda-lot-top strong {
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+.douchage-pda-pn {
+  text-align: center;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 20px;
+  font-weight: 900;
+  overflow-wrap: anywhere;
+}
+
+.douchage-pda-progress {
+  display: grid;
+  gap: 6px;
+  text-align: center;
+  font-size: 30px;
+}
+
+.douchage-pda-progress progress {
+  width: 100%;
+  height: 18px;
+  accent-color: #15803d;
+}
+
+.douchage-pda-primary,
+.douchage-pda-secondary,
+.douchage-pda-danger,
+.douchage-pda-scanner button,
+.douchage-pda-pagination button {
+  min-height: 52px;
+  border-radius: 9px;
+  font-size: 18px;
+  font-weight: 900;
+}
+
+.douchage-pda-primary {
+  border: 0;
+  background: #2563eb;
+  color: white;
+}
+
+.douchage-pda-secondary {
+  border: 1px solid #2563eb;
+  background: white;
+  color: #1d4ed8;
+}
+
+.douchage-pda-danger {
+  border: 0;
+  background: #b45309;
+  color: white;
+}
+
+.douchage-pda-scanner {
+  display: grid;
+  gap: 8px;
+}
+
+.douchage-pda-scanner label {
+  font-weight: 900;
+}
+
+.douchage-pda-scanner input {
+  min-height: 58px;
+  width: 100%;
+  box-sizing: border-box;
+  border: 3px solid #2563eb;
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 22px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 800;
+}
+
+.douchage-pda-result {
+  display: grid;
+  gap: 4px;
+  padding: 10px;
+  border-radius: 8px;
+  background: #dcfce7;
+  color: #166534;
+}
+
+.douchage-pda-result.nok,
+.douchage-pda-result.melange {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.douchage-pda-result.doublon {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.douchage-pda-history-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150px;
+  gap: 8px;
+}
+
+.douchage-pda-history-filters input,
+.douchage-pda-history-filters select {
+  min-height: 52px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 8px;
+  font-size: 16px;
+  background: white;
+}
+
+.douchage-pda-history-total {
+  margin: 2px 0;
+  color: #475569;
+  font-weight: 800;
+}
+
+.douchage-pda-history-list {
+  display: grid;
+  gap: 8px;
+}
+
+.douchage-pda-history-row {
+  display: grid;
+  gap: 6px;
+  border-left: 6px solid #15803d;
+}
+
+.douchage-pda-history-row.nok,
+.douchage-pda-history-row.melange {
+  border-left-color: #b91c1c;
+}
+
+.douchage-pda-history-row header {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.douchage-pda-history-row header span {
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #dcfce7;
+  color: #166534;
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.douchage-pda-history-row header span.nok,
+.douchage-pda-history-row header span.melange {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.douchage-pda-history-row div {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+}
+
+.douchage-pda-history-row div span {
+  color: #64748b;
+  font-size: 13px;
+}
+
+.douchage-pda-history-row code {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.douchage-pda-history-row time {
+  color: #64748b;
+  font-size: 13px;
+}
+
+.douchage-pda-pagination {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+}
+
+.douchage-pda-pagination button {
+  border: 1px solid #cbd5e1;
+  background: white;
+  color: #334155;
+}
+
+.douchage-pda-empty {
+  text-align: center;
+  color: #64748b;
+  padding: 24px 8px;
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .douchage-pda-header {
+    min-height: 54px;
+  }
+
+  .douchage-pda-tabs button {
+    min-height: 44px;
+  }
+
+  .douchage-pda-content {
+    grid-template-columns: minmax(220px, .8fr) minmax(300px, 1.2fr);
+  }
+
+  .douchage-pda-lot-top,
+  .douchage-pda-lot .douchage-pda-secondary,
+  .douchage-pda-lot .douchage-pda-danger {
+    font-size: 14px;
+  }
+}

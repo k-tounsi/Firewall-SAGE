@@ -1,0 +1,215 @@
+package com.adient.firewall.service.impl;
+
+import com.adient.firewall.repository.DouchageRepository;
+import com.adient.firewall.repository.EcoPackInventoryRepository;
+import com.adient.firewall.dto.DouchageDto.Reference;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+@Service
+@RequiredArgsConstructor
+@Transactional("oracleTransactionManager")
+public class EcoPackInventoryService {
+    private final EcoPackInventoryRepository inventories;
+    private final DouchageRepository references;
+
+    public record Page(List<EcoPackInventoryRepository.Inventory> lots, long total, int page) {}
+    public record Detail(EcoPackInventoryRepository.Inventory lot, List<EcoPackInventoryRepository.Piece> pieces,
+                         long total, int page, String generatedS) {}
+    public record ScanResult(Detail detail, boolean duplicate, String result, String message) {}
+
+    private int validPage(int page) {
+        if (page < 1 || page > 1000000) throw new IllegalArgumentException("Page invalide.");
+        return page;
+    }
+
+    public Page list(int page) {
+        validPage(page);
+        return new Page(inventories.list(page), inventories.count(), page);
+    }
+
+    public Detail detail(long id, int page) {
+        validPage(page);
+        return new Detail(inventories.find(id), inventories.pieces(id, page),
+                inventories.pieceCount(id), page, "SINV" + id);
+    }
+
+    public Detail create(Integer quantity, String operator) {
+        String actor = DouchageRules.operator(operator);
+        if (quantity == null || quantity < 1) {
+            return detail(inventories.createUnknown(actor), 1);
+        }
+        if (quantity > 2147483647) throw new IllegalArgumentException("Quantite maximale depassee.");
+        return detail(inventories.create(quantity, actor), 1);
+    }
+
+    public void clearAll() {
+        inventories.clearAll();
+    }
+
+    public Detail clearScans(long id) {
+        inventories.lock(id);
+        inventories.clearScans(id);
+        return detail(id, 1);
+    }
+
+    public Detail closeUnknown(long id, String operator) {
+        String actor = DouchageRules.operator(operator);
+        inventories.lock(id);
+        var lot = inventories.find(id);
+        if (!lot.operator().equals(actor)) throw new AccessDeniedException("Ce lot appartient a un autre operateur.");
+        if (lot.quantityKnown()) throw new IllegalArgumentException("La quantité est déjà connue pour ce lot.");
+        long progress = lot.progress();
+        if (progress < 1) throw new IllegalArgumentException("Aucune pièce conforme n’a été scannée.");
+        if (progress > 2147483647L) throw new IllegalArgumentException("Quantité maximale dépassée.");
+        inventories.closeUnknown(id, (int) progress);
+        return detail(id, 1);
+    }
+
+    public ScanResult scan(long id, String label, String operator) {
+        return scan(id, label, operator, false);
+    }
+
+    public ScanResult scan(long id, String label, String operator, boolean confirmDuplicate) {
+        String actor = DouchageRules.operator(operator);
+        String raw = label == null ? "" : label.trim();
+        if (raw.isEmpty() || raw.length() > 512) throw new IllegalArgumentException("Scan vide ou trop long.");
+        inventories.lock(id);
+        var lot = inventories.find(id);
+        if (!lot.operator().equals(actor)) throw new AccessDeniedException("Ce lot appartient a un autre operateur.");
+        if (!Set.of("EN_COURS", "TERMINE").contains(lot.status())) {
+            throw new IllegalArgumentException("Reprenez un lot incomplet avant de scanner.");
+        }
+
+        String champ = DouchageRules.controlChamp(raw);
+        if (raw.length() < 12) {
+            var shortMatches = references.references(false).stream()
+                    .filter(Reference::active)
+                    .filter(reference -> shortFragmentMatches(raw, reference.champTravail()))
+                    .toList();
+            if (shortMatches.size() == 1) {
+                champ = shortMatches.get(0).champTravail().toUpperCase(Locale.ROOT);
+            } else {
+                champ = raw.toUpperCase(Locale.ROOT);
+            }
+        }
+        String pn = lot.pn();
+        String expectedChamp = lot.champ();
+        if (pn == null) {
+            Reference candidate;
+            if (raw.length() >= 12) {
+                candidate = references.byChamp(champ).orElseThrow(() ->
+                        new IllegalArgumentException("Reference de la premiere piece inconnue. Faites verifier les references."));
+            } else {
+                if (raw.length() < 4) {
+                    throw new IllegalArgumentException("Premiere etiquette trop courte pour identifier la reference.");
+                }
+                var shortCandidates = references.references(false).stream()
+                        .filter(Reference::active)
+                        .filter(reference -> shortFragmentMatches(raw, reference.champTravail()))
+                        .toList();
+                if (shortCandidates.isEmpty()) {
+                    throw new IllegalArgumentException("Reference de la premiere piece inconnue. Faites verifier les references.");
+                }
+                if (shortCandidates.size() > 1) {
+                    throw new IllegalArgumentException("Premiere etiquette ambiguë : plusieurs références correspondent. Scannez une étiquette complète.");
+                }
+                candidate = shortCandidates.get(0);
+            }
+            var locked = references.reference(candidate.id(), true);
+            if (!locked.active() || !champ.equalsIgnoreCase(locked.champTravail()))
+                throw new IllegalArgumentException("Reference archivee ou modifiee. Faites verifier les references.");
+            pn = locked.pnGalia().toUpperCase(Locale.ROOT);
+            expectedChamp = locked.champTravail().toUpperCase(Locale.ROOT);
+            inventories.setReference(id, pn, expectedChamp);
+        }
+
+        var existing = inventories.duplicate(pn, raw);
+        if (existing.isPresent()) {
+            if (!confirmDuplicate) {
+                return new ScanResult(detail(id, 1), true, existing.get().result(),
+                        "DOUBLON : piece deja enregistree dans le lot d'inventaire #" + existing.get().inventoryId()
+                                + ". Confirmez « Continuer » pour ajouter cette piece au compteur.");
+            }
+            if (lot.quantityKnown() && lot.progress() >= lot.quantity()) {
+                return new ScanResult(detail(id, 1), true, existing.get().result(),
+                        "DOUBLON : lot deja complet. Cette piece ne peut pas augmenter davantage le compteur.");
+            }
+            inventories.confirmDuplicate(id, pn, raw, actor);
+            Detail confirmed = detail(id, 1);
+            if (confirmed.lot().quantityKnown()
+                    && confirmed.lot().progress() >= confirmed.lot().quantity()
+                    && !"TERMINE".equals(confirmed.lot().status())) {
+                inventories.setStatus(id, "TERMINE");
+                confirmed = detail(id, 1);
+            }
+            return new ScanResult(confirmed, true, "DOUBLON",
+                    "DOUBLON accepte : le compteur avance a " + confirmed.lot().progress()
+                            + " / " + confirmed.lot().quantity() + ".");
+        }
+        if (lot.quantityKnown() && lot.progress() >= lot.quantity()) {
+            String overflowResult;
+            if (champ.equalsIgnoreCase(expectedChamp)) {
+                overflowResult = "NOK";
+            } else {
+                overflowResult = references.byChamp(champ).isPresent() ? "MELANGE" : "NOK";
+            }
+            var overflowDate = DouchageRules.datePiece(raw);
+            inventories.insert(id, pn, raw, overflowResult, overflowDate, actor,
+                    "MELANGE".equals(overflowResult) ? "MELANGE" : null);
+            String overflowMessage = switch (overflowResult) {
+                case "MELANGE" -> "MELANGE : piece d'une autre reference. Quantite maximale deja atteinte.";
+                case "NOK" -> champ.equalsIgnoreCase(expectedChamp)
+                        ? "NOK : quantite maximale deja atteinte pour cette reference."
+                        : "NOK : reference de la piece incorrecte. Quantite maximale deja atteinte.";
+                default -> "Pièce non comptée.";
+            };
+            if (overflowDate == null) overflowMessage += " Date piece absente ou invalide.";
+            return new ScanResult(detail(id, 1), false, overflowResult, overflowMessage);
+        }
+        String result = champ.equalsIgnoreCase(expectedChamp) ? "OK"
+                : references.byChamp(champ).isPresent() ? "MELANGE" : "NOK";
+        var date = DouchageRules.datePiece(raw);
+        inventories.insert(id, pn, raw, result, date, actor,
+                "MELANGE".equals(result) ? "MELANGE" : null);
+        if (lot.quantityKnown() && "OK".equals(result) && lot.progress() + 1 == lot.quantity()) {
+            inventories.setStatus(id, "TERMINE");
+        }
+        String message = switch (result) {
+            case "OK" -> "Piece conforme.";
+            case "MELANGE" -> "MELANGE : piece d'une autre reference.";
+            default -> "NOK : reference de la piece incorrecte.";
+        };
+        if (date == null) message += " Date piece absente ou invalide.";
+        return new ScanResult(detail(id, 1), false, result, message);
+    }
+
+    private static boolean shortFragmentMatches(String raw, String champ) {
+        if (raw == null || champ == null) return false;
+        String fragment = raw.trim().toUpperCase(Locale.ROOT);
+        String field = champ.trim().toUpperCase(Locale.ROOT);
+        if (fragment.length() < 4) return false;
+        return field.equals(fragment) || field.startsWith(fragment) || fragment.startsWith(field) || field.contains(fragment);
+    }
+
+    public Detail changeStatus(long id, boolean resume, String operator) {
+        String actor = DouchageRules.operator(operator);
+        inventories.lock(id);
+        var lot = inventories.find(id);
+        if (!lot.operator().equals(actor)) throw new AccessDeniedException("Ce lot appartient a un autre operateur.");
+        if ("TERMINE".equals(lot.status()) || lot.progress() >= lot.quantity())
+            throw new IllegalArgumentException("Ce lot est deja termine.");
+        if (resume && !"INCOMPLET".equals(lot.status()))
+            throw new IllegalArgumentException("Ce lot n'est pas incomplet.");
+        if (!resume && !"EN_COURS".equals(lot.status()))
+            throw new IllegalArgumentException("Ce lot est deja incomplet.");
+        inventories.setStatus(id, resume ? "EN_COURS" : "INCOMPLET");
+        return detail(id, 1);
+    }
+}
