@@ -109,6 +109,13 @@ public class DouchageController {
         return ApiResponse.ok(service.resolveContenant(numeroContenant, pnGalia, authentication.getName()));
     }
 
+    @GetMapping("/lots/uniqueness")
+    public ApiResponse<UniquenessResult> uniqueness(@RequestParam(required = false) String pn,
+                                                     @RequestParam(required = false) String quantity,
+                                                     @RequestParam(required = false) String container) {
+        return ApiResponse.ok(service.checkUniqueness(pn, quantity, container));
+    }
+
     @PostMapping("/scans")
     public ApiResponse<ScanView> scan(@Valid @RequestBody ScanRequest request, Authentication authentication) {
         return ApiResponse.ok(service.scan(request, authentication.getName()));
@@ -176,17 +183,21 @@ public class DouchageController {
 
     @GetMapping("/reporting")
     public ApiResponse<ReportingSummary> reporting(@RequestParam(required = false) Long referenceId,
-                                                    @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-        return ApiResponse.ok(repo.reporting(referenceId, date));
+                                                    @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                                                    @RequestParam(required = false) String month,
+                                                    @RequestParam(required = false) String project) {
+        return ApiResponse.ok(repo.reporting(referenceId, date, month, project));
     }
 
     @GetMapping("/reporting/export.pptx")
     public void exportPpt(@RequestParam(required = false) Long referenceId,
                           @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                          @RequestParam(required = false) String month,
+                          @RequestParam(required = false) String project,
                           HttpServletResponse response) throws IOException {
         response.setContentType("application/vnd.openxmlformats-officedocument.presentationml.presentation");
         response.setHeader("Content-Disposition", "attachment; filename=\"rapport-douchage.pptx\"");
-        excel.exportPpt(repo.reporting(referenceId, date), date, response.getOutputStream());
+        excel.exportPpt(repo.reporting(referenceId, date, month, project), referenceId, date, month, project, response.getOutputStream());
     }
 
     @GetMapping("/printers")

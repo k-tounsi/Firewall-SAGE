@@ -7,6 +7,7 @@ export const douchageApi = {
   contenant: (pnGalia, numeroContenant) => http.get('/douchage/lots/resolve', {
     params: { pnGalia, numeroContenant: normalizeDouchageContainer(numeroContenant) },
   }).then(unwrap),
+  uniqueness: params => http.get('/douchage/lots/uniqueness', { params }).then(unwrap),
   saveReference: (id, body) => (id
     ? http.put(`/douchage/references/${id}`, body)
     : http.post('/douchage/references', body)).then(unwrap),
@@ -29,6 +30,7 @@ export const douchageApi = {
   lotHistory: params => http.get('/douchage/historique/lots', { params }).then(unwrap),
   lotProjects: () => http.get('/douchage/historique/lots/projects').then(unwrap),
   reporting: params => http.get('/douchage/reporting', { params }).then(unwrap),
+  comparison: params => http.get('/douchage/comparison', { params, timeout: 120000 }).then(unwrap),
   exportPpt: params => http.get('/douchage/reporting/export.pptx', {
     params, responseType: 'blob', timeout: 120000,
   }).then(response => response.data),

@@ -58,6 +58,7 @@ services:
     restart: unless-stopped
     ports:
       - "0.0.0.0:3001:80"
+      - "0.0.0.0:2001:80"
     depends_on:
     
       - backend

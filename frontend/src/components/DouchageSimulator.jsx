@@ -8,7 +8,7 @@ import { saveGaliaExcelDecision } from '../utils/galiaExcelDecision.js'
 const emptyValues = { pn: '', quantity: '', container: '', typeIndex: '' }
 const labels = { pn: 'PN GALIA (P)', quantity: 'Quantité (Q)', container: 'Contenant (S/M)' }
 
-export default function DouchageSimulator() {
+export default function DouchageSimulator({ onUniqueness }) {
   const [values, setValues] = useState(emptyValues)
   const [candidates, setCandidates] = useState({})
   const [imageUrl, setImageUrl] = useState('')
@@ -239,6 +239,7 @@ export default function DouchageSimulator() {
         <span className="douchage-simulator-eyebrow">Contrôle préparatoire</span>
         <h3>Simulateur</h3>
       </div>
+      <button type="button" className="btn btn-outline" onClick={onUniqueness}>Contrôle d’unicité P / Q / S/M</button>
       <div className="douchage-simulator-sections" role="tablist" aria-label="Sections du simulateur">
         <button type="button" role="tab" aria-selected={section === 'galia'} className={section === 'galia' ? 'active' : ''} onClick={() => setSection('galia')}>
           <span>1</span> Simulateur GALIA

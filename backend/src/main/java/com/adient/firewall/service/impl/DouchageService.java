@@ -100,6 +100,22 @@ public class DouchageService {
         return new Contenant(code, view(lot));
     }
 
+    @Transactional(value = "oracleTransactionManager", readOnly = true)
+    public UniquenessResult checkUniqueness(String pn, String quantity, String container) {
+        if (pn == null && quantity == null && container == null) {
+            throw new IllegalArgumentException("Activez au moins un champ pour le contrôle.");
+        }
+        String checkedPn = pn == null ? null : DouchageRules.pn(pn);
+        Integer checkedQuantity = quantity == null ? null : DouchageRules.quantity(quantity);
+        String checkedContainer = null;
+        if (container != null) {
+            String normalized = container.trim().toUpperCase(Locale.ROOT);
+            if (normalized.matches("[0-9]+")) normalized = "S" + normalized;
+            checkedContainer = DouchageRules.contenant(normalized);
+        }
+        return repo.checkUniqueness(checkedPn, checkedQuantity, checkedContainer);
+    }
+
     public LotView resume(long lotId, String operator) {
         Lot lot = lockExistingLot(lotId);
         String actor = DouchageRules.operator(operator);
@@ -379,10 +395,7 @@ public class DouchageService {
 
     @org.springframework.transaction.annotation.Transactional
     public void deleteCompleteLot(long id, String operator) {
-        Lot lot = lockExistingLot(id);
-        if (!"TERMINE".equals(repo.status(lot.id()))) {
-            throw new IllegalArgumentException("Seuls les lots complets peuvent etre supprimes definitivement.");
-        }
+        lockExistingLot(id);
         repo.deleteCompleteLot(id);
     }
 }

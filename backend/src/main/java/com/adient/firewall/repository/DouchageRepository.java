@@ -319,6 +319,27 @@ public class DouchageRepository {
                 .stream().findFirst().map(this::lot);
     }
 
+    public UniquenessResult checkUniqueness(String pn, Integer quantity, String container) {
+        StringBuilder where = new StringBuilder(" WHERE 1=1");
+        List<Object> args = new ArrayList<>();
+        if (pn != null) { where.append(" AND UPPER(TRIM(r.PN_GALIA))=?"); args.add(pn); }
+        if (quantity != null) { where.append(" AND l.QUANTITE=?"); args.add(quantity); }
+        if (container != null) { where.append(" AND l.NUMERO_CONTENANT=?"); args.add(container); }
+        String sql = """
+                SELECT l.ID,r.PN_GALIA,l.QUANTITE,l.NUMERO_CONTENANT,l.PROJET,l.OPERATEUR,
+                       NVL(l.STATUT,'EN_COURS') STATUT, COUNT(*) OVER() TOTAL
+                FROM SYSTEM.DOUCHAGE_LOTS l
+                JOIN SYSTEM.DOUCHAGE_REFERENCES r ON r.ID=l.REFERENCE_ID
+                """ + where + " ORDER BY l.ID DESC FETCH FIRST 20 ROWS ONLY";
+        record Match(UniquenessLot lot, long total) {}
+        List<Match> matches = db.query(sql, (rs, row) -> new Match(
+                new UniquenessLot(rs.getLong("ID"), rs.getString("PN_GALIA"), rs.getInt("QUANTITE"),
+                        rs.getString("NUMERO_CONTENANT"), rs.getString("PROJET"), rs.getString("OPERATEUR"),
+                        rs.getString("STATUT")), rs.getLong("TOTAL")), args.toArray());
+        return new UniquenessResult(matches.isEmpty() ? 0 : matches.get(0).total(),
+                matches.stream().map(Match::lot).toList());
+    }
+
     public void attachContenant(long lotId, String contenant) {
         int updated = db.update("UPDATE SYSTEM.DOUCHAGE_LOTS SET NUMERO_CONTENANT=? WHERE ID=? AND NUMERO_CONTENANT IS NULL",
                 contenant, lotId);
@@ -643,13 +664,32 @@ public class DouchageRepository {
     }
 
     public ReportingSummary reporting(Long referenceId, LocalDate date) {
+        return reporting(referenceId, date, null, null);
+    }
+
+    public ReportingSummary reporting(Long referenceId, LocalDate date, String month, String project) {
+        if (date != null && month != null && !month.isBlank()) {
+            throw new IllegalArgumentException("Choisissez une date ou un mois, pas les deux.");
+        }
+        LocalDate start = date;
+        LocalDate end = date == null ? null : date.plusDays(1);
+        if (month != null && !month.isBlank()) {
+            try {
+                YearMonth selectedMonth = YearMonth.parse(month);
+                start = selectedMonth.atDay(1);
+                end = selectedMonth.plusMonths(1).atDay(1);
+            } catch (java.time.format.DateTimeParseException ex) {
+                throw new IllegalArgumentException("Mois invalide (format attendu : AAAA-MM).", ex);
+            }
+        }
         StringBuilder lotWhere = new StringBuilder(" WHERE 1=1");
         List<Object> lotArgs = new ArrayList<>();
         if (referenceId != null) { lotWhere.append(" AND l.REFERENCE_ID=?"); lotArgs.add(referenceId); }
-        if (date != null) {
+        if (project != null && !project.isBlank()) { lotWhere.append(" AND UPPER(TRIM(l.PROJET))=?"); lotArgs.add(project.trim().toUpperCase(Locale.ROOT)); }
+        if (start != null) {
             lotWhere.append(" AND l.CREATED_AT>=? AND l.CREATED_AT<?");
-            lotArgs.add(Timestamp.valueOf(date.atStartOfDay()));
-            lotArgs.add(Timestamp.valueOf(date.plusDays(1).atStartOfDay()));
+            lotArgs.add(Timestamp.valueOf(start.atStartOfDay()));
+            lotArgs.add(Timestamp.valueOf(end.atStartOfDay()));
         }
         long lots = Objects.requireNonNull(db.queryForObject("SELECT COUNT(*) FROM SYSTEM.DOUCHAGE_LOTS l" + lotWhere, Long.class, lotArgs.toArray()));
         long complete = Objects.requireNonNull(db.queryForObject("SELECT COUNT(*) FROM SYSTEM.DOUCHAGE_LOTS l" + lotWhere + " AND NVL(l.STATUT,'EN_COURS')='TERMINE'", Long.class, lotArgs.toArray()));
@@ -659,10 +699,11 @@ public class DouchageRepository {
         String scanJoin = " FROM SYSTEM.DOUCHAGE_SCANS s JOIN SYSTEM.DOUCHAGE_LOTS l ON l.ID=s.LOT_ID WHERE 1=1";
         List<Object> scanArgs = new ArrayList<>();
         if (referenceId != null) { scanJoin += " AND s.REFERENCE_ID=?"; scanArgs.add(referenceId); }
-        if (date != null) {
+        if (project != null && !project.isBlank()) { scanJoin += " AND UPPER(TRIM(l.PROJET))=?"; scanArgs.add(project.trim().toUpperCase(Locale.ROOT)); }
+        if (start != null) {
             scanJoin += " AND s.DATE_SCAN>=? AND s.DATE_SCAN<?";
-            scanArgs.add(Timestamp.valueOf(date.atStartOfDay()));
-            scanArgs.add(Timestamp.valueOf(date.plusDays(1).atStartOfDay()));
+            scanArgs.add(Timestamp.valueOf(start.atStartOfDay()));
+            scanArgs.add(Timestamp.valueOf(end.atStartOfDay()));
         }
         long scans = Objects.requireNonNull(db.queryForObject("SELECT COUNT(*)" + scanJoin, Long.class, scanArgs.toArray()));
         long ok = Objects.requireNonNull(db.queryForObject("SELECT COUNT(*)" + scanJoin + " AND s.RESULTAT='OK'", Long.class, scanArgs.toArray()));
@@ -677,11 +718,29 @@ public class DouchageRepository {
                        SUM(CASE WHEN s.RESULTAT='OK' THEN 1 ELSE 0 END) OK_COUNT,
                        SUM(CASE WHEN s.RESULTAT='NOK' THEN 1 ELSE 0 END) NOK_COUNT,
                        SUM(CASE WHEN s.RESULTAT='MELANGE' THEN 1 ELSE 0 END) MELANGE_COUNT
-                """ + pnFilter + " GROUP BY s.PN_GALIA ORDER BY (SUM(CASE WHEN s.RESULTAT='MELANGE' THEN 1 ELSE 0 END) + SUM(CASE WHEN s.RESULTAT='NOK' THEN 1 ELSE 0 END)) DESC FETCH FIRST 10 ROWS ONLY",
+                """ + pnFilter + " GROUP BY s.PN_GALIA HAVING SUM(CASE WHEN s.RESULTAT IN ('MELANGE','NOK') THEN 1 ELSE 0 END)>0 ORDER BY (SUM(CASE WHEN s.RESULTAT='MELANGE' THEN 1 ELSE 0 END) + SUM(CASE WHEN s.RESULTAT='NOK' THEN 1 ELSE 0 END)) DESC FETCH FIRST 10 ROWS ONLY",
                 (rs, row) -> new ReportingPn(rs.getString("PN_GALIA"), rs.getLong("LOTS"),
                         rs.getLong("OK_COUNT"), rs.getLong("NOK_COUNT"), rs.getLong("MELANGE_COUNT")),
                 pnArgs.toArray());
-        return new ReportingSummary(lots, complete, incomplete, current, scans, ok, nok, melange, topPn);
+        List<ReportingGroup> projects = reportingGroups(scanJoin, scanArgs, "NVL(UPPER(TRIM(l.PROJET)), 'Sans projet')");
+        List<ReportingGroup> days = reportingGroups(scanJoin, scanArgs, "TO_CHAR(s.DATE_SCAN, 'YYYY-MM-DD')");
+        List<ReportingGroup> months = reportingGroups(scanJoin, scanArgs, "TO_CHAR(s.DATE_SCAN, 'YYYY-MM')");
+        List<ReportingGroup> shifts = reportingGroups(scanJoin, scanArgs,
+                "CASE WHEN TO_CHAR(s.DATE_SCAN, 'HH24') >= '06' AND TO_CHAR(s.DATE_SCAN, 'HH24') < '14' THEN 'Matin (06h-14h)' "
+                + "WHEN TO_CHAR(s.DATE_SCAN, 'HH24') >= '14' AND TO_CHAR(s.DATE_SCAN, 'HH24') < '22' THEN 'Après-midi (14h-22h)' ELSE 'Nuit (22h-06h)' END");
+        List<ReportingGroup> operators = reportingGroups(scanJoin, scanArgs, "NVL(TRIM(s.OPERATEUR), 'Inconnu')");
+        return new ReportingSummary(lots, complete, incomplete, current, scans, ok, nok, melange, topPn, projects, days, months, shifts, operators);
+    }
+
+    private List<ReportingGroup> reportingGroups(String scanJoin, List<Object> args, String expression) {
+        return db.query("SELECT " + expression + " LABEL, COUNT(*) SCANS, "
+                        + "SUM(CASE WHEN s.RESULTAT='OK' THEN 1 ELSE 0 END) OK_COUNT, "
+                        + "SUM(CASE WHEN s.RESULTAT='NOK' THEN 1 ELSE 0 END) NOK_COUNT, "
+                        + "SUM(CASE WHEN s.RESULTAT='MELANGE' THEN 1 ELSE 0 END) MELANGE_COUNT"
+                        + scanJoin + " GROUP BY " + expression + " ORDER BY LABEL",
+                (rs, row) -> new ReportingGroup(rs.getString("LABEL"), rs.getLong("SCANS"),
+                        rs.getLong("OK_COUNT"), rs.getLong("NOK_COUNT"), rs.getLong("MELANGE_COUNT")),
+                args.toArray());
     }
 
     public List<LotHistory> exportLots(Long referenceId, LocalDate date, String result) {

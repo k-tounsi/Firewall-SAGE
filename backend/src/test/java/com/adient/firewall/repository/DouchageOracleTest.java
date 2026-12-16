@@ -124,6 +124,25 @@ class DouchageOracleTest {
                 assertFalse(repo.reference(ref.id(), false).active());
                 assertEquals(validation.dateValidation(), service.validation(lot.id(), lot.operateur()).dateValidation());
                 assertEquals(3, repo.history(ref.id(), null, null, 1).total());
+                db.update("UPDATE SYSTEM.DOUCHAGE_LOTS SET CREATED_AT=TIMESTAMP '2025-01-31 12:00:00' WHERE ID=?", lot.id());
+                db.update("UPDATE SYSTEM.DOUCHAGE_SCANS SET DATE_SCAN=TIMESTAMP '2025-02-01 05:59:00' WHERE LOT_ID=? AND SCAN_BRUT=?", lot.id(), raw);
+                db.update("UPDATE SYSTEM.DOUCHAGE_SCANS SET DATE_SCAN=TIMESTAMP '2025-02-01 06:00:00' WHERE LOT_ID=? AND RESULTAT='NOK'", lot.id());
+                db.update("UPDATE SYSTEM.DOUCHAGE_SCANS SET DATE_SCAN=TIMESTAMP '2025-02-01 14:00:00' WHERE LOT_ID=? AND RESULTAT='OK' AND SCAN_BRUT<>?", lot.id(), raw);
+                var report = repo.reporting(ref.id(), null, "2025-02", project.toLowerCase(java.util.Locale.ROOT));
+                assertEquals(3, report.scans());
+                assertEquals(2, report.okCount());
+                assertEquals(1, report.nokCount());
+                assertEquals(0, report.lots());
+                assertEquals(3, report.days().get(0).scans());
+                assertEquals("2025-02-01", report.days().get(0).label());
+                assertEquals("2025-02", report.months().get(0).label());
+                assertEquals(3, report.shifts().size());
+                assertTrue(report.shifts().stream().allMatch(shift -> shift.scans() == 1));
+                assertEquals(1, report.operators().size());
+                assertEquals(1, report.operators().get(0).nokCount());
+                assertEquals(0, repo.reporting(ref.id(), LocalDate.of(2025, 2, 2), null, project).scans());
+                assertThrows(IllegalArgumentException.class, () -> repo.reporting(ref.id(), null, "2025-13", project));
+                assertThrows(IllegalArgumentException.class, () -> repo.reporting(ref.id(), LocalDate.of(2025, 2, 1), "2025-02", project));
             } catch (IOException error) {
                 throw new UncheckedIOException(error);
             } finally {

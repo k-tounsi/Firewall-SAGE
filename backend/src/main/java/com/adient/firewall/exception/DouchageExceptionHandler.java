@@ -1,6 +1,7 @@
 package com.adient.firewall.exception;
 
 import com.adient.firewall.controller.DouchageController;
+import com.adient.firewall.controller.DouchageComparisonController;
 import com.adient.firewall.dto.ApiResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.Ordered;
@@ -11,7 +12,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.*;
 import java.io.IOException;
 
-@RestControllerAdvice(assignableTypes = DouchageController.class)
+@RestControllerAdvice(assignableTypes = {DouchageController.class, DouchageComparisonController.class})
 @Order(Ordered.HIGHEST_PRECEDENCE)
 @Slf4j
 public class DouchageExceptionHandler {

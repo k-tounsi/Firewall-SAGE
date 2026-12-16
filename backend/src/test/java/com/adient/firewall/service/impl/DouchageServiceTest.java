@@ -11,6 +11,26 @@ import static org.mockito.Mockito.*;
 
 class DouchageServiceTest {
     @Test
+    void checksSelectedUniquenessFieldsWithoutChangingLots() {
+        var repo = mock(DouchageRepository.class);
+        var service = new DouchageService(repo);
+        var lot = new UniquenessLot(2, "P112584523R02", 22, "S00123", "AUDI", "other", "INCOMPLET");
+        when(repo.checkUniqueness("P112584523R02", 22, "S00123"))
+                .thenReturn(new UniquenessResult(1, java.util.List.of(lot)));
+        var found = service.checkUniqueness("112584523r02", "Q22", " 00123 ");
+        assertEquals(1, found.total());
+        assertEquals(lot, found.lots().get(0));
+        service.checkUniqueness(null, "22", null);
+        verify(repo).checkUniqueness(null, 22, null);
+        assertThrows(IllegalArgumentException.class, () -> service.checkUniqueness(null, null, null));
+        assertThrows(IllegalArgumentException.class, () -> service.checkUniqueness(null, null, "M00123"));
+        assertThrows(IllegalArgumentException.class, () -> service.checkUniqueness("", null, null));
+        assertThrows(IllegalArgumentException.class, () -> service.checkUniqueness(null, "Q0", null));
+        verify(repo, never()).createLot(any(), anyInt(), anyString(), anyString(), anyString(), anyString(), anyString());
+        verify(repo, never()).archiveEmptyLot(anyLong());
+    }
+
+    @Test
     void onlyAdministratorsCanPrintCompleteExcelLotsWithoutPreparation() {
         var repo = mock(DouchageRepository.class);
         var service = new DouchageService(repo);

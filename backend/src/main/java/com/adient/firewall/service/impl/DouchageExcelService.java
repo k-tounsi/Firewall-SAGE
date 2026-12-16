@@ -211,13 +211,17 @@ public class DouchageExcelService {
         }
     }
 
-    public void exportPpt(ReportingSummary report, LocalDate date, OutputStream output) throws IOException {
+    public void exportPpt(ReportingSummary report, Long referenceId, LocalDate date, String month, String project, OutputStream output) throws IOException {
         try (XMLSlideShow ppt = new XMLSlideShow()) {
             ppt.setPageSize(new java.awt.Dimension((int)(13 * 72), (int)(7.5 * 72)));
-            addPptTitle(ppt, "Rapport de douchage Audi",
-                    date == null ? "Toutes les dates" : "Date " + date.format(DateTimeFormatter.ofPattern("dd/MM/uuuu")));
+            addPptTitle(ppt, "Rapport de douchage",
+                    (date != null ? "Date " + date.format(DateTimeFormatter.ofPattern("dd/MM/uuuu"))
+                            : month != null && !month.isBlank() ? "Mois " + month : "Toutes les dates")
+                            + " | Projet : " + (project == null || project.isBlank() ? "Tous" : project)
+                            + " | Référence ID : " + (referenceId == null ? "Toutes" : referenceId)
+                            + "\nRésultats selon la date du scan ; lots selon leur date de création.");
             addPptMetrics(ppt, report);
-            addPptTable(ppt, "Résultats des pièces",
+            addPptTable(ppt, "Résultats des scans",
                     new String[]{"OK", "NOK", "MÉLANGE"},
                     new String[]{Long.toString(report.okCount()), Long.toString(report.nokCount()), Long.toString(report.melangeCount())});
             addPptTable(ppt, "PN avec anomalies",
@@ -225,7 +229,29 @@ public class DouchageExcelService {
                     report.topPn().stream().map(pn -> new String[]{pn.pnGalia(), Long.toString(pn.lots()),
                             Long.toString(pn.nokCount()), Long.toString(pn.melangeCount())})
                             .toArray(String[][]::new));
+            addReportingGroups(ppt, "Par projet", report.projects());
+            addReportingGroups(ppt, "Par jour de scan", report.days());
+            addReportingGroups(ppt, "Par mois de scan", report.months());
+            addReportingGroups(ppt, "Par shift", report.shifts());
+            addReportingGroups(ppt, "Résultats par opérateur", report.operators());
             ppt.write(output);
+        }
+    }
+
+    private void addReportingGroups(XMLSlideShow ppt, String title, List<ReportingGroup> groups) {
+        if (groups.isEmpty()) {
+            addPptTable(ppt, title, new String[]{"Aucun scan pour ces filtres"}, new String[0][]);
+            return;
+        }
+        for (int start = 0; start < groups.size(); start += 10) {
+            int end = Math.min(start + 10, groups.size());
+            String[][] rows = groups.subList(start, end).stream()
+                    .map(g -> new String[]{g.label(), Long.toString(g.scans()), Long.toString(g.okCount()),
+                            Long.toString(g.nokCount()), Long.toString(g.melangeCount()),
+                            g.scans() == 0 ? "-" : String.format(Locale.FRANCE, "%.1f%%", 100.0 * (g.nokCount() + g.melangeCount()) / g.scans())})
+                    .toArray(String[][]::new);
+            addPptTable(ppt, title + (groups.size() > 10 ? " (" + (start + 1) + "-" + end + ")" : ""),
+                    new String[]{"Groupe", "Scans", "OK", "NOK", "MÉLANGE", "Anomalies"}, rows);
         }
     }
 

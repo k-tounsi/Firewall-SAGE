@@ -26,6 +26,38 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class DouchagePrintHistoryControllerTest {
     @Test
+    void exposesSelectedUniquenessFieldsWithoutPreparingLot() throws Exception {
+        var service = mock(DouchageService.class);
+        when(service.checkUniqueness(null, "Q22", "S999"))
+                .thenReturn(new UniquenessResult(0, List.of()));
+        var mvc = MockMvcBuilders.standaloneSetup(new DouchageController(mock(DouchageRepository.class),
+                service, mock(DouchageExcelService.class), mock(DouchagePrintService.class),
+                mock(DouchagePrintHistoryRepository.class))).build();
+        mvc.perform(get("/api/douchage/lots/uniqueness").param("quantity", "Q22").param("container", "S999"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0))
+                .andExpect(jsonPath("$.data.lots").isArray());
+        verify(service).checkUniqueness(null, "Q22", "S999");
+        verifyNoMoreInteractions(service);
+    }
+
+    @Test
+    void forwardsReportingFilters() throws Exception {
+        var repo = mock(DouchageRepository.class);
+        var summary = new ReportingSummary(0, 0, 0, 0, 2, 1, 1, 0,
+                List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
+        when(repo.reporting(7L, null, "2025-02", "AUDI")).thenReturn(summary);
+        var mvc = MockMvcBuilders.standaloneSetup(new DouchageController(repo, mock(DouchageService.class),
+                mock(DouchageExcelService.class), mock(DouchagePrintService.class),
+                mock(DouchagePrintHistoryRepository.class))).build();
+        mvc.perform(get("/api/douchage/reporting").param("referenceId", "7")
+                        .param("month", "2025-02").param("project", "AUDI"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.scans").value(2))
+                .andExpect(jsonPath("$.data.shifts").isArray())
+                .andExpect(jsonPath("$.data.operators").isArray());
+        verify(repo).reporting(7L, null, "2025-02", "AUDI");
+    }
+
+    @Test
     void acceptsScanRequestsWithAndWithoutRevision() throws Exception {
         var service = mock(DouchageService.class);
         var mvc = MockMvcBuilders.standaloneSetup(new DouchageController(mock(DouchageRepository.class),

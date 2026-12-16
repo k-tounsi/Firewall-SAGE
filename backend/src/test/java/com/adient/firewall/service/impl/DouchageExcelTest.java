@@ -12,6 +12,29 @@ import static org.mockito.Mockito.*;
 
 class DouchageExcelTest {
     @Test
+    void exportsReportingGroupsAndSelectedFilters() throws Exception {
+        var excel = new DouchageExcelService(mock(DouchageRepository.class), mock(DouchageService.class), ".");
+        var group = new ReportingGroup("AUDI", 3, 1, 1, 1);
+        var report = new ReportingSummary(1, 0, 1, 0, 3, 1, 1, 1, java.util.List.of(),
+                java.util.List.of(group), java.util.List.of(group), java.util.List.of(group),
+                java.util.List.of(group), java.util.List.of(group));
+        try (var output = new ByteArrayOutputStream()) {
+            excel.exportPpt(report, 7L, null, "2025-02", "AUDI", output);
+            try (var ppt = new org.apache.poi.xslf.usermodel.XMLSlideShow(new ByteArrayInputStream(output.toByteArray()))) {
+                assertEquals(9, ppt.getSlides().size());
+                String text = ppt.getSlides().stream().flatMap(slide -> slide.getShapes().stream())
+                        .filter(shape -> shape instanceof org.apache.poi.xslf.usermodel.XSLFTextShape)
+                        .map(shape -> ((org.apache.poi.xslf.usermodel.XSLFTextShape) shape).getText())
+                        .collect(java.util.stream.Collectors.joining("\n"));
+                assertTrue(text.contains("2025-02"));
+                assertTrue(text.contains("AUDI"));
+                assertTrue(text.contains("Par shift"));
+                assertTrue(text.contains("Résultats par opérateur"));
+            }
+        }
+    }
+
+    @Test
     void importsB2B3FormulasAndReportsExcludedSheetsAndDuplicates() throws Exception {
         var repo = mock(DouchageRepository.class);
         var service = mock(DouchageService.class);

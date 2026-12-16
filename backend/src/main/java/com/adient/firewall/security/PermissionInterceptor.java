@@ -74,8 +74,8 @@ public class PermissionInterceptor implements HandlerInterceptor {
         if (!(auth.getDetails() instanceof Claims claims)) return true;
 
         String role = String.valueOf(claims.get("role")).toLowerCase();
-        // Admin bypasses dynamic checks (hardcoded full access)
-        if ("admin".equals(role)) return true;
+        // Admin and superadmin bypass dynamic checks (hardcoded full access)
+        if ("admin".equals(role) || "superadmin".equals(role)) return true;
 
         String path   = request.getRequestURI();
         String method = request.getMethod();

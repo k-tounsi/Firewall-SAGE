@@ -30,6 +30,9 @@ public final class DouchageDto {
     }
     public record Preparation(String pnGalia, List<LotType> types, List<LotView> lotsAReprendre) {}
     public record Contenant(String numeroContenant, LotView lotAReprendre) {}
+    public record UniquenessLot(long id, String pnGalia, int quantite, String numeroContenant,
+                                String projet, String operateur, String status) {}
+    public record UniquenessResult(long total, List<UniquenessLot> lots) {}
     public record LotRequest(@NotBlank @Size(max = 128) String pnGalia, @Min(1) int quantite,
                              @NotBlank @Size(max = 30) String projet,
                              @NotNull @Size(max = 128) String ligne, @NotNull @Size(max = 128) String version,
@@ -66,9 +69,12 @@ public final class DouchageDto {
                              LocalDateTime lastScanAt, boolean complete, String status) {}
     public record LotHistoryPage(List<LotHistory> lots, long total, int page, int totalPages) {}
     public record ReportingPn(String pnGalia, long lots, long okCount, long nokCount, long melangeCount) {}
+    public record ReportingGroup(String label, long scans, long okCount, long nokCount, long melangeCount) {}
     public record ReportingSummary(long lots, long completeLots, long incompleteLots, long currentLots,
                                    long scans, long okCount, long nokCount, long melangeCount,
-                                   List<ReportingPn> topPn) {}
+                                   List<ReportingPn> topPn, List<ReportingGroup> projects,
+                                   List<ReportingGroup> days, List<ReportingGroup> months,
+                                   List<ReportingGroup> shifts, List<ReportingGroup> operators) {}
     public record ImportReport(int ajoutees, int doublons, int ignorees, List<String> avertissements) {}
     public record PrinterConfig(long id, String code, String name, String model, String ipAddress,
                                 int port, boolean enabled, boolean defaultPrinter) {}
