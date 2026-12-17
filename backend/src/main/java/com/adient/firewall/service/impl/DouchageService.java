@@ -91,6 +91,16 @@ public class DouchageService {
         String code = DouchageRules.contenant(value);
         Preparation preparation = prepare(pnGalia, operator);
         var previous = repo.byContenant(code);
+        if (value.trim().matches("[0-9]+")) {
+            var alternate = repo.byContenant("M" + value.trim());
+            if (previous.isPresent() && alternate.isPresent()) {
+                throw new IllegalArgumentException("Ce numéro existe avec les préfixes S et M. Précisez le préfixe du contenant.");
+            }
+            if (alternate.isPresent()) {
+                code = "M" + value.trim();
+                previous = alternate;
+            }
+        }
         if (previous.isEmpty()) return new Contenant(code, null);
         Lot lot = previous.get();
         validateResume(lot, preparation.pnGalia(), DouchageRules.operator(operator));

@@ -352,7 +352,7 @@ public class DouchageRepository {
     }
 
     public UniquenessResult checkUniqueness(String pn, Integer quantity, String container) {
-        StringBuilder where = new StringBuilder("""
+        StringBuilder where = new StringBuilder(" " + """
                 WHERE (NVL(l.DUPLICATE_PROGRESS,0)>0 OR EXISTS
                   (SELECT 1 FROM SYSTEM.DOUCHAGE_SCANS s WHERE s.LOT_ID=l.ID AND s.RESULTAT='OK'))
                 """);
@@ -721,7 +721,7 @@ public class DouchageRepository {
                 throw new IllegalArgumentException("Mois invalide (format attendu : AAAA-MM).", ex);
             }
         }
-        StringBuilder lotWhere = new StringBuilder("""
+        StringBuilder lotWhere = new StringBuilder(" " + """
                 WHERE (NVL(l.DUPLICATE_PROGRESS,0)>0 OR EXISTS
                     (SELECT 1 FROM SYSTEM.DOUCHAGE_SCANS s WHERE s.LOT_ID=l.ID AND s.RESULTAT='OK'))
                 """);

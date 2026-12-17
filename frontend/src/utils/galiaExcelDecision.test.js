@@ -15,6 +15,6 @@ test('builds a validation sheet with date and counters', () => {
   assert.equal(built.validated, true)
   assert.equal(built.okCount, 1)
   assert.equal(built.nokCount, 1)
-  assert.equal(built.sheet.A1.v, 'VALIDATION DU SIMULATEUR GALIA')
+  assert.equal(built.sheet.A1.v, 'VALIDATION DU PARAMÉTRAGE GALIA')
   assert.equal(built.sheet.B3.v, 'VALIDÉ')
 })

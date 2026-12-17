@@ -38,10 +38,10 @@ public final class DouchageRules {
 
     public static String contenant(String value) {
         String code = value == null ? "" : value.trim().toUpperCase(Locale.ROOT);
-        if (!code.matches("S[A-Z0-9]{1,127}")) {
-            throw new IllegalArgumentException("Code S/M obligatoire : scannez S suivi du numéro du contenant (ex. S260144248).");
+        if (!code.matches("[A-Z0-9]{1,128}") || code.equals("S") || code.equals("M")) {
+            throw new IllegalArgumentException("Code du contenant invalide : saisissez le numéro avec ou sans préfixe S ou M.");
         }
-        return code;
+        return code.matches("[0-9]+") && code.length() < 128 ? "S" + code : code;
     }
 
     public static int quantity(String value) {

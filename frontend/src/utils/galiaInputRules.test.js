@@ -9,6 +9,8 @@ test('validates dialog codes with optional scanner prefixes', () => {
   assert.equal(galiaInputError('quantity', '60'), '')
   assert.equal(galiaInputError('container', 'S260144248'), '')
   assert.equal(galiaInputError('container', '260144248'), '')
+  assert.equal(galiaInputError('container', 'M260144248'), '')
+  assert.equal(galiaInputError('container', 'm260144248'), '')
 })
 
 test('rejects overlong and invalid codes', () => {

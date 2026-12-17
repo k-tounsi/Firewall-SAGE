@@ -237,7 +237,7 @@ export default function DouchageLotSetup({ current, submitting, error, onClose, 
           {stage === 'P' ? '→ Scannez le code P de votre étiquette GALIA'
             : stage === 'TYPE' ? '→ Choisissez la correspondance du lot'
             : stage === 'Q' ? '→ Scannez le code Q de la quantité'
-            : stage === 'S' ? '→ Scannez le code S/M du contenant, avec ou sans S'
+            : stage === 'S' ? '→ Scannez le code du contenant, avec ou sans préfixe S ou M'
             : '→ Appuyez sur Entrée pour commencer le lot'}
         </p>
         </div>
@@ -303,7 +303,7 @@ export default function DouchageLotSetup({ current, submitting, error, onClose, 
             ? `Reprise du lot #${resume.id} : ${resume.avancement} / ${resume.quantite}. Quantité conservée.`
             : 'Nouveau carton : scannez son code Q ou saisissez sa quantité, même si la référence existe déjà.'}</p>
           {touched.quantity && fieldError('quantity', quantityValue) && <p className="setup-field-error" role="alert">{fieldError('quantity', quantityValue)}</p>}
-          <label htmlFor="douchage-container-code">3. Scanner le numéro du contenant S/M (avec ou sans S)</label>
+          <label htmlFor="douchage-container-code">3. Scanner le numéro du contenant S/M (avec ou sans S ou M)</label>
           <div className="setup-input-wrap"><DouchageUiIcon name="barcode" />
           <input ref={containerInput} id="douchage-container-code" className="form-input" value={containerScan}
             aria-invalid={Boolean(touched.container && fieldError('container', containerScan))} onBlur={() => touch('container')}

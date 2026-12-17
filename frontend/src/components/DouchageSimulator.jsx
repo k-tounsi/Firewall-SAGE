@@ -266,11 +266,11 @@ export default function DouchageSimulator({ onReady }) {
     <div className="douchage-simulator-heading">
       <div>
         <span className="douchage-simulator-eyebrow">Contrôle préparatoire</span>
-        <h3>Simulateur</h3>
+        <h3>Paramétrage</h3>
       </div>
-      <div className="douchage-simulator-sections" role="tablist" aria-label="Sections du simulateur">
+      <div className="douchage-simulator-sections" role="tablist" aria-label="Sections du paramétrage">
         <button type="button" role="tab" aria-selected={section === 'galia'} className={section === 'galia' ? 'active' : ''} onClick={() => setSection('galia')}>
-          <span>1</span> Simulateur GALIA
+          <span>1</span> Paramétrage GALIA
         </button>
         <button type="button" role="tab" aria-selected={section === 'excel'} className={section === 'excel' ? 'active' : ''} onClick={() => setSection('excel')}>
           <span>2</span> Lots / coiffes Excel
@@ -333,9 +333,15 @@ export default function DouchageSimulator({ onReady }) {
           <span className="douchage-simulator-step">Import diagnostique</span>
           <h4>Lots ou coiffes depuis Excel</h4>
         </div>
-        <p>Colonnes reconnues : <strong>PN GALIA</strong>, <strong>Quantité Q</strong>, <strong>Contenant S/M</strong>, <strong>Scan brut / Coiffe</strong>, <strong>Projet</strong>, <strong>Ligne</strong> et <strong>Version</strong>.</p>
+        <p>Analysez vos lots ou coiffes avant de choisir les données à importer.</p>
       </div>
-      <label className="btn btn-outline" htmlFor="galia-simulator-excel">Choisir un fichier Excel</label>
+      <div className="excel-column-guide"><strong>Colonnes reconnues</strong>
+        <div>{['PN GALIA', 'Quantité Q', 'Contenant S/M', 'Scan brut / Coiffe', 'Projet', 'Ligne', 'Version'].map(name => <span key={name}>{name}</span>)}</div>
+      </div>
+      <label className="galia-upload-button excel-upload-button" htmlFor="galia-simulator-excel">
+        <span className="galia-upload-icon" aria-hidden="true">↑</span>
+        <span>Choisir un fichier Excel<small>Importer un fichier .xlsx pour analyse</small></span>
+      </label>
       <input id="galia-simulator-excel" className="douchage-simulator-file" type="file" accept=".xlsx" disabled={excelBusy} onChange={importExcel} />
       {excelBusy && <p role="status">Analyse du fichier…</p>}
       {excelMessage && <p className="douchage-notice" role="status">{excelMessage}</p>}

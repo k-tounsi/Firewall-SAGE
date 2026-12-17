@@ -25,7 +25,7 @@ export function buildGaliaExcelDecision(fileName, decision, rows, date = new Dat
     row.details,
   ])
   const sheet = XLSX.utils.aoa_to_sheet([
-    ['VALIDATION DU SIMULATEUR GALIA'],
+    ['VALIDATION DU PARAMÉTRAGE GALIA'],
     ['Fichier', fileName],
     ['Decision', validated ? 'VALIDÉ' : 'NON VALIDÉ'],
     ['Date et heure (Afrique/Tunis)', now],

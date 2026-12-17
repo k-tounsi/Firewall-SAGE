@@ -20,7 +20,7 @@ export function galiaInputError(field, value) {
     return /^[0-9]{1,3}$/.test(digits) && Number(digits) > 0 ? '' : 'Quantité : 1 à 3 chiffres, avec ou sans Q.'
   }
   if (field === 'container') {
-    return /^(?:S[A-Z0-9]{1,9}|[0-9]{1,10})$/.test(code) ? '' : 'Contenant : 10 caractères maximum, avec ou sans S.'
+    return /^(?=.{1,10}$)[A-Z0-9]+$/.test(code) && code !== 'S' && code !== 'M' ? '' : 'Contenant : 10 caractères alphanumériques maximum, avec ou sans préfixe S ou M.'
   }
   return ''
 }

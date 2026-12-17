@@ -167,7 +167,7 @@ export default function ControleDouchage() {
     setReportError('')
     douchageApi.reporting(reportParams(activeReportFilters))
       .then(data => { if (alive) setReporting(data) })
-      .catch(error => { if (alive) setReportError(errorMessage(error)) })
+      .catch(() => { if (alive) setReportError('Impossible de charger le reporting. Réessayez ou contactez l’administrateur.') })
       .finally(() => { if (alive) setReportLoading(false) })
     return () => { alive = false }
   }, [viewMode, tab, activeReportFilters])
@@ -568,9 +568,12 @@ export default function ControleDouchage() {
               <button type="button" className="btn btn-outline" disabled={busy} onClick={exportExcel}>Exporter Excel</button>
             </div>
             <div className="douchage-history-toolbar">
+              <div className="history-mode-picker">
+              <span className="history-mode-label">Mode d’affichage</span>
               <div className="douchage-history-view" role="group" aria-label="Mode d'affichage de l'historique">
                 <button type="button" className={historyView === 'lot' ? 'active' : ''} aria-pressed={historyView === 'lot'} onClick={() => setHistoryView('lot')}>Par lot <small>P · Q · S/M</small></button>
                 <button type="button" className={historyView === 'coiffe' ? 'active' : ''} aria-pressed={historyView === 'coiffe'} onClick={() => setHistoryView('coiffe')}>Par pièce <small>Scans individuels</small></button>
+              </div>
               </div>
               <div className="douchage-period-shortcuts" aria-label="Période rapide">
                 <button type="button" className={filters.period === 'all' ? 'active' : ''} aria-pressed={filters.period === 'all'} onClick={() => { const next = { ...filters, period: 'all', date: '' }; setFilters(next); setActiveFilters(next) }}>Toutes dates</button>

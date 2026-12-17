@@ -6,11 +6,19 @@ const http = axios.create({
 })
 
 /** Decode JWT payload without verification (browser-safe). */
-function jwtExpiry(token) {
+export function jwtExpiry(token) {
   try {
-    const payload = JSON.parse(atob(token.split('.')[1]))
+    const encoded = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
+    const payload = JSON.parse(atob(encoded))
     return payload.exp ? payload.exp * 1000 : null // ms
   } catch { return null }
+}
+
+export function expireSession() {
+  localStorage.removeItem('fw_token')
+  localStorage.removeItem('fw_user')
+  localStorage.removeItem('fw_permissions')
+  if (window.location.pathname !== '/login') window.location.replace('/login')
 }
 
 // Fire-and-forget background token refresh (avoids multiple parallel calls)
@@ -26,7 +34,7 @@ function maybeRefresh(token) {
     http.post('/auth/refresh', null, { headers: { Authorization: `Bearer ${token}` } })
       .then(res => {
         const newToken = res.data?.data?.token
-        if (newToken) {
+        if (newToken && localStorage.getItem('fw_token') === token) {
           localStorage.setItem('fw_token', newToken)
           try {
             const u = JSON.parse(localStorage.getItem('fw_user') || '{}')
@@ -41,8 +49,14 @@ function maybeRefresh(token) {
 
 // Attach JWT on every request + trigger auto-refresh if token nears expiry
 http.interceptors.request.use((config) => {
+  if (config.url === '/auth/login') return config
   const token = localStorage.getItem('fw_token')
   if (token) {
+    const expiry = jwtExpiry(token)
+    if (expiry && expiry <= Date.now()) {
+      expireSession()
+      return Promise.reject(new Error('Session expirée. Veuillez vous reconnecter.'))
+    }
     config.headers.Authorization = `Bearer ${token}`
     if (config.url !== '/auth/refresh') maybeRefresh(token)
   }
@@ -54,11 +68,8 @@ http.interceptors.response.use(
   (res) => res,
   (err) => {
     const status = err.response?.status
-    if (status === 401) {
-      localStorage.removeItem('fw_token')
-      localStorage.removeItem('fw_user')
-      localStorage.removeItem('fw_permissions')
-      window.location.href = '/login'
+    if (status === 401 && err.config?.url !== '/auth/login') {
+      expireSession()
     }
     if (status === 403) {
       // Surface the backend error message so callers can display it

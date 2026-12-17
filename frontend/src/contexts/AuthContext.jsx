@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useCallback, useEffect } from 'react'
-import http from '../utils/api.js'
+import http, { expireSession, jwtExpiry } from '../utils/api.js'
 
 const AuthContext = createContext(null)
 
@@ -41,6 +41,31 @@ export function AuthProvider({ children }) {
   }, [])
 
   const token = localStorage.getItem('fw_token')
+
+  useEffect(() => {
+    if (!token) return
+    let timer
+    const checkExpiry = () => {
+      window.clearTimeout(timer)
+      const current = localStorage.getItem('fw_token')
+      if (!current) { expireSession(); return }
+      const expiry = jwtExpiry(current)
+      if (!expiry) return
+      const remaining = expiry - Date.now()
+      if (remaining <= 0) { expireSession(); return }
+      timer = window.setTimeout(checkExpiry, Math.min(remaining, 2147483647))
+    }
+    checkExpiry()
+    window.addEventListener('focus', checkExpiry)
+    window.addEventListener('storage', checkExpiry)
+    document.addEventListener('visibilitychange', checkExpiry)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('focus', checkExpiry)
+      window.removeEventListener('storage', checkExpiry)
+      document.removeEventListener('visibilitychange', checkExpiry)
+    }
+  }, [token])
 
   // ── Load permissions from the API whenever the session starts ────────────
   useEffect(() => {
