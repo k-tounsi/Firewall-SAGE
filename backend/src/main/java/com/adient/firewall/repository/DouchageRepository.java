@@ -37,6 +37,17 @@ public class DouchageRepository {
 
     @PostConstruct
     public void init() {
+        ensure("DOUCHAGE_RESTART_AUDIT", """
+                CREATE TABLE SYSTEM.DOUCHAGE_RESTART_AUDIT (
+                    ID NUMBER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+                    LOT_ID NUMBER NOT NULL, ACTOR VARCHAR2(100 CHAR) NOT NULL,
+                    ACTION_AT TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
+                    CONTENANT VARCHAR2(128 CHAR), SCAN_ID NUMBER, PN_GALIA VARCHAR2(128 CHAR),
+                    SCAN_BRUT VARCHAR2(512 CHAR), CHAMP_TRAVAIL VARCHAR2(12 CHAR),
+                    RESULTAT VARCHAR2(7 CHAR), DATE_SCAN TIMESTAMP, DATE_PIECE DATE,
+                    SCAN_OPERATEUR VARCHAR2(100 CHAR)
+                )
+                """);
         ensure("DOUCHAGE_REFERENCES", """
                 CREATE TABLE SYSTEM.DOUCHAGE_REFERENCES (
                     ID NUMBER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -309,6 +320,9 @@ public class DouchageRepository {
         return db.queryForList("""
                 SELECT l.ID FROM SYSTEM.DOUCHAGE_LOTS l WHERE l.REFERENCE_ID=? AND l.OPERATEUR=?
                 AND l.QUANTITE > (SELECT COUNT(*) FROM SYSTEM.DOUCHAGE_SCANS s WHERE s.LOT_ID=l.ID AND s.RESULTAT='OK')
+                    + NVL(l.DUPLICATE_PROGRESS,0)
+                AND (NVL(l.DUPLICATE_PROGRESS,0)>0 OR EXISTS
+                    (SELECT 1 FROM SYSTEM.DOUCHAGE_SCANS s WHERE s.LOT_ID=l.ID AND s.RESULTAT='OK'))
                 AND NVL(l.STATUT,'EN_COURS') <> 'TERMINE'
                 ORDER BY l.ID DESC
                 """, Long.class, referenceId, operator).stream().map(this::lot).toList();
@@ -319,8 +333,29 @@ public class DouchageRepository {
                 .stream().findFirst().map(this::lot);
     }
 
+    public void archiveAndClearScans(long lotId, String actor) {
+        db.update("""
+                INSERT INTO SYSTEM.DOUCHAGE_RESTART_AUDIT (LOT_ID, ACTOR, CONTENANT)
+                SELECT ID, ?, NUMERO_CONTENANT FROM SYSTEM.DOUCHAGE_LOTS WHERE ID=?
+                """, actor, lotId);
+        db.update("""
+                INSERT INTO SYSTEM.DOUCHAGE_RESTART_AUDIT
+                  (LOT_ID, ACTOR, CONTENANT, SCAN_ID, PN_GALIA, SCAN_BRUT, CHAMP_TRAVAIL,
+                   RESULTAT, DATE_SCAN, DATE_PIECE, SCAN_OPERATEUR)
+                SELECT s.LOT_ID, ?, l.NUMERO_CONTENANT, s.ID, s.PN_GALIA, s.SCAN_BRUT,
+                       s.CHAMP_TRAVAIL, s.RESULTAT, s.DATE_SCAN, s.DATE_PIECE, s.OPERATEUR
+                FROM SYSTEM.DOUCHAGE_SCANS s JOIN SYSTEM.DOUCHAGE_LOTS l ON l.ID=s.LOT_ID
+                WHERE s.LOT_ID=?
+                """, actor, lotId);
+        db.update("DELETE FROM SYSTEM.DOUCHAGE_SCANS WHERE LOT_ID=?", lotId);
+        db.update("UPDATE SYSTEM.DOUCHAGE_LOTS SET DUPLICATE_PROGRESS=0 WHERE ID=?", lotId);
+    }
+
     public UniquenessResult checkUniqueness(String pn, Integer quantity, String container) {
-        StringBuilder where = new StringBuilder(" WHERE 1=1");
+        StringBuilder where = new StringBuilder("""
+                WHERE (NVL(l.DUPLICATE_PROGRESS,0)>0 OR EXISTS
+                  (SELECT 1 FROM SYSTEM.DOUCHAGE_SCANS s WHERE s.LOT_ID=l.ID AND s.RESULTAT='OK'))
+                """);
         List<Object> args = new ArrayList<>();
         if (pn != null) { where.append(" AND UPPER(TRIM(r.PN_GALIA))=?"); args.add(pn); }
         if (quantity != null) { where.append(" AND l.QUANTITE=?"); args.add(quantity); }
@@ -557,7 +592,11 @@ public class DouchageRepository {
         if (result != null && !result.isBlank() && !Set.of("OK", "NOK", "MELANGE").contains(result)) {
             throw new IllegalArgumentException("Resultat invalide.");
         }
-        StringBuilder sql = new StringBuilder(" FROM SYSTEM.DOUCHAGE_LOTS l JOIN SYSTEM.DOUCHAGE_REFERENCES r ON r.ID=l.REFERENCE_ID WHERE 1=1");
+        StringBuilder sql = new StringBuilder("""
+                 FROM SYSTEM.DOUCHAGE_LOTS l JOIN SYSTEM.DOUCHAGE_REFERENCES r ON r.ID=l.REFERENCE_ID
+                 WHERE (NVL(l.DUPLICATE_PROGRESS,0)>0 OR EXISTS
+                    (SELECT 1 FROM SYSTEM.DOUCHAGE_SCANS s WHERE s.LOT_ID=l.ID AND s.RESULTAT='OK'))
+                """);
         if (referenceId != null) {
             sql.append(" AND l.REFERENCE_ID=?");
             args.add(referenceId);
@@ -682,7 +721,10 @@ public class DouchageRepository {
                 throw new IllegalArgumentException("Mois invalide (format attendu : AAAA-MM).", ex);
             }
         }
-        StringBuilder lotWhere = new StringBuilder(" WHERE 1=1");
+        StringBuilder lotWhere = new StringBuilder("""
+                WHERE (NVL(l.DUPLICATE_PROGRESS,0)>0 OR EXISTS
+                    (SELECT 1 FROM SYSTEM.DOUCHAGE_SCANS s WHERE s.LOT_ID=l.ID AND s.RESULTAT='OK'))
+                """);
         List<Object> lotArgs = new ArrayList<>();
         if (referenceId != null) { lotWhere.append(" AND l.REFERENCE_ID=?"); lotArgs.add(referenceId); }
         if (project != null && !project.isBlank()) { lotWhere.append(" AND UPPER(TRIM(l.PROJET))=?"); lotArgs.add(project.trim().toUpperCase(Locale.ROOT)); }

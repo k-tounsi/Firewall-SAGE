@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { douchageApi } from '../api/douchage.api.js'
-import { GaliaLabelDiagram } from './DouchageGuide.jsx'
+import DouchageUiIcon from './DouchageUiIcon.jsx'
+import { galiaInputError, isGaliaControlEnabled } from '../utils/galiaInputRules.js'
 import DouchageResumeChoice from './DouchageResumeChoice.jsx'
 
 export default function DouchageLotSetup({ current, submitting, error, onClose, onConfirm, onHelp }) {
@@ -15,6 +16,10 @@ export default function DouchageLotSetup({ current, submitting, error, onClose, 
   const [resolving, setResolving] = useState(false)
   const [lookupError, setLookupError] = useState('')
   const [resumePrompt, setResumePrompt] = useState(null)
+  const [inputControl] = useState(isGaliaControlEnabled)
+  const [touched, setTouched] = useState({})
+  const fieldError = (field, value) => inputControl ? galiaInputError(field, value) : ''
+  const touch = field => setTouched(previous => ({ ...previous, [field]: true }))
   const dialog = useRef(null)
   const pnInput = useRef(null)
   const quantityInput = useRef(null)
@@ -22,25 +27,31 @@ export default function DouchageLotSetup({ current, submitting, error, onClose, 
   const typeInput = useRef(null)
   const confirmButton = useRef(null)
   const inFlight = useRef(false)
+  const attemptedPn = useRef('')
+  const attemptedContainer = useRef('')
+  const autoStartedContainer = useRef('')
   const busy = resolving || submitting
   const type = typeIndex === '' ? null : preparation?.types[Number(typeIndex)]
-  const availableResumes = preparation?.lotsAReprendre.filter(lot =>
-    lot.projet === type?.projet && lot.ligne === type?.ligne && lot.version === type?.version)
   const resume = containerLookup?.lotAReprendre || resumeSelection
   const quantityValue = resume ? String(resume.quantite) : quantity
   const digits = quantityValue.trim().replace(/^Q/i, '')
   const amount = /^[0-9]+$/.test(digits) ? Number(digits) : 0
-  const validQuantity = Number.isInteger(amount) && amount > 0 && amount <= 2147483647
+  const validQuantity = Number.isInteger(amount) && amount > 0 && amount <= 2147483647 && !fieldError('quantity', quantityValue)
   const stage = !preparation ? 'P' : !type ? 'TYPE' : !validQuantity ? 'Q' : !containerLookup ? 'S' : 'VALIDATE'
 
   function resetContainer() {
+    autoStartedContainer.current = ''
     setContainerScan('')
     setContainerLookup(null)
     setResumeSelection(null)
+    attemptedContainer.current = ''
   }
 
   async function resolve(value = pn) {
     if (inFlight.current || submitting) return
+    const invalid = fieldError('pn', value)
+    if (invalid) { touch('pn'); setLookupError(invalid); return }
+    attemptedPn.current = value.trim()
     inFlight.current = true
     setResolving(true)
     setLookupError('')
@@ -54,17 +65,6 @@ export default function DouchageLotSetup({ current, submitting, error, onClose, 
       setPreparation(result)
       setTypeIndex(result.types.length === 1 ? '0' : '')
       setQuantity('')
-      const previous = result.lotsAReprendre.find(lot => lot.id === current?.id)
-      if (previous) {
-        const index = result.types.findIndex(type =>
-          type.projet === previous.projet && type.ligne === previous.ligne && type.version === previous.version)
-        if (index >= 0) {
-          setTypeIndex(String(index))
-          setResumeSelection(previous)
-          setContainerScan(previous.numeroContenant || '')
-        }
-      }
-      if (!previous && result.lotsAReprendre?.length) setResumePrompt(result.lotsAReprendre)
     } catch (error) {
       const message = error.response?.data?.error || error.message
       if (message === 'PN GALIA introuvable dans le catalogue Projets.') {
@@ -79,10 +79,13 @@ export default function DouchageLotSetup({ current, submitting, error, onClose, 
 
   async function resolveContainer() {
     if (inFlight.current || submitting) return
+    const invalid = fieldError('container', containerScan)
+    if (invalid) { touch('container'); setLookupError(invalid); return }
     if (!preparation || !type || !validQuantity) {
       setLookupError('Validez P, le type et la quantité Q avant de scanner le contenant S/M.')
       return
     }
+    attemptedContainer.current = containerScan.trim()
     inFlight.current = true
     setResolving(true)
     setLookupError('')
@@ -99,6 +102,7 @@ export default function DouchageLotSetup({ current, submitting, error, onClose, 
           type.projet === previous.projet && type.ligne === previous.ligne && type.version === previous.version)
         if (index < 0) throw new Error("Le type du contenant n'est plus présent dans le catalogue Projets.")
         setTypeIndex(String(index))
+        setResumePrompt([previous])
       }
       setContainerScan(result.numeroContenant)
       setContainerLookup(result)
@@ -116,6 +120,36 @@ export default function DouchageLotSetup({ current, submitting, error, onClose, 
     else pnInput.current?.focus()
     return () => previous?.focus()
   }, [current?.pnGalia])
+
+  useEffect(() => {
+    const value = pn.trim()
+    if (busy || preparation || fieldError('pn', value) || !/^P?[A-Z0-9]{12,21}$/i.test(value) || attemptedPn.current === value) return
+    const timer = window.setTimeout(() => resolve(value), 350)
+    return () => window.clearTimeout(timer)
+  }, [pn, preparation, busy])
+
+  useEffect(() => {
+    const value = containerScan.trim()
+    if (busy || !preparation || !type || !validQuantity || containerLookup || !value || fieldError('container', value) || attemptedContainer.current === value) return
+    const timer = window.setTimeout(() => resolveContainer(), 350)
+    return () => window.clearTimeout(timer)
+  }, [containerScan, containerLookup, preparation, type, validQuantity, busy])
+
+  useEffect(() => {
+    if (busy || !preparation || !type || !validQuantity || resume || containerLookup) return
+    const timer = window.setTimeout(() => containerInput.current?.focus(), 350)
+    return () => window.clearTimeout(timer)
+  }, [quantity, busy, preparation, type, validQuantity, resume, containerLookup])
+
+  useEffect(() => {
+    if (busy || !preparation || !type || !validQuantity || !containerLookup
+      || containerLookup.lotAReprendre || resumeSelection || resumePrompt) return
+    const container = containerLookup.numeroContenant
+    if (autoStartedContainer.current === container) return
+    autoStartedContainer.current = container
+    onConfirm({ pnGalia: preparation.pnGalia, quantite: amount, ...type,
+      repriseLotId: null, numeroContenant: container })
+  }, [busy, preparation, type, validQuantity, containerLookup, resumeSelection, resumePrompt, amount, onConfirm])
 
   useEffect(() => {
     if (busy) return
@@ -145,6 +179,34 @@ export default function DouchageLotSetup({ current, submitting, error, onClose, 
       numeroContenant: containerLookup.numeroContenant })
   }
 
+  async function restartLot() {
+    const previous = resumePrompt?.[0]
+    if (!previous || inFlight.current) return
+    inFlight.current = true
+    setResolving(true)
+    setLookupError('')
+    setResumePrompt(null)
+    try {
+      const updated = await douchageApi.restartLot(previous.id, previous.avancement)
+      openExistingLot(updated)
+    } catch (error) {
+      setContainerLookup(null)
+      setLookupError(error.response?.data?.error || error.message)
+    } finally {
+      inFlight.current = false
+      setResolving(false)
+    }
+  }
+
+  function openExistingLot(previous) {
+    setResumePrompt(null)
+    onConfirm({
+      pnGalia: preparation.pnGalia, quantite: previous.quantite,
+      projet: previous.projet, ligne: previous.ligne || '', version: previous.version || '',
+      repriseLotId: previous.id, numeroContenant: previous.numeroContenant,
+    })
+  }
+
   function handleKeyDown(event) {
     if (event.key === 'Escape') { event.preventDefault(); if (!busy) onClose() }
     if (event.key !== 'Tab') return
@@ -160,6 +222,7 @@ export default function DouchageLotSetup({ current, submitting, error, onClose, 
     <form ref={dialog} className="delibera-setup douchage-lot-setup" role="dialog" aria-modal="true"
       aria-labelledby="douchage-setup-title" onSubmit={confirm} onKeyDown={handleKeyDown}>
       <header>
+        <div className="setup-header-icon"><DouchageUiIcon name="box" /></div>
         <div>
           <span>PRÉPARATION DU LOT</span>
           <h3 id="douchage-setup-title">Préparer le lot de douchage</h3>
@@ -168,6 +231,8 @@ export default function DouchageLotSetup({ current, submitting, error, onClose, 
         <button type="button" aria-label="Fermer la préparation" disabled={busy} onClick={onClose}>×</button>
       </header>
       <div className="douchage-live-guidance">
+        <div className="setup-guide-icon"><DouchageUiIcon name="barcode" /></div>
+        <div className="setup-guide-text"><small>Étape {stage === 'P' ? 1 : stage === 'TYPE' || stage === 'Q' ? 2 : 3} sur 3</small>
         <p className="douchage-next-action" role="status">
           {stage === 'P' ? '→ Scannez le code P de votre étiquette GALIA'
             : stage === 'TYPE' ? '→ Choisissez la correspondance du lot'
@@ -175,17 +240,35 @@ export default function DouchageLotSetup({ current, submitting, error, onClose, 
             : stage === 'S' ? '→ Scannez le code S/M du contenant, avec ou sans S'
             : '→ Appuyez sur Entrée pour commencer le lot'}
         </p>
+        </div>
         <button type="button" disabled={busy} onClick={onHelp}>Voir le guide illustré</button>
       </div>
       <div className="delibera-setup__fields" aria-busy={busy}>
-        <GaliaLabelDiagram activeCode={stage} />
+        {stage === 'P' && <>
+        <div className="setup-galia-reference" aria-label="Rappel des zones de l’étiquette GALIA">
+          <div className="setup-label-example" aria-hidden="true">
+            <strong>GALIA</strong><div className="setup-label-bars" />
+            <span className={stage === 'P' ? 'active' : ''}>P : P112584523R02</span>
+            <span className={stage === 'Q' ? 'active' : ''}>Q : Q60</span>
+            <span className={stage === 'S' ? 'active' : ''}>S/M : S260144248</span>
+          </div>
+          <div className="setup-code-reminder">
+            <strong>Rappel · Zones à scanner</strong>
+            {[['P', 'Référence GALIA', 'Numéro de référence'], ['Q', 'Quantité', 'Q60 = 60 pièces'], ['S', 'Contenant S/M', 'Numéro du contenant']].map(([code, title, description], index) =>
+              <div key={code} className={stage === code ? 'active' : ''}><b>{index + 1}</b><span><strong>{code === 'S' ? 'S/M' : code} – {title}</strong><small>{description}</small></span><DouchageUiIcon name={code === 'Q' ? 'layers' : code === 'S' ? 'box' : 'barcode'} /></div>)}
+          </div>
+        </div>
+        <p className="setup-diagram-note"><DouchageUiIcon name="info" /> Schéma illustratif : repérez ces zones sur votre étiquette.</p>
+        </>}
         <label htmlFor="douchage-reference-code">1. Scanner le PN GALIA (avec ou sans P)</label>
+        <div className="setup-input-wrap"><DouchageUiIcon name="barcode" />
         <input ref={pnInput} id="douchage-reference-code" className="form-input" value={pn} disabled={busy}
+          aria-invalid={Boolean(touched.pn && fieldError('pn', pn))} onBlur={() => touch('pn')}
           autoComplete="off" placeholder="P112584523R02" maxLength={128} onChange={event => {
             setPn(event.target.value); setPreparation(null); setTypeIndex(''); setQuantity(''); resetContainer(); setLookupError('')
-          }} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); resolve() } }} />
-        <button type="button" disabled={busy || !pn.trim()} onClick={() => resolve()}>Détecter le PN GALIA</button>
-        <p>La référence est recherchée dans le catalogue Projets.</p>
+          }} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); resolve() } }} /></div>
+        <p>La référence est recherchée automatiquement dans le catalogue Projets.</p>
+        {touched.pn && fieldError('pn', pn) && <p className="setup-field-error" role="alert">{fieldError('pn', pn)}</p>}
         {preparation?.types.length > 1 && <>
           <label htmlFor="douchage-type">Plusieurs types correspondent : choisissez celui du lot</label>
           <select ref={typeInput} id="douchage-type" value={typeIndex} disabled={busy}
@@ -197,27 +280,15 @@ export default function DouchageLotSetup({ current, submitting, error, onClose, 
           </select>
         </>}
         {type && <div className="douchage-detected-type" role="status">
-          <p><strong>Projet :</strong> {type.projet}</p>
-          <p><strong>Ligne :</strong> {type.ligne || 'Sans ligne'}</p>
+          <p><DouchageUiIcon name="box" /><strong>Projet :</strong> {type.projet}</p>
+          <p><DouchageUiIcon name="layers" /><strong>Ligne :</strong> {type.ligne || 'Sans ligne'}</p>
           <p><strong>Version :</strong> {type.version || 'Sans version'}</p>
         </div>}
         {preparation && <>
-          {availableResumes?.length > 0 && <label htmlFor="douchage-resume">
-            Reprendre un carton en cours, ou préparer un nouveau contenant
-            <select id="douchage-resume" value={resume?.id || ''} disabled={busy}
-              onChange={event => {
-                const previous = availableResumes.find(lot => String(lot.id) === event.target.value) || null
-                setResumeSelection(previous); setQuantity(''); setContainerLookup(null)
-                setContainerScan(previous?.numeroContenant || ''); setLookupError('')
-              }}>
-              <option value="">Nouveau contenant : scanner Q puis S/M</option>
-              {availableResumes.map(lot => <option key={lot.id} value={lot.id}>
-                Lot #{lot.id} — {lot.numeroContenant || 'Ancien lot sans S/M'} — {lot.avancement} / {lot.quantite}
-              </option>)}
-            </select>
-          </label>}
           <label htmlFor="douchage-lot-quantity">2. Scanner la quantité (Q60 ou 60)</label>
+          <div className="setup-input-wrap"><DouchageUiIcon name="barcode" />
           <input ref={quantityInput} id="douchage-lot-quantity" className="form-input" value={quantityValue}
+            aria-invalid={Boolean(touched.quantity && fieldError('quantity', quantityValue))} onBlur={() => touch('quantity')}
             disabled={busy} readOnly={Boolean(resume)} maxLength={11}
             placeholder="Scanner Q60 ou saisir 60" autoComplete="off"
             onChange={event => { setQuantity(event.target.value); setLookupError('') }}
@@ -227,19 +298,20 @@ export default function DouchageLotSetup({ current, submitting, error, onClose, 
                 if (validQuantity) containerInput.current?.focus()
                 else confirm(event)
               }
-            }} />
+            }} /></div>
           <p>{resume
             ? `Reprise du lot #${resume.id} : ${resume.avancement} / ${resume.quantite}. Quantité conservée.`
             : 'Nouveau carton : scannez son code Q ou saisissez sa quantité, même si la référence existe déjà.'}</p>
+          {touched.quantity && fieldError('quantity', quantityValue) && <p className="setup-field-error" role="alert">{fieldError('quantity', quantityValue)}</p>}
           <label htmlFor="douchage-container-code">3. Scanner le numéro du contenant S/M (avec ou sans S)</label>
+          <div className="setup-input-wrap"><DouchageUiIcon name="barcode" />
           <input ref={containerInput} id="douchage-container-code" className="form-input" value={containerScan}
+            aria-invalid={Boolean(touched.container && fieldError('container', containerScan))} onBlur={() => touch('container')}
             disabled={busy || !type || !validQuantity} readOnly={Boolean(containerLookup)}
             maxLength={128} placeholder="S260144248" autoComplete="off" spellCheck={false}
-            onChange={event => { setContainerScan(event.target.value); setContainerLookup(null); setLookupError('') }}
-            onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); resolveContainer() } }} />
-          <button type="button" disabled={busy || !validQuantity || !containerScan.trim()} onClick={resolveContainer}>
-            Vérifier le contenant S/M
-          </button>
+            onChange={event => { attemptedContainer.current = ''; setContainerScan(event.target.value); setContainerLookup(null); setLookupError('') }}
+            onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); resolveContainer() } }} /></div>
+          {touched.container && fieldError('container', containerScan) && <p className="setup-field-error" role="alert">{fieldError('container', containerScan)}</p>}
           {containerLookup && <p role="status">{resume
             ? `Contenant ${containerLookup.numeroContenant} : reprise du lot #${resume.id}, ${resume.avancement} / ${resume.quantite}.`
             : `Nouveau contenant ${containerLookup.numeroContenant} : prêt à contrôler.`}</p>}
@@ -257,17 +329,12 @@ export default function DouchageLotSetup({ current, submitting, error, onClose, 
       </footer>
     </form>
     {resumePrompt && <DouchageResumeChoice lots={resumePrompt}
-      onChoose={previous => {
-        const index = preparation?.types.findIndex(type =>
-          type.projet === previous.projet && type.ligne === previous.ligne && type.version === previous.version)
-        if (index >= 0) setTypeIndex(String(index))
-        setResumeSelection(previous)
-        setQuantity('')
-        setContainerLookup(null)
-        setContainerScan(previous.numeroContenant || '')
-        setResumePrompt(null)
-      }}
-      onNew={() => setResumePrompt(null)} />}
+      onChoose={openExistingLot}
+      onRestart={restartLot}
+      onNew={() => {
+        setResumePrompt(null); resetContainer(); setLookupError('')
+        window.setTimeout(() => containerInput.current?.focus(), 0)
+      }} />}
     </div>, document.body
   )
 }

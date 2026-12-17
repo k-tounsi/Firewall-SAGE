@@ -76,6 +76,12 @@ public class DouchageController {
         return ApiResponse.ok(service.resume(id, authentication.getName()));
     }
 
+    @PostMapping("/lots/{id}/restart")
+    public ApiResponse<LotView> restart(@PathVariable long id, @RequestBody RestartLotRequest request,
+                                        Authentication authentication) {
+        return ApiResponse.ok(service.restart(id, request.expectedProgress(), authentication.getName()));
+    }
+
     @PostMapping("/lots/{id}/incomplete")
     public ApiResponse<LotView> markIncomplete(@PathVariable long id, Authentication authentication) {
         return ApiResponse.ok(service.markIncomplete(id, authentication.getName()));

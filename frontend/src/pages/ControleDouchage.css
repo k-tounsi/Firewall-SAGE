@@ -6,13 +6,13 @@
 .douchage-simulator-sections { display: grid; grid-template-columns: repeat(2, minmax(190px, 1fr)); gap: 4px; margin-bottom: 12px; padding: 4px; border: 1px solid #cbd5e1; border-radius: 10px; background: #f8fafc; }
 .douchage-simulator-sections button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border: 0; border-radius: 7px; background: transparent; color: #475569; font-weight: 800; padding: 8px 12px; cursor: pointer; }
 .douchage-simulator-sections button span { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #e2e8f0; font-size: 13px; }
-.douchage-simulator-sections button.active { background: #2563eb; color: white; box-shadow: 0 4px 12px rgba(37,99,235,.18); }
-.douchage-simulator-sections button.active span { background: white; color: #1d4ed8; }
+.douchage-simulator-sections button.active { background: #16734f; color: white; box-shadow: 0 4px 12px rgba(22, 115, 79,.18); }
+.douchage-simulator-sections button.active span { background: white; color: #126344; }
 .douchage-simulator-layout { display: grid; grid-template-columns: minmax(420px, 1.25fr) minmax(340px, .75fr); gap: 18px; align-items: start; }
 .douchage-simulator-panel { margin: 0; padding: 18px; border: 1px solid #dbe3ee; border-radius: 10px; background: #fff; }
 .douchage-simulator-panel-heading { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
 .douchage-simulator-panel-heading h4 { margin: 0; font-size: 18px; }
-.douchage-simulator-step { display: inline-flex; align-items: center; min-height: 28px; padding: 4px 8px; border-radius: 6px; background: #eff6ff; color: #1d4ed8; font-size: 12px; font-weight: 900; white-space: nowrap; }
+.douchage-simulator-step { display: inline-flex; align-items: center; min-height: 28px; padding: 4px 8px; border-radius: 6px; background: #edf8f1; color: #126344; font-size: 12px; font-weight: 900; white-space: nowrap; }
 .douchage-simulator-excel { display: grid; gap: 16px; padding: 18px; border: 1px solid #dbe3ee; border-radius: 10px; background: #fff; }
 .douchage-simulator-excel-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; padding-bottom: 14px; border-bottom: 1px solid #edf2f7; }
 .douchage-simulator-excel-heading h4 { margin: 5px 0 0; font-size: 20px; }
@@ -30,6 +30,18 @@
 .douchage-simulator-excel-table { min-width: 760px; }
 .douchage-simulator-image { display: grid; justify-items: stretch; gap: 12px; min-width: 0; }
 .douchage-simulator-image > .btn { justify-self: start; }
+.galia-upload-button {
+  display: inline-flex; align-items: center; justify-self: start; gap: 12px;
+  padding: 10px 18px 10px 10px; border: 1px solid #b1d5c1; border-radius: 12px;
+  background: #edf8f1; color: #14563e; cursor: pointer; text-align: left;
+  font-size: 15px; font-weight: 750; box-shadow: 0 2px 5px rgba(22, 115, 79, .09);
+  transition: background .18s, border-color .18s, box-shadow .18s;
+}
+.galia-upload-button:hover:not(:disabled) { background: #d7eee1; border-color: #73ad91; box-shadow: 0 4px 10px rgba(22, 115, 79, .14); }
+.galia-upload-button:focus-visible { outline: 3px solid #16734f; outline-offset: 3px; }
+.galia-upload-button:disabled { opacity: .6; cursor: wait; }
+.galia-upload-icon { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: #16734f; color: white; }
+.galia-upload-button small { display: block; margin-top: 2px; color: #426b56; font-size: 11px; font-weight: 500; }
 .douchage-simulator-dropzone { display: grid; place-items: center; min-height: 420px; border: 2px dashed #b8c5d1; border-radius: 8px; background: repeating-linear-gradient(135deg,#f8fafc,#f8fafc 12px,#f2f6f4 12px,#f2f6f4 24px); color: #64748b; text-align: center; padding: 24px; }
 .douchage-simulator-image .douchage-simulator-file { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
 .douchage-simulator-image img { display: block; width: 100%; min-height: 420px; max-height: 65vh; object-fit: contain; object-position: top left; border: 1px solid #dbe3ee; border-radius: 8px; background: #edf2ef; }
@@ -44,7 +56,7 @@
 .douchage-control-switch[aria-checked="false"] .douchage-control-switch-thumb { left: 4px; }
 .douchage-control-switch-text { position: absolute; top: 11px; left: 15px; font-size: 13px; font-weight: 900; }
 .douchage-control-switch[aria-checked="false"] .douchage-control-switch-text { left: auto; right: 12px; }
-.douchage-control-switch:focus-visible { outline: 3px solid #2563eb; outline-offset: 3px; }
+.douchage-control-switch:focus-visible { outline: 3px solid #16734f; outline-offset: 3px; }
 .douchage-simulator-form { display: grid; gap: 14px; }
 .douchage-simulator-form label { padding: 10px 12px; border: 1px solid #edf2f7; border-radius: 8px; background: #fbfcfd; }
 .douchage-simulator-form .form-input, .douchage-simulator-form .form-select { width: 100%; }
@@ -71,22 +83,22 @@
 .douchage-lot-setup .delibera-setup__fields { min-height: 0; overflow-y: auto; }
 .douchage-lot-setup input { font-size: 18px; min-height: 48px; }
 .douchage-lot-setup .delibera-setup__fields label { font-size: 18px; }
-.douchage-lot-setup input:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+.douchage-lot-setup input:focus-visible { outline: 3px solid #16734f; outline-offset: 2px; }
 .douchage-detected-type { padding: 12px; border-radius: 8px; background: #dcfce7; color: #166534; }
 .douchage-detected-type p { margin: 6px 0; }
-.douchage-next-action { padding: 14px; border-left: 5px solid #2563eb; background: #eff6ff; color: #1e40af; font-size: 21px; font-weight: 700; }
-.douchage-live-guidance { display: flex; align-items: center; gap: 10px; padding: 10px 16px; background: #eff6ff; flex-shrink: 0; }
+.douchage-next-action { padding: 14px; border-left: 5px solid #16734f; background: #edf8f1; color: #14563e; font-size: 21px; font-weight: 700; }
+.douchage-live-guidance { display: flex; align-items: center; gap: 10px; padding: 10px 16px; background: #edf8f1; flex-shrink: 0; }
 .douchage-live-guidance .douchage-next-action { flex: 1; margin: 0; padding: 8px; font-size: 18px; }
 .douchage-live-guidance button { max-width: 140px; }
 .douchage-steps { display: flex; gap: 26px; padding: 0; margin: 0 0 22px; list-style: none; }
 .douchage-steps li { position: relative; flex: 1; padding: 16px; border: 2px solid #cbd5e1; border-radius: 12px; background: #f8fafc; }
-.douchage-steps li.active { border-color: #2563eb; background: #eff6ff; color: #1e40af; }
+.douchage-steps li.active { border-color: #16734f; background: #edf8f1; color: #14563e; }
 .douchage-steps li.complete { border-color: #86efac; background: #f0fdf4; color: #166534; }
 .douchage-steps li strong { display: flex; align-items: center; gap: 10px; }
 .douchage-step-number { display: inline-grid !important; place-items: center; flex: 0 0 30px; width: 30px; height: 30px; margin: 0 !important; border-radius: 50%; background: #e2e8f0; color: #334155; font-size: 15px; }
-.douchage-steps li.active .douchage-step-number { background: #2563eb; color: #fff; }
+.douchage-steps li.active .douchage-step-number { background: #16734f; color: #fff; }
 .douchage-steps li.complete .douchage-step-number { background: #15803d; color: #fff; }
-.douchage-steps li:not(:last-child)::after { content: '→'; position: absolute; right: -25px; top: 18px; color: #2563eb; font-size: 24px; }
+.douchage-steps li:not(:last-child)::after { content: '→'; position: absolute; right: -25px; top: 18px; color: #16734f; font-size: 24px; }
 .douchage-steps strong, .douchage-steps span { display: block; }
 .douchage-steps span { margin-top: 6px; font-size: 15px; }
 .douchage-galia-diagram { margin: 0; }
@@ -111,7 +123,7 @@
 .douchage-tabs, .douchage-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
 .douchage-tabs { padding: 8px; border: 1px solid #dbe3ee; border-radius: 14px; background: #f8fafc; }
 .douchage-tabs .btn { border-radius: 9px; font-size: 15px !important; min-height: 44px !important; }
-.douchage-tabs .btn:focus-visible, .douchage-panel .btn:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+.douchage-tabs .btn:focus-visible, .douchage-panel .btn:focus-visible { outline: 3px solid #16734f; outline-offset: 2px; }
 .douchage-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
 .douchage-panel { min-width: 0; padding: 24px; margin-bottom: 20px; border: 1px solid #dbe3ee; box-shadow: 0 8px 24px rgba(15,23,42,.045); }
 .douchage-panel h3 { margin: 0 0 18px; }
@@ -121,7 +133,7 @@
 .douchage-expected { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 10px; background: #f8fafc; }
 .douchage-expected strong { font-size: 22px; color: #0f172a; }
 .douchage-counter span { color: #64748b; font-size: .55em; }
-.douchage-panel input:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+.douchage-panel input:focus-visible { outline: 3px solid #16734f; outline-offset: 2px; }
 .douchage-panel progress { accent-color: #15803d; }
 @media (max-width: 700px) {
   .douchage-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
@@ -146,10 +158,10 @@
 .douchage-panel .douchage-filters:not(.douchage-history-filters) { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; }
 .douchage-filters label { display: grid; gap: 8px; }
 .douchage-history-view { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
-.douchage-lot-filter { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0; padding: 12px 14px; border-left: 5px solid #2563eb; background: #eff6ff; }
-.douchage-lot-choice, .douchage-incomplete-alert, .douchage-resume-lot-alert { width: calc(100% - 32px); max-width: 720px; max-height: calc(100vh - 32px); overflow-y: auto; padding: 0; border: 3px solid #2563eb; border-radius: 14px; font-size: 20px; }
+.douchage-lot-filter { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0; padding: 12px 14px; border-left: 5px solid #16734f; background: #edf8f1; }
+.douchage-lot-choice, .douchage-incomplete-alert, .douchage-resume-lot-alert { width: calc(100% - 32px); max-width: 720px; max-height: calc(100vh - 32px); overflow-y: auto; padding: 0; border: 3px solid #16734f; border-radius: 14px; font-size: 20px; }
 .douchage-lot-choice::backdrop, .douchage-incomplete-alert::backdrop, .douchage-resume-lot-alert::backdrop { background: rgba(10, 14, 30, .8); }
-.douchage-lot-choice header, .douchage-incomplete-alert header, .douchage-resume-lot-alert header { padding: 20px; background: #2563eb; color: white; }
+.douchage-lot-choice header, .douchage-incomplete-alert header, .douchage-resume-lot-alert header { padding: 20px; background: #16734f; color: white; }
 .douchage-incomplete-alert { border-color: #b45309; }
 .douchage-incomplete-alert header { background: #b45309; }
 .douchage-lot-choice h2, .douchage-incomplete-alert h2, .douchage-resume-lot-alert h2 { margin: 0; font-size: 26px; }
@@ -157,9 +169,109 @@
 .douchage-lot-choice footer, .douchage-incomplete-alert footer, .douchage-resume-lot-alert footer { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: 12px; padding: 18px; background: white; border-top: 1px solid #cbd5e1; }
 .douchage-resume-options { display: grid; gap: 10px; }
 .douchage-resume-options label { display: flex; align-items: flex-start; gap: 12px; padding: 14px; border: 2px solid #cbd5e1; border-radius: 10px; cursor: pointer; }
-.douchage-resume-options label:has(input:checked) { border-color: #2563eb; background: #eff6ff; }
+.douchage-resume-options label:has(input:checked) { border-color: #16734f; background: #edf8f1; }
 .douchage-resume-options input { width: 22px; height: 22px; margin-top: 4px; }
 .douchage-resume-options label span { display: grid; gap: 4px; }
+.douchage-lot-choice { max-width: 620px; border: 1px solid #cbd5e1; border-radius: 18px; font-size: 16px; }
+.douchage-lot-choice header { background: #14563e; padding: 20px 24px; }
+.douchage-lot-choice header > span { display: block; font-size: 12px; opacity: .85; margin-bottom: 5px; }
+.douchage-lot-choice-content { padding: 20px 24px; }
+.douchage-resume-options progress { width: 100%; height: 9px; accent-color: #16835e; }
+.douchage-choice-help { color: #526478; font-size: 13px; }
+.douchage-lot-choice footer { flex-wrap: wrap; }
+.lot-choice-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.lot-choice-card {
+  display: grid; align-content: start; gap: 9px; padding: 18px; text-align: left;
+  border: 2px solid #b9d7c5; border-radius: 14px; background: #edf8f1; color: #14563e;
+  cursor: pointer; font: inherit; transition: box-shadow .15s, border-color .15s;
+}
+.lot-choice-card strong { font-size: 20px; }
+.lot-choice-card > span:last-child { font-size: 15px; line-height: 1.45; }
+.lot-choice-card.restart { background: #fff8ed; border-color: #e7c795; color: #774313; }
+.lot-choice-card:hover, .lot-choice-card:focus-visible { box-shadow: 0 0 0 3px #a8cdb6; border-color: #16734f; }
+.lot-choice-card.restart:hover, .lot-choice-card.restart:focus-visible { box-shadow: 0 0 0 3px #eed5ac; border-color: #a46b25; }
+.lot-choice-symbol { font-size: 24px; line-height: 1; }
+dialog.douchage-lot-choice {
+  position: fixed; inset: 0; margin: auto; box-sizing: border-box;
+  width: min(680px, calc(100vw - 32px)) !important;
+  max-width: 680px !important; max-height: calc(100dvh - 32px);
+  border-radius: 18px; overflow: auto;
+}
+dialog.douchage-lot-choice header { padding: 18px 22px; }
+.lot-choice-header-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; }
+.lot-choice-close { border: 1px solid #8db6a4; border-radius: 9px; background: transparent; color: white; width: 32px; height: 32px; font-size: 22px; cursor: pointer; }
+.lot-choice-close:hover { background: #267453; }
+dialog.douchage-lot-choice {
+  width: min(1120px, calc(100vw - 48px)) !important;
+  max-width: 1120px !important; border: 1px solid #a9d6c5;
+  border-radius: 26px; background: #fff;
+  box-shadow: 0 24px 70px rgba(9, 36, 28, .3);
+}
+dialog.douchage-lot-choice::backdrop { background: rgba(19, 36, 49, .72); backdrop-filter: blur(4px); }
+dialog.douchage-lot-choice header {
+  position: relative; isolation: isolate; overflow: hidden;
+  padding: 28px 42px 36px; min-height: 166px;
+  background: linear-gradient(115deg, #185f48, #104536);
+  border-radius: 24px 24px 20px 20px;
+}
+dialog.douchage-lot-choice header::after {
+  content: ''; position: absolute; z-index: -1; bottom: -36px; right: -5%;
+  width: 85%; height: 55px; border-radius: 50%; background: #328268; opacity: .65; transform: rotate(-3deg);
+}
+.lot-choice-header-row > span { display: flex; align-items: center; gap: 12px; font-size: 18px; }
+.lot-choice-header-row .lot-choice-close { position: absolute; top: 18px; right: 22px; width: 38px; height: 38px; z-index: 2; }
+dialog.douchage-lot-choice h2 { position: relative; z-index: 1; margin: 18px 160px 0 0; font-size: clamp(23px, 3vw, 36px); line-height: 1.15; }
+.lot-choice-illustration { position: absolute; right: 52px; bottom: 3px; width: 185px; height: 120px; pointer-events: none; }
+dialog.douchage-lot-choice .douchage-lot-choice-content { padding: 24px 36px 32px; }
+.lot-choice-description { margin: 0 0 22px; font-size: clamp(16px, 2vw, 22px); line-height: 1.6; }
+.lot-choice-description strong, .lot-choice-description b { display: inline-block; padding: 1px 9px; border-radius: 8px; background: #d7eee1; color: #14563e; }
+.lot-choice-description b { background: #e2e8ed; color: #29454d; }
+.lot-choice-card {
+  position: relative; overflow: hidden; display: flex; align-items: flex-start; gap: 16px;
+  min-height: 155px; padding: 22px; border-radius: 20px;
+  background: linear-gradient(145deg, #f0faf3, #def4e5); border-color: #3aab6e;
+}
+.lot-choice-card.restart { background: linear-gradient(145deg, #fffaf2, #f8edda); border-color: #e6bf84; }
+.lot-choice-symbol { display: grid; place-items: center; flex: 0 0 48px; height: 48px; border-radius: 13px; background: #c9efd6; color: #14563e; font-size: 24px; }
+.restart .lot-choice-symbol { background: #f7e3c1; color: #945714; }
+.lot-choice-card-text { display: block; min-width: 0; }
+.lot-choice-card-text strong { display: inline-block; font-size: clamp(18px, 2vw, 25px); margin: 4px 8px 8px 0; }
+.lot-choice-card-text em { display: inline-block; font-size: 12px; font-style: normal; font-weight: 700; color: white; background: #16835e; border-radius: 20px; padding: 5px 9px; vertical-align: middle; }
+.lot-choice-card-text > span { display: block; font-size: 16px; line-height: 1.45; color: inherit; }
+.lot-choice-card::after { content: ''; pointer-events: none; position: absolute; right: -10%; bottom: -35px; width: 60%; height: 65px; border-radius: 50%; transform: rotate(-9deg); background: #bcebcf; opacity: .65; }
+.lot-choice-card.restart::after { background: #f1d9ad; }
+@media (max-width: 700px) {
+  dialog.douchage-lot-choice { width: calc(100vw - 24px) !important; border-radius: 18px; }
+  dialog.douchage-lot-choice header { padding: 18px; min-height: 0; }
+  dialog.douchage-lot-choice h2 { margin: 14px 0 0; }
+  .lot-choice-illustration { display: none; }
+  dialog.douchage-lot-choice .douchage-lot-choice-content { padding: 16px; }
+  .lot-choice-cards { grid-template-columns: 1fr; }
+  .lot-choice-card { min-height: 0; padding: 14px; }
+}
+dialog.douchage-lot-choice h2 { font-size: clamp(20px, 3vw, 25px); }
+dialog.douchage-lot-choice .douchage-lot-choice-content { padding: 18px 22px 22px; }
+dialog.douchage-pieces-dialog {
+  position: fixed; inset: 0; margin: auto; width: min(620px, calc(100vw - 32px));
+  max-width: 620px; max-height: calc(100dvh - 32px); padding: 0; overflow: auto;
+  border: 1px solid #c8dfd1; border-radius: 16px; background: white;
+}
+.douchage-pieces-dialog::backdrop { background: rgba(10, 25, 20, .7); }
+.douchage-pieces-dialog header { display: flex; justify-content: space-between; align-items: center; padding: 18px 22px; color: white; background: #14563e; }
+.douchage-pieces-dialog header span { font-size: 13px; }
+.douchage-pieces-dialog h2 { margin: 4px 0 0; font-size: 23px; }
+.pieces-dialog-body { padding: 18px 22px; }
+.pieces-list { display: grid; gap: 8px; max-height: 45vh; overflow-y: auto; }
+.pieces-list article { display: grid; gap: 4px; padding: 10px 12px; background: #edf8f1; border: 1px solid #c8dfd1; border-radius: 9px; overflow-wrap: anywhere; }
+.pieces-list article span { color: #52665c; font-size: 13px; }
+.pieces-dialog-pages, .douchage-pieces-dialog footer { display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding-top: 12px; }
+.douchage-pieces-dialog footer { padding: 14px 22px; border-top: 1px solid #c8dfd1; }
+.lot-choice-card { min-width: 0; padding: 16px; }
+.lot-choice-card strong { font-size: 18px; }
+@media (max-width: 560px) {
+  dialog.douchage-lot-choice header, dialog.douchage-lot-choice .douchage-lot-choice-content { padding: 14px; }
+}
+@media (max-width: 560px) { .lot-choice-cards { grid-template-columns: 1fr; } }
 .douchage-incomplete-content dl, .douchage-resume-lot-content dl { display: grid; grid-template-columns: 180px 1fr; gap: 10px; }
 .douchage-incomplete-content dt, .douchage-resume-lot-content dt { font-weight: 700; }
 .douchage-incomplete-content dd, .douchage-resume-lot-content dd { margin: 0; overflow-wrap: anywhere; }
@@ -181,7 +293,7 @@
 .douchage-history-view button.active small { color: #166534; }
 .douchage-period-shortcuts button.active { border-color: #64748b; background: #334155; color: white; }
 .douchage-history-view button:hover, .douchage-period-shortcuts button:hover { border-color: #94a3b8; }
-.douchage-history-view button:focus-visible, .douchage-period-shortcuts button:focus-visible, .douchage-history-empty button:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+.douchage-history-view button:focus-visible, .douchage-period-shortcuts button:focus-visible, .douchage-history-empty button:focus-visible { outline: 3px solid #16734f; outline-offset: 2px; }
 .douchage-panel .douchage-history-filters { position: relative; overflow: hidden; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; column-gap: 30px; row-gap: 24px; margin: 0 0 22px; padding: 28px 32px 30px; border: 1px solid #e5e9ed; border-radius: 18px; background: linear-gradient(160deg, #fff 70%, #fafcfc); box-shadow: 0 8px 20px rgba(15,35,45,.10); }
 .douchage-panel .douchage-history-filters::before { content: ''; position: absolute; top: -85px; right: -60px; width: 360px; height: 160px; border-radius: 50%; background: linear-gradient(105deg, transparent, rgba(56,205,142,.23)); transform: rotate(-15deg); pointer-events: none; }
 .douchage-history-filter-heading { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; margin-bottom: 4px; position: relative; }
@@ -203,18 +315,18 @@
 .douchage-history-kpis { display: grid; grid-template-columns: repeat(4, minmax(120px, 1fr)); gap: 12px; margin: 14px 0 20px; }
 .douchage-kpi-card { display: grid; gap: 8px; min-height: 106px; padding: 17px 18px; border: 1px solid #dbe3ee; border-left: 4px solid #64748b; border-radius: 12px; background: #fff; color: #0f172a; text-align: left; cursor: pointer; transition: transform .15s, box-shadow .15s; }
 .douchage-kpi-card:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(15,23,42,.1); }
-.douchage-kpi-card:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+.douchage-kpi-card:focus-visible { outline: 3px solid #16734f; outline-offset: 2px; }
 .douchage-kpi-card span { color: #52647c; font-size: 13px; font-weight: 700; }
 .douchage-kpi-card strong { font-size: 30px; line-height: 1; }
 .douchage-kpi-card.complete { border-left-color: #15803d; }
 .douchage-kpi-card.incomplete { border-left-color: #d97706; }
-.douchage-kpi-card.ok { border-left-color: #2563eb; }
+.douchage-kpi-card.ok { border-left-color: #16734f; }
 .douchage-history-kpis article { display: grid; gap: 4px; min-height: 82px; padding: 14px; border: 1px solid #dbe3ee; border-radius: 10px; background: white; }
 .douchage-history-kpis article span { color: #64748b; font-size: 14px; }
 .douchage-history-kpis article strong { font-size: 28px; }
 .douchage-history-kpis article.complete { border-left: 5px solid #15803d; }
 .douchage-history-kpis article.incomplete { border-left: 5px solid #d97706; }
-.douchage-history-kpis article.ok { border-left: 5px solid #2563eb; }
+.douchage-history-kpis article.ok { border-left: 5px solid #16734f; }
 .douchage-history-results { margin: 18px 0 12px; color: #475569; font-weight: 600; }
 .douchage-history-results strong { color: #0f172a; font-size: 20px; }
 .douchage-history-table { max-height: 600px; border: 1px solid #dbe3ee; border-radius: 12px; }
@@ -230,7 +342,7 @@
 .douchage-history-table tbody tr.is-incomplete td { background: rgba(217,119,6,.025); }
 .douchage-history-table tbody tr.is-nok td { background: rgba(185,28,28,.035); }
 .douchage-pn { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 800; white-space: nowrap; }
-.douchage-sm { display: inline-block; padding: 5px 8px; border-radius: 7px; background: #eff6ff; color: #1d4ed8; font-weight: 800; white-space: nowrap; }
+.douchage-sm { display: inline-block; padding: 5px 8px; border-radius: 7px; background: #edf8f1; color: #126344; font-weight: 800; white-space: nowrap; }
 .douchage-qty { color: #0f172a; white-space: nowrap; }
 .douchage-count-ok, .douchage-count-nok { display: block; font-weight: 800; }
 .douchage-count-ok { color: #15803d; }
@@ -242,7 +354,7 @@
 .douchage-state { display: inline-flex; align-items: center; min-height: 32px; padding: 5px 9px; border-radius: 999px; font-size: 13px; font-weight: 800; white-space: nowrap; }
 .douchage-state.complete { background: #dcfce7; color: #166534; }
 .douchage-state.incomplete { background: #ffedd5; color: #9a3412; }
-.douchage-state.current { background: #dbeafe; color: #1d4ed8; }
+.douchage-state.current { background: #d7eee1; color: #126344; }
 .douchage-row-actions { display: grid; gap: 6px; min-width: 120px; }
 .douchage-row-actions .btn { min-height: 38px !important; font-size: 14px !important; padding: 6px 8px !important; }
 .douchage-scan-code { display: block; max-width: 260px; overflow-wrap: anywhere; white-space: normal; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700; }
@@ -258,7 +370,88 @@
 .douchage-reporting-results .ok { background: #15803d; }
 .douchage-reporting-results .nok { background: #b91c1c; }
 .douchage-reporting-results .melange { background: #7c3aed; }
-.douchage-reporting-total { display: block; font-size: 42px; color: #1d4ed8; }
+.douchage-reporting-total { display: block; font-size: 42px; color: #126344; }
+.report-charts-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.report-chart, .report-overview { min-width: 0; }
+.report-chart h4, .report-overview h4 { font-size: 18px; color: #1e293b; }
+.report-legend, .report-donut-layout { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.report-legend { color: #475569; font-size: 12px; margin-bottom: 15px; }
+.report-legend span, .report-donut-legend div { display: flex; align-items: center; gap: 6px; }
+.report-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+.report-dot.ok, .report-bar-track .ok { background: #16835e; }
+.report-dot.nok, .report-bar-track .nok { background: #dc4949; }
+.report-dot.melange, .report-bar-track .melange { background: #8555c5; }
+.report-donut { width: 132px; height: 132px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; }
+.report-donut > div { width: 100px; height: 100px; background: white; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.report-donut strong { font-size: 25px; color: #1e293b; }
+.report-donut span, .report-bar-label span, .report-empty { color: #64748b; font-size: 12px; }
+.report-donut-legend { display: grid; gap: 10px; flex: 1; min-width: 105px; }
+.report-donut-legend strong { margin-left: auto; }
+.report-rate > strong { color: #334155; font-size: 34px; }
+.report-rate-track, .report-bar-track { height: 10px; background: #edf2f7; border-radius: 8px; overflow: hidden; display: flex; }
+.report-rate-track { margin: 12px 0; }
+.report-rate-track span { background: #dc4949; border-radius: inherit; }
+.report-rate p { color: #475569; font-size: 13px; }
+.report-bars { display: grid; gap: 14px; }
+.report-bar-label { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 3px 10px; margin-bottom: 5px; }
+.report-bar-label strong { color: #334155; overflow-wrap: anywhere; }
+.report-bar-track span { height: 100%; }
+.report-expand { background: none; border: 0; color: #126344; cursor: pointer; padding: 12px 0 0; font-weight: 600; }
+.report-trend { width: 100%; display: block; }
+.report-trend-values { display: flex; flex-wrap: wrap; gap: 5px 12px; color: #64748b; font-size: 11px; }
+.report-trend-values strong { color: #334155; }
+.douchage-simulator-dialog footer { gap: 10px; }
+.douchage-reporting-panel { background: #f8fafc; }
+.douchage-reporting-panel .douchage-history-heading { margin-bottom: 20px; }
+.douchage-reporting-panel .douchage-history-heading h3 { margin-bottom: 4px; color: #14283e; }
+.douchage-reporting-panel .douchage-history-heading p { margin: 0; color: #64748b; }
+.douchage-panel .report-filter-box {
+  display: grid; gap: 18px; margin: 0 0 14px; padding: 22px;
+  background: #fff; border: 1px solid #dbe4ed; border-radius: 16px;
+  box-shadow: 0 3px 12px rgba(15, 35, 55, .05);
+}
+.report-filter-heading { display: flex; align-items: center; gap: 12px; }
+.report-filter-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: #e7f4ef; color: #087451; flex-shrink: 0; }
+.report-filter-heading h4 { margin: 0; font-size: 18px; color: #17324a; }
+.report-filter-heading p { margin: 2px 0 0; font-size: 13px; color: #64748b; }
+.report-filter-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.report-field { display: grid; gap: 7px; min-width: 0; position: relative; }
+.report-field > label, .report-field > span { font-size: 13px; font-weight: 700; color: #33465b; }
+.report-select-control { display: flex; align-items: center; gap: 9px; min-height: 46px; padding: 0 10px 0 12px; background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; color: #64748b; }
+.report-select-control:focus-within, .report-period input:focus { border-color: #16835e; box-shadow: 0 0 0 3px #d1fae5; outline: none; }
+.report-select-control > svg { flex-shrink: 0; }
+.report-select-control input { width: 100%; min-width: 0; border: 0; outline: none !important; background: transparent; color: #1e293b; font-size: 14px; padding: 9px 0; }
+.report-select-control button { display: grid; place-items: center; border: 0; background: transparent; color: #64748b; cursor: pointer; padding: 4px; }
+.report-options { position: absolute; z-index: 20; top: 100%; left: 0; right: 0; margin-top: 5px; max-height: 240px; overflow: auto; padding: 5px; background: white; border: 1px solid #dbe4ed; border-radius: 10px; box-shadow: 0 12px 28px rgba(15, 35, 55, .16); }
+.report-options [role="option"] { display: flex; justify-content: space-between; gap: 8px; padding: 10px; border-radius: 6px; cursor: pointer; font-size: 14px; color: #334155; overflow-wrap: anywhere; }
+.report-options .highlighted { background: #eaf5f0; color: #086044; }
+.report-options [aria-selected="true"] { font-weight: 700; }
+.report-options p { padding: 4px 10px; color: #64748b; font-size: 13px; }
+.report-period-switch { display: flex; min-height: 46px; padding: 4px; background: #f1f5f9; border: 1px solid #dbe4ed; border-radius: 10px; }
+.report-period-switch button { flex: 1; border: 0; border-radius: 7px; background: transparent; color: #526478; font-size: 13px; font-weight: 600; cursor: pointer; }
+.report-period-switch button[aria-pressed="true"] { background: white; color: #086044; box-shadow: 0 1px 4px #cbd5e1; }
+.report-period input { width: 100%; min-width: 0; padding: 10px; border: 1px solid #cbd5e1; border-radius: 9px; color: #334155; }
+.report-filter-footer, .report-filter-footer > div, .report-reset, .report-applied { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.report-filter-footer { justify-content: space-between; border-top: 1px solid #e8edf2; padding-top: 14px; }
+.report-filter-footer > span { font-size: 12px; color: #64748b; }
+.report-reset { border: 1px solid #cbd5e1; border-radius: 9px; background: white; color: #334155; padding: 10px 13px; cursor: pointer; font-weight: 600; }
+.report-filter-footer .btn { font-size: 14px; min-height: 42px; }
+.report-applied { margin: 10px 0 14px; color: #475569; font-size: 13px; }
+.report-applied > span { border: 1px solid #dbe4ed; background: white; padding: 5px 10px; border-radius: 20px; }
+.report-method { color: #64748b; font-size: 13px; margin-bottom: 16px; }
+.report-method summary { cursor: pointer; font-weight: 600; }
+.report-method p { margin: 6px 0; }
+.douchage-reporting-panel .douchage-reporting-kpis article { background: #fff; border: 1px solid #dbe4ed; border-radius: 13px; }
+.report-chart, .report-overview { border-color: #dbe4ed; box-shadow: 0 2px 8px rgba(15, 35, 55, .04); }
+@media (max-width: 900px) { .report-filter-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) {
+  .report-filter-fields { grid-template-columns: minmax(0, 1fr); }
+  .douchage-panel .report-filter-box { padding: 14px; }
+  .report-filter-footer > div { width: 100%; }
+}
+@media (max-width: 760px) {
+  .report-charts-grid, .douchage-reporting-grid { grid-template-columns: minmax(0, 1fr); }
+}
 .douchage-printing-panel { min-height: 420px; }
 .douchage-print-mode { min-height: 38px; padding: 8px 12px; border-radius: 999px; background: #e2e8f0; color: #334155; font-weight: 800; }
 .douchage-printer-grid { display: grid; grid-template-columns: repeat(3, minmax(240px, 1fr)); gap: 16px; }
@@ -301,7 +494,161 @@
 .douchage-nok-content dd { margin: 4px 0; }
 .douchage-nok-alert footer { position: sticky; bottom: 0; padding: 18px; background: white; border-top: 1px solid #cbd5e1; text-align: right; }
 .douchage-nok-alert button { min-height: 54px; padding: 12px 24px; font-size: 22px; font-weight: 700; background: #b91c1c; color: white; border: 0; border-radius: 8px; cursor: pointer; }
-.douchage-nok-alert button:focus-visible { outline: 3px solid #2563eb; outline-offset: 3px; }
+.douchage-nok-alert button:focus-visible { outline: 3px solid #16734f; outline-offset: 3px; }
+
+/* Palette du contrôle de douchage */
+.douchage-module, .douchage-lot-setup, .douchage-help, .douchage-lot-choice,
+.douchage-resume-lot-alert, .douchage-incomplete-alert {
+  --douchage-green: #16734f;
+  --douchage-dark: #14563e;
+  --douchage-soft: #edf8f1;
+  --douchage-border: #c8dfd1;
+}
+.douchage-tabs { background: var(--douchage-soft); border-color: var(--douchage-border); }
+.douchage-module .btn-primary, .douchage-lot-setup .btn-primary,
+.douchage-lot-choice .btn-primary, .douchage-resume-lot-alert .btn-primary {
+  background: var(--douchage-green, #16734f); border-color: var(--douchage-green, #16734f); color: white;
+}
+.douchage-module .btn-primary:hover:not(:disabled), .douchage-lot-choice .btn-primary:hover:not(:disabled),
+.douchage-resume-lot-alert .btn-primary:hover:not(:disabled) { background: #14563e; border-color: #14563e; }
+.douchage-module .btn-outline, .douchage-lot-setup .btn-outline {
+  color: var(--douchage-dark, #14563e); border-color: #a9cdb8; background: #fff;
+}
+.douchage-module .btn-outline:hover:not(:disabled) { background: #edf8f1; }
+.douchage-panel, .douchage-simulator-panel, .douchage-reporting-card { border-color: var(--douchage-border, #c8dfd1); }
+.douchage-help header { background: #14563e; }
+.douchage-module :focus-visible, .douchage-lot-setup :focus-visible { outline-color: #16734f; }
+
+/* Écran de scan */
+.douchage-scan-layout { align-items: stretch; gap: 20px; }
+.douchage-scan-layout > .douchage-panel {
+  padding: clamp(18px, 2vw, 28px); border-radius: 18px;
+  box-shadow: 0 5px 20px rgba(26, 59, 43, .08); background: #fff;
+}
+.douchage-ui-icon { flex-shrink: 0; color: #16734f; }
+.douchage-scan-layout .douchage-next-action {
+  display: flex; align-items: center; gap: 12px; border-radius: 10px;
+  padding: 16px; margin: 0 0 18px; background: linear-gradient(110deg, #edf8f1, #dcefe3);
+}
+.douchage-scan-layout h3 { font-size: clamp(21px, 2vw, 28px); color: #14271e; }
+.scan-details { display: grid; gap: 8px; margin: 18px 0 24px; }
+.scan-detail-row {
+  display: flex; align-items: center; gap: 12px; padding: 12px;
+  background: #f3f6f4; border-radius: 10px; font-size: 15px;
+}
+.scan-detail-row strong { margin-left: auto; text-align: right; overflow-wrap: anywhere; background: #e4ebe6; border-radius: 7px; padding: 5px 9px; }
+.douchage-scan-layout > section:first-child > .btn-primary {
+  width: 100%; min-height: 52px; border-radius: 11px; font-weight: 750;
+  background: linear-gradient(110deg, #16734f, #10563b);
+}
+.douchage-scan-layout > section:first-child > .btn:not(.btn-primary) { margin: 8px 6px 0 0; }
+.scan-panel-title, .scan-instructions strong { display: flex; align-items: center; gap: 10px; }
+.douchage-scan-layout .douchage-counter { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 20px 0 12px; }
+.douchage-counter i { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: #e1f2e7; }
+.douchage-scan-layout progress { width: 100%; height: 14px; }
+.douchage-scan-layout .douchage-auto-scan { margin: 18px 0 4px; }
+.douchage-auto-scan input { accent-color: #16734f; }
+.scan-input-wrap { display: flex; align-items: center; gap: 10px; border: 1px solid #b9c9bf; border-radius: 10px; padding: 0 12px; }
+.scan-input-wrap:focus-within { outline: 2px solid #16734f; }
+.scan-input-wrap .form-input { flex: 1; min-width: 0; border: 0; background: transparent; outline: none !important; box-shadow: none; }
+.scan-instructions { margin: 18px 0; padding: 16px; background: #edf7ef; border-radius: 12px; color: #14563e; }
+.scan-instructions ul { margin: 8px 0 0; padding-left: 26px; color: #243c30; font-size: 15px; line-height: 1.6; }
+
+/* Préparation GALIA */
+.delibera-setup.douchage-lot-setup {
+  width: min(980px, calc(100vw - 28px)); max-width: 980px; max-height: calc(100dvh - 28px);
+  border-radius: 20px; border: 1px solid #b7d3c4; background: #fff;
+  box-shadow: 0 18px 55px rgba(15, 48, 32, .28);
+}
+.douchage-lot-setup > header {
+  position: relative; display: flex; align-items: center; gap: 16px; padding: 18px 24px;
+  background: linear-gradient(115deg, #07573c, #064b34 70%, #16734f); color: white;
+  overflow: hidden;
+}
+.douchage-lot-setup > header > div:not(.setup-header-icon) { flex: 1; position: relative; }
+.setup-header-icon { display: grid; place-items: center; width: 58px; height: 58px; border: 2px solid #b9e7cc; border-radius: 15px; flex-shrink: 0; }
+.setup-header-icon .douchage-ui-icon { color: white; width: 32px; height: 32px; }
+.douchage-lot-setup > header span { font-size: 12px; letter-spacing: .06em; color: #bce8d1; }
+.douchage-lot-setup > header h3 { margin: 3px 0; font-size: clamp(21px, 2.5vw, 29px); color: white; }
+.douchage-lot-setup > header p { margin: 0; color: #e0f3e8; font-size: 14px; }
+.douchage-lot-setup > header button { flex-shrink: 0; width: 36px; height: 36px; min-height: 36px; border: 0; border-radius: 9px; color: #14563e; background: #effbf3; }
+.douchage-lot-setup .douchage-live-guidance { padding: 12px 24px; gap: 14px; background: #e8f5ee; border-bottom: 1px solid #c8dfd1; }
+.setup-guide-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px; background: #ccebd8; flex-shrink: 0; }
+.setup-guide-text { flex: 1; }
+.setup-guide-text small { display: inline-block; background: #ccebd8; color: #14563e; font-weight: 700; padding: 3px 8px; border-radius: 20px; }
+.douchage-lot-setup .setup-guide-text .douchage-next-action { background: transparent; border: 0; padding: 3px 0 0; color: #123d2b; }
+.douchage-lot-setup .delibera-setup__fields { padding: 18px 24px; background: #fcfefd; }
+.setup-galia-reference { display: grid; grid-template-columns: minmax(160px, .65fr) minmax(0, 1fr); gap: 20px; align-items: center; }
+.setup-label-example { display: grid; gap: 4px; padding: 14px; background: white; border: 1px solid #cbd5cf; border-radius: 10px; box-shadow: 0 4px 10px #d5e1d9; transform: rotate(-2deg); font-size: 13px; }
+.setup-label-example > strong { justify-self: start; background: #16734f; color: white; border-radius: 5px; padding: 2px 7px; }
+.setup-label-bars { height: 18px; margin: 3px 0; background: repeating-linear-gradient(90deg, #243b30 0 2px, transparent 2px 4px, #243b30 4px 5px, transparent 5px 8px); }
+.setup-label-example span.active { background: #ccebd8; color: #14563e; font-weight: 700; }
+.setup-code-reminder { display: grid; gap: 5px; padding: 10px; background: #eaf5ef; border: 1px solid #c8dfd1; border-radius: 12px; }
+.setup-code-reminder > strong { color: #14563e; font-size: 14px; }
+.setup-code-reminder > div { display: flex; align-items: center; gap: 10px; padding: 6px 9px; border-radius: 8px; background: #f3f6f4; }
+.setup-code-reminder > div.active { background: #d0eddb; }
+.setup-code-reminder b { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; color: white; background: #16734f; }
+.setup-code-reminder span { flex: 1; display: grid; font-size: 14px; }
+.setup-code-reminder small { font-size: 12px; color: #52665c; }
+.setup-code-reminder .douchage-ui-icon, .setup-diagram-note .douchage-ui-icon { width: 19px; height: 19px; }
+.setup-diagram-note { display: flex; align-items: center; gap: 7px; color: #52665c; font-size: 13px; border-bottom: 1px solid #d9e6dd; padding-bottom: 10px; }
+.douchage-lot-setup .delibera-setup__fields > input { border: 1.5px solid #78ad91; border-radius: 10px; background: #f5fbf7; color: #183c2a; }
+.douchage-lot-setup .delibera-setup__fields > label { color: #173d2b; font-weight: 700; }
+.douchage-lot-setup .douchage-detected-type { background: #e0f3e7; border: 1px solid #b5d9c3; border-radius: 10px; }
+.douchage-lot-setup > footer { background: #f7fbf8; border-top: 1px solid #c8dfd1; padding: 12px 24px; }
+.douchage-lot-setup > footer button[type="submit"] { background: #106647; color: white; border-color: #106647; }
+@media (max-width: 600px) {
+  .douchage-lot-setup > header, .douchage-lot-setup .douchage-live-guidance, .douchage-lot-setup .delibera-setup__fields { padding: 12px; }
+  .setup-header-icon, .setup-guide-icon { width: 36px; height: 36px; }
+  .setup-galia-reference { grid-template-columns: 1fr; gap: 10px; }
+  .setup-label-example { display: none; }
+}
+.delibera-setup.douchage-lot-setup > header {
+  background: linear-gradient(115deg, #07573c, #064b34 70%, #16734f) !important;
+  color: #fff;
+}
+.delibera-setup.douchage-lot-setup > footer button[type="submit"] {
+  background: #106647; border-color: #106647; color: #fff;
+}
+.delibera-setup.douchage-lot-setup button:focus-visible,
+.delibera-setup.douchage-lot-setup select:focus-visible { outline-color: #16734f; }
+.delibera-setup.douchage-lot-setup > header {
+  background: radial-gradient(ellipse at 100% 150%, #318669 0 30%, transparent 31%),
+    linear-gradient(110deg, #07583d, #034b32) !important;
+  padding: 16px 24px; min-height: 80px;
+}
+.delibera-setup.douchage-lot-setup .douchage-live-guidance {
+  background: linear-gradient(110deg, #e2f4e9, #f0f8f3); padding: 12px 24px;
+}
+.douchage-lot-setup .setup-guide-icon { width: 56px; height: 56px; background: #c6ead6; }
+.douchage-lot-setup .setup-guide-text .douchage-next-action { font-size: clamp(17px, 2vw, 23px); font-weight: 750; }
+.douchage-lot-setup .douchage-live-guidance button { border: 1px solid #87b99c; color: #14563e; background: #fff; }
+.douchage-lot-setup .delibera-setup__fields { gap: 9px; padding: 16px 26px; }
+.douchage-lot-setup .setup-galia-reference { grid-template-columns: minmax(170px, .6fr) minmax(0, 1fr); padding: 4px 10px; }
+.douchage-lot-setup .setup-label-example { padding: 16px; max-width: 260px; margin: 0 auto; width: 100%; font-size: 15px; }
+.douchage-lot-setup .setup-label-example .active { border-radius: 5px; padding: 3px; }
+.douchage-lot-setup .setup-code-reminder > div { padding: 8px 10px; }
+.setup-input-wrap {
+  display: flex; align-items: center; gap: 10px; padding: 0 12px;
+  border: 1.5px solid #29825a; border-radius: 9px; background: #f2faf5;
+}
+.setup-input-wrap:focus-within { box-shadow: 0 0 0 3px #ccebd7; }
+.douchage-lot-setup .setup-input-wrap input {
+  border: 0; background: transparent; box-shadow: none; outline: none !important;
+  min-width: 0; width: 100%; color: #214635;
+}
+.douchage-lot-setup .setup-input-wrap:has(input[aria-invalid="true"]) { border-color: #b91c1c; }
+.douchage-lot-setup .setup-field-error { color: #b91c1c; font-size: 14px; font-weight: 600; }
+.douchage-lot-setup .douchage-detected-type {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px;
+  padding: 8px 12px; background: #d9f0e3;
+}
+.douchage-lot-setup .douchage-detected-type p { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 14px; }
+.douchage-lot-setup .douchage-detected-type .douchage-ui-icon { width: 19px; height: 19px; }
+@media (max-width: 600px) {
+  .douchage-lot-setup .setup-galia-reference { grid-template-columns: 1fr; }
+  .douchage-lot-setup .setup-label-example { display: none; }
+}
 @media print {
   @page douchage-validation { size: A5 portrait; margin: 8mm; }
   body:has(> .douchage-validation[open]) { height: auto; overflow: visible; background: white; }

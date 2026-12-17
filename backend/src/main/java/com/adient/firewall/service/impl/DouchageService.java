@@ -23,15 +23,15 @@ public class DouchageService {
     public Reference save(Long id, ReferenceRequest request) {
         String pn = DouchageRules.pn(request.pnGalia());
         String champ = pn.substring(1, 13);
-        if (request.quantite() < 1) throw new IllegalArgumentException("La quantite doit etre positive.");
+        if (request.quantite() < 1) throw new IllegalArgumentException("La quantité doit être positive.");
         repo.byChamp(champ).ifPresent(existing -> {
-            if (id == null || existing.id() != id) throw new IllegalArgumentException("Ce champ de travail existe deja.");
+            if (id == null || existing.id() != id) throw new IllegalArgumentException("Ce champ de travail existe déjà.");
         });
         if (id == null) return repo.reference(repo.insertReference(pn, champ, request.quantite(),
                 request.description(), request.projet()), false);
         Reference ref = active(id);
         if (!ref.champTravail().equalsIgnoreCase(champ) && repo.used(id)) {
-            throw new IllegalArgumentException("Une reference utilisee ne peut pas changer de champ de travail.");
+            throw new IllegalArgumentException("Une référence utilisée ne peut pas changer de champ de travail.");
         }
         repo.updateReference(id, pn, champ, request.quantite(), request.description(), request.projet());
         return repo.reference(id, false);
@@ -94,8 +94,9 @@ public class DouchageService {
         if (previous.isEmpty()) return new Contenant(code, null);
         Lot lot = previous.get();
         validateResume(lot, preparation.pnGalia(), DouchageRules.operator(operator));
+        if (repo.progress(lot.id()) == 0) return new Contenant(code, null);
         if (!preparation.types().contains(new LotType(lot.projet(), lot.ligne(), lot.version()))) {
-            throw new IllegalArgumentException("Le type de ce contenant n'est plus present dans le catalogue Projets.");
+            throw new IllegalArgumentException("Le type de ce contenant n’est plus présent dans le catalogue Projets.");
         }
         return new Contenant(code, view(lot));
     }
@@ -119,35 +120,67 @@ public class DouchageService {
     public LotView resume(long lotId, String operator) {
         Lot lot = lockExistingLot(lotId);
         String actor = DouchageRules.operator(operator);
-        if (!lot.operateur().equals(actor)) throw new AccessDeniedException("Ce lot appartient a un autre operateur.");
-        if (lot.projet() == null || lot.projet().isBlank()) throw new IllegalArgumentException("Ce lot n'a pas de preparation valide.");
-        if (repo.progress(lot.id()) >= lot.quantite()) throw new IllegalArgumentException("Ce lot est deja termine.");
-        if ("TERMINE".equals(repo.status(lot.id()))) throw new IllegalArgumentException("Ce lot est deja termine.");
+        if (!lot.operateur().equals(actor)) throw new AccessDeniedException("Ce lot appartient à un autre opérateur.");
+        if (lot.projet() == null || lot.projet().isBlank()) throw new IllegalArgumentException("Ce lot n’a pas de préparation valide.");
+        if (repo.progress(lot.id()) >= lot.quantite()) throw new IllegalArgumentException("Ce lot est déjà terminé.");
+        if ("TERMINE".equals(repo.status(lot.id()))) throw new IllegalArgumentException("Ce lot est déjà terminé.");
         repo.resumeLot(lot.id());
         return view(repo.lot(lot.id()));
+    }
+
+    public LotView restart(long lotId, long expectedProgress, String operator) {
+        Lot lot = lockExistingLot(lotId);
+        String actor = DouchageRules.operator(operator);
+        validateResume(lot, lot.pnGalia(), actor);
+        if ("TERMINE".equals(repo.status(lotId))) {
+            throw new IllegalArgumentException("Un lot terminé ne peut pas être redémarré.");
+        }
+        long progress = repo.progress(lotId);
+        if (progress != expectedProgress) {
+            throw new IllegalArgumentException("Le lot a changé. Rechargez le contenant avant de recommencer.");
+        }
+        if (repo.printAttemptCount(lotId) != 0) {
+            throw new IllegalArgumentException("Ce lot possède un historique d’impression. Le redémarrage est impossible.");
+        }
+        repo.archiveAndClearScans(lotId, actor);
+        repo.resumeLot(lotId);
+        return view(repo.lot(lotId));
     }
 
     public LotView markIncomplete(long lotId, String operator) {
         Lot lot = lockExistingLot(lotId);
         String actor = DouchageRules.operator(operator);
-        if (!lot.operateur().equals(actor)) throw new AccessDeniedException("Ce lot appartient a un autre operateur.");
+        if (!lot.operateur().equals(actor)) throw new AccessDeniedException("Ce lot appartient à un autre opérateur.");
         long count = repo.progress(lot.id());
-        if (count >= lot.quantite()) throw new IllegalArgumentException("Un lot complet ne peut pas etre mis en incomplet.");
-        if ("TERMINE".equals(repo.status(lot.id()))) throw new IllegalArgumentException("Ce lot est deja termine.");
+        if (count >= lot.quantite()) throw new IllegalArgumentException("Un lot complet ne peut pas être mis en incomplet.");
+        if ("TERMINE".equals(repo.status(lot.id()))) throw new IllegalArgumentException("Ce lot est déjà terminé.");
+        if (count == 0) {
+            discardEmptyPreparation(lot, actor);
+            return null;
+        }
         repo.markIncomplete(lot.id());
         return view(repo.lot(lot.id()));
+    }
+
+    private void discardEmptyPreparation(Lot lot, String actor) {
+        if (repo.printAttemptCount(lot.id()) != 0) {
+            throw new IllegalArgumentException("Ce lot possède un historique d’impression.");
+        }
+        repo.auditEmptyLot(lot.id(), "ARCHIVAGE", actor, null, null);
+        if (repo.scanCount(lot.id()) > 0) repo.archiveAndClearScans(lot.id(), actor);
+        repo.archiveEmptyLot(lot.id());
     }
 
     public LotView start(LotRequest request, String operator) {
         String contenant = DouchageRules.contenant(request.numeroContenant());
         if (request.projet() == null || request.projet().isBlank() || request.ligne() == null || request.version() == null
                 || request.ligne().length() > 128 || request.version().length() > 128) {
-            throw new IllegalArgumentException("Validez le projet, la ligne, la version et la reference avant de doucher.");
+            throw new IllegalArgumentException("Validez le projet, la ligne, la version et la référence avant de doucher.");
         }
         String project = QualityRepository.safe(request.projet().trim());
         String line = request.ligne().trim();
         String version = request.version().trim();
-        if (request.quantite() < 1) throw new IllegalArgumentException("Scannez Q suivi de la quantite ou saisissez une quantite positive.");
+        if (request.quantite() < 1) throw new IllegalArgumentException("Scannez Q suivi de la quantité ou saisissez une quantité positive.");
         Preparation preparation = prepare(request.pnGalia(), operator);
         if (!preparation.types().contains(new LotType(project, line, version))) {
             throw new IllegalArgumentException("Le type choisi ne correspond pas au PN GALIA dans le catalogue.");
@@ -163,21 +196,26 @@ public class DouchageService {
             if (previous.isPresent()) {
                 repo.lockLot(previous.get().id());
                 Lot lot = repo.lot(previous.get().id());
+                if (lot.referenceId() == referenceId && repo.progress(lot.id()) == 0 && request.repriseLotId() == null
+                        && lot.operateur().equals(actor) && !"TERMINE".equals(repo.status(lot.id()))) {
+                    discardEmptyPreparation(lot, actor);
+                    return view(repo.lot(repo.createLot(ref, request.quantite(), actor, project, line, version, contenant)));
+                }
                 if (lot.referenceId() != referenceId) {
-                    throw new IllegalArgumentException("La reference du lot a change. Relancez la preparation.");
+                    throw new IllegalArgumentException("La référence du lot a changé. Relancez la préparation.");
                 }
                 if (request.repriseLotId() != null && lot.id() != request.repriseLotId()) {
-                    throw new IllegalArgumentException("Le contenant ne correspond pas au lot a reprendre.");
+                    throw new IllegalArgumentException("Le contenant ne correspond pas au lot à reprendre.");
                 }
                 validateResume(lot, preparation.pnGalia(), actor);
                 if (request.repriseLotId() == null) {
-                    throw new IllegalArgumentException("Ce numero de contenant existe deja. Relancez la recherche S/M et confirmez la reprise du lot.");
+                    throw new IllegalArgumentException("Ce numéro de contenant existe déjà. Relancez la recherche S/M et confirmez la reprise du lot.");
                 }
                 if (!new LotType(project, line, version).equals(new LotType(lot.projet(), lot.ligne(), lot.version()))) {
-                    throw new IllegalArgumentException("Le type choisi ne correspond pas au contenant a reprendre.");
+                    throw new IllegalArgumentException("Le type choisi ne correspond pas au contenant à reprendre.");
                 }
                 if (lot.numeroContenant() != null && !lot.numeroContenant().equals(contenant)) {
-                    throw new IllegalArgumentException("Ce lot est deja associe a un autre numero de contenant.");
+                    throw new IllegalArgumentException("Ce lot est déjà associé à un autre numéro de contenant.");
                 }
                 if (lot.numeroContenant() == null) {
                     repo.attachContenant(lot.id(), contenant);
@@ -188,25 +226,25 @@ public class DouchageService {
             }
             return view(repo.lot(repo.createLot(ref, request.quantite(), actor, project, line, version, contenant)));
         } catch (DuplicateKeyException duplicate) {
-            throw new IllegalArgumentException("Ce numero de contenant vient d'etre utilise par une autre preparation. Relancez la recherche S/M.", duplicate);
+            throw new IllegalArgumentException("Ce numéro de contenant vient d’être utilisé par une autre préparation. Relancez la recherche S/M.", duplicate);
         }
     }
 
     private void validateResume(Lot lot, String pn, String operator) {
-        if (!lot.operateur().equals(operator)) throw new AccessDeniedException("Ce contenant appartient a un autre operateur.");
-        if (!pnMatchesPnGalia(lot.pnGalia(), pn)) throw new IllegalArgumentException("Ce contenant appartient a un autre PN GALIA.");
-        if (lot.projet() == null || lot.projet().isBlank()) throw new IllegalArgumentException("Ce lot n'a pas de preparation valide.");
+        if (!lot.operateur().equals(operator)) throw new AccessDeniedException("Ce contenant appartient à un autre opérateur.");
+        if (!pnMatchesPnGalia(lot.pnGalia(), pn)) throw new IllegalArgumentException("Ce contenant appartient à un autre PN GALIA.");
+        if (lot.projet() == null || lot.projet().isBlank()) throw new IllegalArgumentException("Ce lot n’a pas de préparation valide.");
         if (repo.progress(lot.id()) >= lot.quantite()) {
-            throw new IllegalArgumentException("Ce contenant est deja termine. Son numero ne peut pas etre reutilise pour un nouveau lot.");
+            throw new IllegalArgumentException("Ce contenant est déjà terminé. Son numéro ne peut pas être réutilisé pour un nouveau lot.");
         }
     }
 
     public ScanView scan(ScanRequest request, String operator) {
         Lot lot = lockExistingLot(request.lotId());
         String actor = DouchageRules.operator(operator);
-        if (!lot.operateur().equals(actor)) throw new AccessDeniedException("Ce lot appartient a un autre operateur.");
+        if (!lot.operateur().equals(actor)) throw new AccessDeniedException("Ce lot appartient à un autre opérateur.");
         if (lot.projet() == null || lot.projet().isBlank()) {
-            throw new IllegalArgumentException("Ce lot n'est pas prepare. Validez le projet, la ligne et la version avant de doucher.");
+            throw new IllegalArgumentException("Ce lot n’est pas préparé. Validez le projet, la ligne et la version avant de doucher.");
         }
         if ("INCOMPLET".equals(repo.status(lot.id()))) {
             throw new IllegalArgumentException("Ce lot est mis en incomplet. Reprenez-le avant de continuer.");
@@ -214,7 +252,7 @@ public class DouchageService {
         long revision = repo.lotRevision(lot.id());
         if (revision > 0) {
             if (!Objects.equals(revision, request.revision())) {
-                throw new IllegalArgumentException("Le lot a change. Rechargez et reprenez le lot avant de scanner.");
+                throw new IllegalArgumentException("Le lot a changé. Rechargez et reprenez le lot avant de scanner.");
             }
             requireExpectedLot(lot, request.expected());
         }
@@ -232,15 +270,15 @@ public class DouchageService {
                     && previousCount < previous.quantite()
                     && !"TERMINE".equals(repo.status(previous.id()))) {
                 return new ScanView(duplicateScan.resultat(), true, count, lot.quantite(),
-                        duplicateScan.datePiece(), "DOUBLON : piece deja scannee. Voulez-vous continuer le lot incomplet #" + previous.id() + "?",
+                        duplicateScan.datePiece(), "DOUBLON : pièce déjà scannée. Voulez-vous continuer le lot incomplet #" + previous.id() + "?",
                         previous.id(), previous.pnGalia(), previous.quantite(),
                         previousCount, previous.numeroContenant());
             }
             return new ScanView(duplicateScan.resultat(), true, count, lot.quantite(),
-                    duplicateScan.datePiece(), "DOUBLON : piece deja scannee pour cette reference, non comptee.",
+                    duplicateScan.datePiece(), "DOUBLON : pièce déjà scannée pour cette référence, non comptée.",
                     null, null, null, null, null);
         }
-        if (count >= lot.quantite()) throw new IllegalArgumentException("Lot termine. Demarrez le lot suivant.");
+        if (count >= lot.quantite()) throw new IllegalArgumentException("Lot terminé. Démarrez le lot suivant.");
         String result;
         if (champ.equalsIgnoreCase(lot.champTravail())) {
             result = "OK";
@@ -252,19 +290,19 @@ public class DouchageService {
         var pieceDate = DouchageRules.datePiece(raw);
         repo.insertScan(lot, raw, champ, result, LocalDateTime.now(DouchageRules.ZONE), pieceDate);
         if (result.equals("OK")) count++;
-        String message = result.equals("OK") ? "Piece conforme."
+        String message = result.equals("OK") ? "Pièce conforme."
                 : result.equals("MELANGE")
                         ? "MÉLANGE : cette pièce appartient à une autre référence PN GALIA. Prière d’insérer le TAMPON."
-                        : "NOK : reference de la piece incorrecte.";
-        if (pieceDate == null) message += " Date piece absente ou invalide.";
-        if (count == lot.quantite()) message += " Lot termine.";
+                        : "NOK : référence de la pièce incorrecte.";
+        if (pieceDate == null) message += " Date pièce absente ou invalide.";
+        if (count == lot.quantite()) message += " Lot terminé.";
         return new ScanView(result, false, count, lot.quantite(), pieceDate, message,
                 null, null, null, null, null);
     }
 
     private Reference active(long id) {
         Reference ref = repo.reference(id, true);
-        if (!ref.active()) throw new IllegalArgumentException("Cette reference est archivee.");
+        if (!ref.active()) throw new IllegalArgumentException("Cette référence est archivée.");
         return ref;
     }
 
@@ -282,15 +320,15 @@ public class DouchageService {
 
     private ValidationLot validateLot(long id, String operator, boolean administrator, boolean forPrint) {
         Lot lot = lockExistingLot(id);
-        if (!administrator && !lot.operateur().equals(operator)) throw new AccessDeniedException("Ce lot appartient a un autre operateur.");
+        if (!administrator && !lot.operateur().equals(operator)) throw new AccessDeniedException("Ce lot appartient à un autre opérateur.");
         if ((lot.projet() == null || lot.projet().isBlank())
                 && !(forPrint && administrator && DouchageRules.isExcelImport(lot.operateur()))) {
-            throw new IllegalArgumentException("Ce lot n'a pas de preparation valide.");
+            throw new IllegalArgumentException("Ce lot n’a pas de préparation valide.");
         }
         repo.reference(lot.referenceId(), true);
         LotView view = view(lot);
         if (view.avancement() != view.quantite()) {
-            throw new IllegalArgumentException("Lot incomplet : l'etiquette exige exactement " + view.quantite() + " pieces OK uniques.");
+            throw new IllegalArgumentException("Lot incomplet : l’étiquette exige exactement " + view.quantite() + " pièces OK uniques.");
         }
         repo.markComplete(id);
         return new ValidationLot(view, repo.completionDate(id));
@@ -307,17 +345,17 @@ public class DouchageService {
         repo.lockLot(id);
         Lot locked = repo.lot(id);
         if (locked.referenceId() != before.referenceId()) {
-            throw new IllegalArgumentException("La reference du lot a change. Rechargez le lot.");
+            throw new IllegalArgumentException("La référence du lot a changé. Rechargez le lot.");
         }
         return locked;
     }
 
     private void requireEmptyLot(Lot lot) {
         if ("TERMINE".equals(repo.status(lot.id())) || repo.scanCount(lot.id()) != 0) {
-            throw new IllegalArgumentException("Seuls les lots non termines sans aucun scan peuvent etre modifies ou archives.");
+            throw new IllegalArgumentException("Seuls les lots non terminés sans aucun scan peuvent être modifiés ou archivés.");
         }
         if (repo.printAttemptCount(lot.id()) != 0) {
-            throw new IllegalArgumentException("Ce lot possede un historique d'impression et ne peut pas etre modifie ou archive.");
+            throw new IllegalArgumentException("Ce lot possède un historique d'impression et ne peut pas être modifié ou archivé.");
         }
     }
 
@@ -328,7 +366,7 @@ public class DouchageService {
                 || !Objects.equals(lot.ligne(), Objects.toString(expected.ligne(), ""))
                 || !Objects.equals(lot.version(), Objects.toString(expected.version(), ""))
                 || !Objects.equals(lot.numeroContenant(), expected.numeroContenant())) {
-            throw new IllegalArgumentException("Le lot a change. Rechargez avant de continuer.");
+            throw new IllegalArgumentException("Le lot a changé. Rechargez avant de continuer.");
         }
     }
 
@@ -339,7 +377,7 @@ public class DouchageService {
         if (request.quantite() < 1 || request.projet() == null || request.projet().isBlank()
                 || request.ligne() == null || request.version() == null
                 || request.ligne().length() > 128 || request.version().length() > 128) {
-            throw new IllegalArgumentException("Preparation du lot invalide.");
+            throw new IllegalArgumentException("Préparation du lot invalide.");
         }
         var normalized = new EmptyLotUpdate(pn, request.quantite(), QualityRepository.safe(request.projet().trim()),
                 request.ligne().trim(), request.version().trim(), container, request.expected());
@@ -350,7 +388,7 @@ public class DouchageService {
         Reference target = repo.byChamp(pn.substring(1, 13))
                 .orElseGet(() -> save(null, new ReferenceRequest(pn, normalized.quantite())));
         if (!target.active()) {
-            throw new IllegalArgumentException("Reference archivee ou incompatible avec ce PN.");
+            throw new IllegalArgumentException("Référence archivée ou incompatible avec ce PN.");
         }
         long first = Math.min(before.referenceId(), target.id());
         long second = Math.max(before.referenceId(), target.id());
@@ -358,24 +396,24 @@ public class DouchageService {
         Reference secondRef = first == second ? firstRef : repo.reference(second, true);
         Reference lockedTarget = target.id() == first ? firstRef : secondRef;
         if (!lockedTarget.active()) {
-            throw new IllegalArgumentException("La reference a change. Rechargez le lot.");
+            throw new IllegalArgumentException("La référence a changé. Rechargez le lot.");
         }
         repo.lockLot(id);
         Lot locked = repo.lot(id);
         if (locked.referenceId() != before.referenceId()) {
-            throw new IllegalArgumentException("La reference du lot a change. Rechargez le lot.");
+            throw new IllegalArgumentException("La référence du lot a changé. Rechargez le lot.");
         }
         requireExpectedLot(locked, request.expected());
         requireEmptyLot(locked);
         var existing = repo.byContenant(container);
         if (existing.isPresent() && existing.get().id() != id) {
-            throw new IllegalArgumentException("Ce contenant est deja utilise par un autre lot.");
+            throw new IllegalArgumentException("Ce contenant est déjà utilisé par un autre lot.");
         }
         repo.auditEmptyLot(id, "MODIFICATION", actor, lockedTarget, normalized);
         try {
             repo.updateEmptyLot(id, lockedTarget, normalized);
         } catch (DuplicateKeyException duplicate) {
-            throw new IllegalArgumentException("Ce contenant vient d'etre utilise par un autre lot.", duplicate);
+            throw new IllegalArgumentException("Ce contenant vient d’être utilisé par un autre lot.", duplicate);
         }
         return view(repo.lot(id));
     }
@@ -389,7 +427,7 @@ public class DouchageService {
         try {
             repo.archiveEmptyLot(id);
         } catch (DataIntegrityViolationException linked) {
-            throw new IllegalArgumentException("Ce lot est lie a d'autres donnees et ne peut pas etre archive.", linked);
+            throw new IllegalArgumentException("Ce lot est lié à d’autres données et ne peut pas être archivé.", linked);
         }
     }
 

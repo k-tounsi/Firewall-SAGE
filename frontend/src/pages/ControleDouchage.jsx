@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import DouchageScannedPieces from '../components/DouchageScannedPieces.jsx'
+import DouchageUiIcon from '../components/DouchageUiIcon.jsx'
 import { useSearchParams } from 'react-router-dom'
 import { douchageApi } from '../api/douchage.api.js'
 import { useAuth } from '../contexts/AuthContext.jsx'
@@ -12,12 +14,12 @@ import DouchageResumeLotAlert from '../components/DouchageResumeLotAlert.jsx'
 import DouchagePrintHistory from '../components/DouchagePrintHistory.jsx'
 import DouchageSimulator from '../components/DouchageSimulator.jsx'
 import DouchageComparison from '../components/DouchageComparison.jsx'
-import DouchageUniqueness from '../components/DouchageUniqueness.jsx'
+import DouchageReportFilters from '../components/DouchageReportFilters.jsx'
+import { ReportingChart, ReportingOverview, ReportingTrend } from '../components/DouchageReportingCharts.jsx'
 import './ControleDouchage.css'
 
 const errorMessage = error => error.response?.data?.error || error.message || "L'opération a échoué."
 const displayDate = value => value ? value.slice(0, 10).split('-').reverse().join('/') + (value.length > 10 ? ' ' + value.slice(11, 19) : '') : 'Absente / invalide'
-const reportPercent = (count, total) => total ? `${(count * 100 / total).toFixed(1)} %` : '—'
 const emptyReportFilters = () => ({ referenceId: '', project: '', date: '', month: '' })
 const reportParams = filters => ({
   referenceId: filters.referenceId || undefined,
@@ -40,24 +42,6 @@ function HistoryFilterIcon({ name, className = '' }) {
   return <svg className={className} viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>
 }
 
-function ReportingTable({ title, label, rows }) {
-  return <section className="douchage-reporting-card douchage-reporting-top">
-    <h4>{title}</h4>
-    <div className="table-wrapper douchage-history-table">
-      <table className="data-table">
-        <thead><tr><th>{label}</th><th>Scans</th><th>OK</th><th>NOK</th><th>MÉLANGE</th><th>Taux anomalies</th></tr></thead>
-        <tbody>{rows.map(row => <tr key={row.label}>
-          <td>{row.label}</td><td>{row.scans}</td>
-          <td><span className="douchage-count-ok">{row.okCount}</span></td>
-          <td><span className="douchage-count-nok">{row.nokCount}</span></td>
-          <td><span className="douchage-count-melange">{row.melangeCount}</span></td>
-          <td>{reportPercent(row.nokCount + row.melangeCount, row.scans)}</td>
-        </tr>)}
-        {!rows.length && <tr><td colSpan={6}>Aucun scan pour ces filtres.</td></tr>}</tbody>
-      </table>
-    </div>
-  </section>
-}
 const tunisDateIso = offsetDays => {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
     timeZone: 'Africa/Tunis', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -74,6 +58,7 @@ export default function ControleDouchage() {
   const [tab, setTab] = useState(viewMode === 'inventory' ? 'inventory' : 'scan')
   const [references, setReferences] = useState([])
   const [lot, setLot] = useState(null)
+  const [showScannedPieces, setShowScannedPieces] = useState(false)
   const [showLotSetup, setShowLotSetup] = useState(true)
   const [showGuide, setShowGuide] = useState(false)
   const [validation, setValidation] = useState(null)
@@ -96,7 +81,7 @@ export default function ControleDouchage() {
   const [editingLot, setEditingLot] = useState(null)
   const [reporting, setReporting] = useState(null)
   const [reportFilters, setReportFilters] = useState(emptyReportFilters)
-  const [activeReportFilters, setActiveReportFilters] = useState(emptyReportFilters)
+  const activeReportFilters = reportFilters
   const [reportLoading, setReportLoading] = useState(false)
   const [reportError, setReportError] = useState('')
   const [printers, setPrinters] = useState([])
@@ -116,7 +101,7 @@ export default function ControleDouchage() {
       ? ['inventory', 'history', 'reporting'].includes(requested)
         ? requested
         : 'inventory'
-      : ['scan', 'history', 'reporting', 'comparison', 'uniqueness', 'printing', 'simulator'].includes(requested)
+      : ['scan', 'history', 'reporting', 'comparison', 'printing', 'simulator'].includes(requested)
         ? requested
         : 'scan'
     setTab(current => current === nextTab ? current : nextTab)
@@ -244,8 +229,8 @@ export default function ControleDouchage() {
     setBusy(true)
     setError('')
     setNotice('')
-    try { await operation() }
-    catch (error) { setError(errorMessage(error)) }
+    try { return await operation() }
+    catch (error) { setError(errorMessage(error)); return false }
     finally { inFlight.current = false; setBusy(false) }
   }
 
@@ -265,26 +250,30 @@ export default function ControleDouchage() {
   }
 
   async function startLot(type) {
-    await action(async () => {
+    return action(async () => {
       await enableAudio()
       const prepared = await douchageApi.startLot(type)
-      await loadReferences()
       setLot(prepared)
       setScan('')
       setValidation(null)
       setResult(null)
       setTab('scan')
+      setSearchParams({ tab: 'scan' })
       setAutoScan(true)
       setShowLotSetup(false)
+      loadReferences().catch(failure => setError(errorMessage(failure)))
+      return true
     })
   }
 
   async function markLotIncomplete() {
     if (!lot) return
     await action(async () => {
-      await douchageApi.markLotIncomplete(lot.id)
+      const saved = await douchageApi.markLotIncomplete(lot.id)
       resetDouchageView()
-      setNotice(`Lot #${lot.id} mis en incomplet. Vous pourrez le reprendre depuis sa référence P ou son contenant S/M.`)
+      setNotice(saved
+        ? `Lot #${lot.id} mis en incomplet. Vous pourrez le reprendre depuis son contenant S/M.`
+        : 'Aucune pièce conforme douchée : la préparation vide n’a pas été conservée comme lot incomplet.')
     })
   }
 
@@ -488,7 +477,7 @@ export default function ControleDouchage() {
         <nav className="douchage-tabs" aria-label="Contrôle de douchage">
           {(viewMode === 'inventory'
             ? [['inventory', 'Inventaire'], ['history', 'Historique'], ['reporting', 'Reporting']]
-            : [['scan', 'Douchage'], ['simulator', 'Paramétrage'], ['uniqueness', 'Contrôle d’unicité'], ['history', 'Historique'], ['reporting', 'Reporting'], ['comparison', 'Comparaison'], ['printing', 'Printer management']]
+            : [['scan', 'Douchage'], ['simulator', 'Paramétrage'], ['history', 'Historique'], ['reporting', 'Reporting'], ['comparison', 'Comparaison'], ['printing', 'Printer management']]
           ).map(([key, label]) => (
             <button key={key} type="button" className={`btn ${tab === key ? 'btn-primary' : 'btn-outline'}`}
               disabled={busy} aria-pressed={tab === key} onClick={() => {
@@ -506,34 +495,41 @@ export default function ControleDouchage() {
         {error && <div className="douchage-error" role="alert">{error}</div>}
         {notice && <div className="douchage-notice" role="status">{notice}</div>}
         {!canWrite && <p className="douchage-notice">Accès en lecture seule. Le douchage est désactivé.</p>}
-        {viewMode === 'douchage' && tab === 'simulator' && <DouchageSimulator onUniqueness={() => setSearchParams({ tab: 'uniqueness' })} />}
-        {viewMode === 'douchage' && tab === 'uniqueness' && <DouchageUniqueness />}
+        {viewMode === 'douchage' && tab === 'simulator' && <DouchageSimulator
+          onReady={canWrite ? startLot : undefined} />}
         {viewMode === 'douchage' && tab === 'scan' && (
           <>
           <DouchageSteps activeStep={showLotSetup || !lot ? 1 : lot.avancement < lot.quantite ? 2 : 3} autoScan={autoScan} />
-          <div className="douchage-grid">
+          <div className="douchage-grid douchage-scan-layout">
             <section className="card douchage-panel">
-              <p className="douchage-next-action" role="status">{!lot
-                ? '→ Préparez la GALIA du carton dans la popup'
-                : lot.avancement < lot.quantite ? '→ Scannez maintenant les pièces une par une'
-                : '→ Lot terminé : préparez le lot suivant'}</p>
+              <p className="douchage-next-action" role="status"><DouchageUiIcon name="barcode" />{!lot
+                ? 'Préparez la GALIA du carton dans la fenêtre de préparation'
+                : lot.avancement < lot.quantite ? 'Scannez maintenant les pièces une par une'
+                : 'Lot terminé : préparez le lot suivant'}</p>
               <h3>{lot ? 'Lot préparé' : 'Avant de doucher'}</h3>
-              <p className="douchage-operator">Opérateur connecté <strong>{user?.fullName || user?.matricule}</strong> <span>· {user?.matricule}</span></p>
-              {lot ? <p><strong>{lot.projet} / {lot.ligne || 'Sans ligne'} / {lot.version || 'Sans version'}</strong><br />{lot.pnGalia}</p>
-                : <p>Scannez P... pour détecter le projet, la ligne et la version, puis Q... et le numéro du contenant S/M (S...). Une reprise conserve sa quantité.</p>}
-              {lot && <p>Contenant S/M : <strong>{lot.numeroContenant || 'Ancien lot sans S/M'}</strong></p>}
-              <p className="douchage-expected">Quantité attendue <strong>{lot?.quantite ?? 'À définir'}</strong></p>
+              <div className="scan-details">
+                {[
+                  ['user', 'Opérateur connecté', `${user?.fullName || user?.matricule || '—'} · ${user?.matricule || '—'}`],
+                  ['layers', 'Projet / ligne / version', lot ? [lot.projet, lot.ligne || 'Sans ligne', lot.version || 'Sans version'].join(' / ') : 'À détecter'],
+                  ['barcode', 'Contenant S/M', lot?.numeroContenant || 'À scanner'],
+                  ['box', 'Quantité attendue', lot?.quantite ?? 'À définir'],
+                ].map(([icon, label, value]) => <div className="scan-detail-row" key={label}>
+                  <DouchageUiIcon name={icon} /><span>{label}</span><strong>{value}</strong>
+                </div>)}
+              </div>
               <button className="btn btn-primary" disabled={busy || !canWrite} onClick={() => { setError(''); setShowLotSetup(true) }}>
                 {lot && lot.avancement >= lot.quantite ? 'Préparer le lot suivant' : lot ? 'Changer / reprendre le lot' : 'Préparer le lot'}
               </button>
+              {lot && <button type="button" className="btn btn-outline" disabled={busy}
+                onClick={() => setShowScannedPieces(true)}>Voir les pièces déjà douchées</button>}
               {lot && lot.avancement === lot.quantite && <button className="btn btn-outline" disabled={busy}
                 onClick={() => showValidation(lot.id)}>Étiquette de validation A5</button>}
               {lot && lot.avancement < lot.quantite && <button type="button" className="btn btn-danger"
                 disabled={busy || !canWrite} onClick={() => setIncompleteAlert(lot)}>Mettre ce lot incomplet</button>}
             </section>
             <section className="card douchage-panel">
-              <h3>{lot ? `Lot #${lot.id} — ${lot.pnGalia}` : 'Scanner les pièces'}</h3>
-              <div className="douchage-counter" aria-live="polite" aria-label={`${lot?.avancement ?? 0} pièces conformes sur ${lot?.quantite ?? 'quantité à définir'}`}>{lot?.avancement ?? 0} <span>/ {lot?.quantite ?? '—'}</span></div>
+              <h3 className="scan-panel-title"><DouchageUiIcon name="box" />{lot ? `Lot #${lot.id} — ${lot.pnGalia}` : 'Scanner les pièces'}</h3>
+              <div className="douchage-counter" aria-live="polite" aria-label={`${lot?.avancement ?? 0} pièces conformes sur ${lot?.quantite ?? 'quantité à définir'}`}><i><DouchageUiIcon name="barcode" /></i>{lot?.avancement ?? 0} <span>/ {lot?.quantite ?? '—'}</span></div>
               <progress max={lot?.quantite || 1} value={lot?.avancement || 0} aria-label="Avancement du lot" />
               <form onSubmit={scanPiece}>
                 <label className="douchage-auto-scan">
@@ -542,23 +538,25 @@ export default function ControleDouchage() {
                   Validation automatique (douchette)
                 </label>
                 <label htmlFor="douchage-piece">{autoScan ? 'Scanner le code de la pièce' : 'Saisir ou scanner le code de la pièce'}</label>
-                <input id="douchage-piece" ref={piece} className="form-input" value={scan} required maxLength={512}
+                <div className="scan-input-wrap"><DouchageUiIcon name="barcode" />
+                <input id="douchage-piece" ref={piece} className="form-input" value={scan} required maxLength={512} placeholder="Saisir ou scanner le code de la pièce"
                   disabled={!canWrite || showLotSetup || Boolean(nokAlert) || Boolean(incompleteAlert) || Boolean(resumeLotAlert) || !lot || lot.avancement >= lot.quantite} readOnly={busy}
                   autoComplete="off" spellCheck={false} onChange={event => {
                     autoAttempt.current = null
                     setScan(event.target.value)
-                  }} />
+                  }} /></div>
                 {!autoScan && <button className="btn btn-primary" disabled={busy || !canWrite || showLotSetup || Boolean(nokAlert) || !lot || lot.avancement >= lot.quantite || !scan.trim()}>Valider la pièce</button>}
               </form>
-              <p>{autoScan
-                ? 'Lecture validée après 300 ms sans saisie. Attendez le résultat avant la pièce suivante. Pour taper au clavier, désactivez la validation automatique.'
-                : 'Mode manuel : saisissez le code, puis appuyez sur Entrée ou cliquez sur Valider.'}</p>
+              <div className="scan-instructions"><strong><DouchageUiIcon name="info" /> Consignes</strong>
+                <ul><li>{autoScan ? 'Lecture validée après 300 ms sans saisie.' : 'Saisissez le code puis appuyez sur Entrée.'}</li>
+                  <li>Attendez le résultat avant de scanner la pièce suivante.</li>
+                  <li>Seules les pièces OK uniques font avancer le lot.</li></ul>
+              </div>
               {result && <div role="status" aria-live="assertive"
                 className={`douchage-result ${result.doublon ? 'duplicate' : result.resultat.toLowerCase()}`}>
                 <strong>{result.doublon ? 'DOUBLON' : result.resultat}</strong> — {result.message}
               </div>}
               {audioWarning && <p className="douchage-notice">{audioWarning}</p>}
-              <p>Seules les pièces OK uniques font avancer le lot. Un NOK ou un doublon n'est pas compté.</p>
             </section>
           </div>
           </>
@@ -745,32 +743,14 @@ export default function ControleDouchage() {
               <div><h3>Reporting de douchage</h3><p>Analyse des scans par projet, jour, mois, shift et opérateur.</p></div>
               <button type="button" className="btn btn-primary" disabled={busy || reportLoading || !reporting} onClick={exportPpt}>Télécharger le rapport PPT</button>
             </div>
-            <form className="douchage-filters douchage-reporting-filters" onSubmit={event => { event.preventDefault(); setActiveReportFilters({ ...reportFilters }) }}>
-              <label>Projet<select className="form-select" value={reportFilters.project}
-                onChange={event => setReportFilters(previous => ({ ...previous, project: event.target.value }))}>
-                <option value="">Tous les projets</option>
-                {lotProjects.map(project => <option key={project} value={project}>{project}</option>)}
-              </select></label>
-              <label>Référence<select className="form-select" value={reportFilters.referenceId}
-                onChange={event => setReportFilters(previous => ({ ...previous, referenceId: event.target.value }))}>
-                <option value="">Toutes les références</option>
-                {references.map(ref => <option key={ref.id} value={ref.id}>{ref.pnGalia}{ref.active ? '' : ' (archivée)'}</option>)}
-              </select></label>
-              <label>Jour<input type="date" className="form-input" value={reportFilters.date}
-                onChange={event => setReportFilters(previous => ({ ...previous, date: event.target.value, month: '' }))} /></label>
-              <label>Mois<input type="month" className="form-input" value={reportFilters.month}
-                onChange={event => setReportFilters(previous => ({ ...previous, month: event.target.value, date: '' }))} /></label>
-              <div className="douchage-filter-actions">
-                <button type="submit" className="btn btn-primary" disabled={busy}>Générer</button>
-                <button type="button" className="btn btn-outline" disabled={busy} onClick={() => {
-                  const cleared = emptyReportFilters()
-                  setReportFilters(cleared); setActiveReportFilters(cleared)
-                }}>Toutes les données</button>
-              </div>
-            </form>
-            <p><strong>Filtres appliqués :</strong> {activeReportFilters.project || 'Tous les projets'} · {references.find(ref => String(ref.id) === activeReportFilters.referenceId)?.pnGalia || 'Toutes les références'} · {activeReportFilters.date || activeReportFilters.month || 'Toutes les dates'}</p>
-            <p>Les résultats sont regroupés selon la date et l’heure du scan. Les lots sont comptés selon leur date de création et leur état actuel. Un même lot peut avoir des scans sur plusieurs jours.</p>
-            <p>Les anomalies correspondent aux scans NOK et MÉLANGE enregistrés, pas aux erreurs techniques ni nécessairement à des pièces uniques. Shifts : matin 06h–14h, après-midi 14h–22h, nuit 22h–06h (date civile du scan).</p>
+            <DouchageReportFilters filters={reportFilters} setFilters={setReportFilters}
+              projects={lotProjects} references={references} loading={reportLoading}
+              onReset={() => setReportFilters(emptyReportFilters())} />
+            <details className="report-method">
+              <summary>Comprendre les indicateurs</summary>
+              <p>Les résultats sont regroupés selon la date et l’heure du scan. Les lots sont comptés selon leur date de création et leur état actuel. Un lot peut avoir des scans sur plusieurs jours.</p>
+              <p>Les anomalies correspondent aux scans NOK et MÉLANGE enregistrés. Shifts : matin 06h–14h, après-midi 14h–22h, nuit 22h–06h (date civile du scan).</p>
+            </details>
             {reportError && <p role="alert">{reportError}</p>}
             {reporting ? (
               <>
@@ -780,40 +760,14 @@ export default function ControleDouchage() {
                   <article className="incomplete"><span>Incomplets</span><strong>{reporting.incompleteLots}</strong></article>
                   <article className="ok"><span>En cours</span><strong>{reporting.currentLots}</strong></article>
                 </div>
-                <div className="douchage-reporting-grid">
-                  <article className="douchage-reporting-card">
-                    <h4>Résultat des scans</h4>
-                    <div className="douchage-reporting-results">
-                      <div className="ok"><span>OK</span><strong>{reporting.okCount}</strong></div>
-                      <div className="nok"><span>NOK</span><strong>{reporting.nokCount}</strong></div>
-                      <div className="melange"><span>MÉLANGE</span><strong>{reporting.melangeCount}</strong></div>
-                    </div>
-                  </article>
-                  <article className="douchage-reporting-card">
-                    <h4>Scans contrôlés</h4>
-                    <strong className="douchage-reporting-total">{reporting.scans}</strong>
-                    <p>Taux d’anomalies : {reportPercent(reporting.nokCount + reporting.melangeCount, reporting.scans)} des scans.</p>
-                  </article>
-                </div>
-                <ReportingTable title="Analyse par projet" label="Projet" rows={reporting.projects} />
-                <ReportingTable title="Analyse par jour" label="Jour du scan" rows={reporting.days} />
-                <ReportingTable title="Analyse par mois" label="Mois du scan" rows={reporting.months} />
-                <ReportingTable title="Analyse par shift" label="Shift du scan" rows={reporting.shifts} />
-                <ReportingTable title="Résultats par opérateur" label="Opérateur du scan" rows={reporting.operators} />
-                <div className="douchage-reporting-card douchage-reporting-top">
-                  <h4>PN GALIA avec le plus d’anomalies</h4>
-                  <div className="table-wrapper douchage-history-table">
-                    <table className="data-table">
-                      <thead><tr><th>PN GALIA</th><th>Lots</th><th>OK</th><th>NOK</th><th>MÉLANGE</th></tr></thead>
-                      <tbody>{reporting.topPn?.map(row => <tr key={row.pnGalia}>
-                        <td><span className="douchage-pn">{row.pnGalia}</span></td><td>{row.lots}</td>
-                        <td><span className="douchage-count-ok">{row.okCount}</span></td>
-                        <td><span className="douchage-count-nok">{row.nokCount}</span></td>
-                        <td><span className="douchage-count-melange">{row.melangeCount}</span></td>
-                      </tr>)}
-                      {!reporting.topPn?.length && <tr><td colSpan={5}>Aucune anomalie pour ces filtres.</td></tr>}</tbody>
-                    </table>
-                  </div>
+                <ReportingOverview data={reporting} />
+                <div className="report-charts-grid">
+                  <ReportingChart title="Par projet" rows={reporting.projects} />
+                  <ReportingTrend title="Évolution par jour" rows={reporting.days} />
+                  <ReportingTrend title="Évolution par mois" rows={reporting.months} />
+                  <ReportingChart title="Par shift" rows={reporting.shifts} />
+                  <ReportingChart title="Par opérateur" rows={reporting.operators} />
+                  <ReportingChart title="PN GALIA avec le plus d’anomalies" rows={reporting.topPn} ranking />
                 </div>
               </>
             ) : reportLoading ? <p role="status">Chargement du reporting…</p> : null}
@@ -888,6 +842,7 @@ export default function ControleDouchage() {
           </section>
         )}
       </div>
+      {showScannedPieces && lot && <DouchageScannedPieces lot={lot} onClose={() => setShowScannedPieces(false)} />}
       {canWrite && tab === 'scan' && showLotSetup && (
         <DouchageLotSetup current={lot} submitting={busy} error={error}
           onClose={() => resetDouchageView({ clearLot: false })} onConfirm={startLot} onHelp={() => setShowGuide(true)} />

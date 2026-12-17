@@ -4,9 +4,9 @@ export function classifyGaliaCodes(values) {
   const found = { pn: new Set(), quantity: new Set(), container: new Set() }
   for (const value of values) {
     const code = value.trim().toUpperCase()
-    if (/^P[A-Z0-9]{12,127}$/.test(code)) found.pn.add(code)
-    else if (/^Q[0-9]+$/.test(code)) found.quantity.add(code)
-    else if (/^S[A-Z0-9]{1,127}$/.test(code)) found.container.add(code)
+    if (/^P[A-Z0-9]{12,20}$/.test(code)) found.pn.add(code)
+    else if (/^Q[0-9]{1,3}$/.test(code)) found.quantity.add(code)
+    else if (/^S[A-Z0-9]{1,9}$/.test(code)) found.container.add(code)
   }
   return Object.fromEntries(Object.entries(found).map(([key, codes]) => [key, [...codes]]))
 }
@@ -16,14 +16,14 @@ export async function validateGalia(values, api) {
   const quantity = values.quantity.trim().toUpperCase().replace(/^Q/, '')
   const container = normalizeDouchageContainer(values.container)
   const issues = []
-  if (!/^(?:P[A-Z0-9]{12,127}|[A-Z0-9]{12,127})$/.test(pn)) {
-    issues.push('PN P absent ou invalide : vérifiez le code P sur l’étiquette, puis saisissez-le à nouveau.')
+  if (!/^P[A-Z0-9]{12,20}$/.test(pn)) {
+    issues.push('PN GALIA invalide : saisissez P suivi de 12 à 20 lettres ou chiffres.')
   }
-  if (!/^[0-9]+$/.test(quantity) || Number(quantity) < 1 || Number(quantity) > 2147483647) {
-    issues.push('Quantité Q absente ou invalide : vérifiez le code Q et saisissez une quantité entière positive.')
+  if (!/^Q[0-9]{1,3}$/.test(values.quantity.trim().toUpperCase()) || Number(quantity) < 1) {
+    issues.push('Quantité invalide : saisissez Q suivi de 1 à 3 chiffres uniquement, pour une quantité positive.')
   }
-  if (!/^S[A-Z0-9]{1,127}$/.test(container)) {
-    issues.push('Contenant S/M absent ou invalide : vérifiez le code S/M et saisissez son numéro.')
+  if (!/^S[A-Z0-9]{1,9}$/.test(container) || values.container.trim().length > 10) {
+    issues.push('Contenant S/M invalide : le code ne doit pas dépasser 10 caractères.')
   }
   if (issues.length) return { status: 'NOK', issues }
 
@@ -42,7 +42,7 @@ export async function validateGalia(values, api) {
     if (previous && (previous.projet !== type.projet || previous.ligne !== type.ligne || previous.version !== type.version)) {
       return { status: 'NOK', issues: ['Le contenant est associé à un autre type. Choisissez sa correspondance ou utilisez un autre contenant.'] }
     }
-    return { status: 'OK', type, pn: preparation.pnGalia, quantity: previous ? previous.quantite : Number(quantity), container: resolved.numeroContenant, resumed: Boolean(previous) }
+    return { status: 'OK', type, pn: preparation.pnGalia, quantity: previous ? previous.quantite : Number(quantity), container: resolved.numeroContenant, resumed: Boolean(previous), resumeId: previous?.id ?? null }
   } catch (error) {
     const status = error.response?.status
     if (status === 401) {
@@ -55,5 +55,22 @@ export async function validateGalia(values, api) {
       return { status: 'NOK', issues: [error.response?.data?.error || 'Les données GALIA sont refusées.', 'Vérifiez les codes, puis la correspondance dans Projets → Références.'] }
     }
     return { status: 'INDISPONIBLE', issues: ['Vérification impossible : contrôlez votre connexion réseau, puis réessayez.'] }
+  }
+}
+
+export async function verifyGaliaUniqueness(values, outcome, api) {
+  if (outcome.status !== 'OK') return outcome
+  try {
+    const matches = await api.uniqueness({
+      pn: outcome.pn,
+      quantity: values.quantity.trim().toUpperCase(),
+      container: outcome.container,
+    })
+    if (matches.total && !outcome.resumed) {
+      return { status: 'NOK', issues: ['Cette combinaison P / Q / S-M existe déjà. Vérifiez le lot avant de continuer.'] }
+    }
+    return outcome
+  } catch (error) {
+    return { status: 'INDISPONIBLE', issues: [error.response?.data?.error || 'Contrôle d’unicité indisponible. Réessayez avant de commencer.'] }
   }
 }

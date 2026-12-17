@@ -17,6 +17,7 @@ export const douchageApi = {
   }).then(response => response.data),
   startLot: body => http.post('/douchage/lots', body).then(unwrap),
   resumeLot: lotId => http.post(`/douchage/lots/${lotId}/resume`).then(unwrap),
+  restartLot: (lotId, expectedProgress) => http.post(`/douchage/lots/${lotId}/restart`, { expectedProgress }).then(unwrap),
   markLotIncomplete: lotId => http.post(`/douchage/lots/${lotId}/incomplete`).then(unwrap),
   updateEmptyLot: (lotId, body) => http.put(`/douchage/lots/${lotId}/empty`, body).then(unwrap),
   archiveEmptyLot: (lotId, expected) => http.post(`/douchage/lots/${lotId}/archive`, expected).then(unwrap),

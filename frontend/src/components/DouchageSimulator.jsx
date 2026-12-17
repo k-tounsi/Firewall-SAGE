@@ -1,19 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import { douchageApi } from '../api/douchage.api.js'
 import { readGaliaImage } from '../utils/galiaImage.js'
-import { classifyGaliaCodes, validateGalia } from '../utils/galiaSimulator.js'
+import { classifyGaliaCodes, validateGalia, verifyGaliaUniqueness } from '../utils/galiaSimulator.js'
+import { isGaliaControlEnabled, setGaliaControlEnabled } from '../utils/galiaInputRules.js'
 import { readGaliaExcel } from '../utils/galiaExcelSimulator.js'
 import { saveGaliaExcelDecision } from '../utils/galiaExcelDecision.js'
 
 const emptyValues = { pn: '', quantity: '', container: '', typeIndex: '' }
 const labels = { pn: 'PN GALIA (P)', quantity: 'Quantité (Q)', container: 'Contenant (S/M)' }
 
-export default function DouchageSimulator({ onUniqueness }) {
+export default function DouchageSimulator({ onReady }) {
   const [values, setValues] = useState(emptyValues)
   const [candidates, setCandidates] = useState({})
   const [imageUrl, setImageUrl] = useState('')
   const [reading, setReading] = useState(false)
-  const [controlEnabled, setControlEnabled] = useState(true)
+  const [controlEnabled, setControlEnabled] = useState(isGaliaControlEnabled)
   const [checking, setChecking] = useState(false)
   const [message, setMessage] = useState('')
   const [result, setResult] = useState(null)
@@ -36,6 +37,27 @@ export default function DouchageSimulator({ onUniqueness }) {
   useEffect(() => {
     if (result && dialog.current && !dialog.current.open) dialog.current.showModal()
   }, [result])
+
+  async function confirmScan() {
+    if (!result || result.status !== 'OK' || !onReady) return
+    const payload = {
+      pnGalia: result.pn, quantite: result.quantity, ...result.type,
+      numeroContenant: result.container, repriseLotId: result.resumeId,
+    }
+    dialog.current?.close()
+    setChecking(true)
+    try {
+      const opened = await onReady(payload)
+      if (!opened) setMessage('Impossible d’ouvrir le scan. Vérifiez le message d’erreur puis réessayez.')
+    } finally { setChecking(false) }
+  }
+
+  async function completeVerification(detected) {
+    const validation = await validateGalia(detected, douchageApi)
+    setTypes(validation.types || [])
+    const outcome = await verifyGaliaUniqueness(detected, validation, douchageApi)
+    setResult(outcome)
+  }
 
   async function loadImage(event) {
     const file = event.target.files?.[0]
@@ -62,10 +84,7 @@ export default function DouchageSimulator({ onUniqueness }) {
         setMessage('Plusieurs codes correspondent : choisissez les valeurs de cette étiquette.')
         if (controlEnabled) setResult({ status: 'INCOMPLET', issues: ['Plusieurs codes ont été détectés.', 'Choisissez les valeurs de cette étiquette, puis relancez la vérification.'] })
       } else if (controlEnabled) {
-        const outcome = await validateGalia(detected, douchageApi)
-        if (readId !== currentRead.current) return
-        setTypes(outcome.types || [])
-        setResult(outcome)
+        await completeVerification(detected)
       } else {
         setMessage('Codes lus depuis l’image. Contrôle de saisie désactivé : aucune vérification GALIA effectuée.')
       }
@@ -87,9 +106,7 @@ export default function DouchageSimulator({ onUniqueness }) {
     setMessage('')
     setChecking(true)
     try {
-      const outcome = await validateGalia(values, douchageApi)
-      setTypes(outcome.types || [])
-      setResult(outcome)
+      await completeVerification(values)
     } finally {
       setChecking(false)
     }
@@ -251,7 +268,6 @@ export default function DouchageSimulator({ onUniqueness }) {
         <span className="douchage-simulator-eyebrow">Contrôle préparatoire</span>
         <h3>Simulateur</h3>
       </div>
-      <button type="button" className="btn btn-outline" onClick={onUniqueness}>Contrôle d’unicité P / Q / S/M</button>
       <div className="douchage-simulator-sections" role="tablist" aria-label="Sections du simulateur">
         <button type="button" role="tab" aria-selected={section === 'galia'} className={section === 'galia' ? 'active' : ''} onClick={() => setSection('galia')}>
           <span>1</span> Simulateur GALIA
@@ -268,7 +284,14 @@ export default function DouchageSimulator({ onUniqueness }) {
           <h4>Photo de l’étiquette</h4>
         </div>
         <div className="douchage-simulator-image">
-          <button type="button" className="btn btn-outline" disabled={reading || checking} onClick={() => imageInput.current?.click()}>Importer une image</button>
+          <button type="button" className="galia-upload-button" disabled={reading || checking} onClick={() => imageInput.current?.click()}>
+            <span className="galia-upload-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5" />
+              </svg>
+            </span>
+            <span>{imageUrl ? 'Changer l’image' : 'Importer une image'}<small>Photo de l’étiquette GALIA</small></span>
+          </button>
           <input ref={imageInput} id="galia-simulator-image" className="douchage-simulator-file" type="file" accept="image/*" disabled={reading || checking} onChange={loadImage} />
           {imageUrl ? <img src={imageUrl} alt="Étiquette GALIA importée" /> : <div className="douchage-simulator-dropzone">Importer une photo nette des codes P, Q et S/M</div>}
         </div>
@@ -282,7 +305,7 @@ export default function DouchageSimulator({ onUniqueness }) {
           <div><strong>Contrôle de saisie</strong><span>{controlEnabled ? 'Activé : les trois codes sont vérifiés.' : 'Désactivé : aucune vérification des trois codes.'}</span></div>
           <button type="button" className="douchage-control-switch" role="switch" aria-checked={controlEnabled}
             aria-label="Contrôle de saisie des codes P, Q et S/M" disabled={reading || checking}
-            onClick={() => { setControlEnabled(previous => !previous); setResult(null); setTypes([]); setMessage('') }}>
+            onClick={() => { setGaliaControlEnabled(!controlEnabled); setControlEnabled(!controlEnabled); setResult(null); setTypes([]); setMessage('') }}>
             <span className="douchage-control-switch-thumb" aria-hidden="true" />
             <span className="douchage-control-switch-text">{controlEnabled ? 'ON' : 'OFF'}</span>
           </button>
@@ -290,6 +313,7 @@ export default function DouchageSimulator({ onUniqueness }) {
         {Object.keys(labels).map(key => <label key={key}>{labels[key]}
           <input className="form-input" value={values[key]} maxLength={128} disabled={reading || checking}
             onChange={event => update(key, event.target.value)} list={`galia-candidates-${key}`} autoComplete="off" />
+          {controlEnabled && <small>{key === 'pn' ? 'P + 12 à 20 lettres ou chiffres' : key === 'quantity' ? 'Q + 1 à 3 chiffres' : '10 caractères maximum'}</small>}
           <datalist id={`galia-candidates-${key}`}>{(candidates[key] || []).map(code => <option key={code} value={code} />)}</datalist>
         </label>)}
         {controlEnabled && types.length > 1 && <label>Correspondance
@@ -357,15 +381,23 @@ export default function DouchageSimulator({ onUniqueness }) {
       <footer><button type="button" className="btn btn-primary" onClick={() => setDecisionResult(null)}>Fermer</button></footer>
     </dialog>}
     {result && <dialog ref={dialog} className="douchage-simulator-dialog" onClose={() => setResult(null)} aria-labelledby="galia-result-title">
-      <header className={result.status === 'OK' ? 'ok' : 'nok'}><h3 id="galia-result-title">{result.status === 'OK' ? 'OK' : result.status === 'NOK' ? 'NOK' : 'Vérification à compléter'}</h3></header>
+      <header className={result.status === 'OK' ? 'ok' : 'nok'}>
+        <h3 id="galia-result-title">{result.status === 'OK' ? 'GALIA conforme' : result.status === 'NOK' ? 'GALIA non conforme' : 'Vérification à compléter'}</h3>
+      </header>
       <div className="douchage-simulator-result">
-        {result.status === 'OK' ? <dl>
-          <dt>PN GALIA</dt><dd>{result.pn}</dd><dt>Projet</dt><dd>{result.type.projet}</dd>
-          <dt>Ligne</dt><dd>{result.type.ligne || 'Sans ligne'}</dd><dt>Version</dt><dd>{result.type.version || 'Sans version'}</dd>
-          <dt>Quantité</dt><dd>{result.quantity}{result.resumed ? ' (lot repris)' : ''}</dd><dt>Contenant S/M</dt><dd>{result.container}</dd>
-        </dl> : <ol>{result.issues.map((issue, index) => <li key={index}>{issue}</li>)}</ol>}
+        {result.status === 'OK' ? <>
+          <dl>
+            <dt>PN GALIA</dt><dd>{result.pn}</dd><dt>Projet</dt><dd>{result.type.projet}</dd>
+            <dt>Ligne</dt><dd>{result.type.ligne || 'Sans ligne'}</dd><dt>Version</dt><dd>{result.type.version || 'Sans version'}</dd>
+            <dt>Quantité</dt><dd>{result.quantity}</dd><dt>Contenant S/M</dt><dd>{result.container}</dd>
+          </dl>
+          {result.resumed && <p>Lot existant : la progression sera conservée.</p>}
+        </> : <ol>{(result.issues || []).map((issue, index) => <li key={index}>{issue}</li>)}</ol>}
       </div>
-      <footer><button type="button" className="btn btn-primary" onClick={() => dialog.current.close()}>Fermer</button></footer>
+      <footer>
+        <button type="button" className="btn btn-outline" onClick={() => dialog.current?.close()}>Fermer</button>
+        {result.status === 'OK' && onReady && <button type="button" className="btn btn-primary" onClick={confirmScan}>Commencer le scan</button>}
+      </footer>
     </dialog>}
   </section>
 }

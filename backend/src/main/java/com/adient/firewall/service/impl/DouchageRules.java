@@ -20,7 +20,7 @@ public final class DouchageRules {
         String pn = value == null ? "" : value.trim().toUpperCase(Locale.ROOT);
         if (pn.matches("P[A-Z0-9]{12,127}")) return pn;
         if (pn.matches("[A-Z0-9]{12,127}")) return "P" + pn;
-        throw new IllegalArgumentException("PN GALIA invalide : P suivi d'au moins 12 caracteres alphanumeriques, ou le code sans P.");
+        throw new IllegalArgumentException("PN GALIA invalide : P suivi d’au moins 12 caractères alphanumériques, ou le code sans P.");
     }
 
     public static String controlChamp(String value) {
@@ -31,7 +31,7 @@ public final class DouchageRules {
 
     public static String operator(String value) {
         if (value == null || value.isBlank() || value.length() > 100) {
-            throw new IllegalArgumentException("Identifiant operateur absent ou trop long.");
+            throw new IllegalArgumentException("Identifiant opérateur absent ou trop long.");
         }
         return value;
     }
@@ -39,7 +39,7 @@ public final class DouchageRules {
     public static String contenant(String value) {
         String code = value == null ? "" : value.trim().toUpperCase(Locale.ROOT);
         if (!code.matches("S[A-Z0-9]{1,127}")) {
-            throw new IllegalArgumentException("Code S/M obligatoire : scannez S suivi du numero du contenant (ex. S260144248).");
+            throw new IllegalArgumentException("Code S/M obligatoire : scannez S suivi du numéro du contenant (ex. S260144248).");
         }
         return code;
     }

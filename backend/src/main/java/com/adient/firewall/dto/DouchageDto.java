@@ -30,6 +30,7 @@ public final class DouchageDto {
     }
     public record Preparation(String pnGalia, List<LotType> types, List<LotView> lotsAReprendre) {}
     public record Contenant(String numeroContenant, LotView lotAReprendre) {}
+    public record RestartLotRequest(long expectedProgress) {}
     public record UniquenessLot(long id, String pnGalia, int quantite, String numeroContenant,
                                 String projet, String operateur, String status) {}
     public record UniquenessResult(long total, List<UniquenessLot> lots) {}

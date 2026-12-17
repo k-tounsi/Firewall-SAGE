@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { classifyGaliaCodes, validateGalia } from './galiaSimulator.js'
+import { classifyGaliaCodes, validateGalia, verifyGaliaUniqueness } from './galiaSimulator.js'
 
 const type = { projet: 'SK316_7', ligne: 'RSC60%+40%/CP60-40', version: 'SUITE LEATHER' }
 const values = { pn: 'P11261675N502', quantity: 'Q40', container: '260155305', typeIndex: '' }
@@ -30,4 +30,22 @@ test('requires a choice for multiple types and preserves the resumed quantity', 
   assert.equal((await validateGalia(values, multiple)).status, 'CHOIX')
   const resumed = { ...api, contenant: async () => ({ numeroContenant: 'S260155305', lotAReprendre: { ...type, quantite: 25 } }) }
   assert.equal((await validateGalia(values, resumed)).quantity, 25)
+})
+
+test('enforces P, Q and container limits before contacting the API', async () => {
+  for (const invalid of [
+    { pn: 'P' + 'A'.repeat(21) },
+    { quantity: 'Q1000' },
+    { quantity: 'Q1A' },
+    { quantity: '40' },
+    { container: 'S1234567890' },
+  ]) assert.equal((await validateGalia({ ...values, ...invalid }, api)).status, 'NOK')
+  assert.equal((await validateGalia({ ...values, pn: 'P' + 'A'.repeat(20), quantity: 'Q999', container: 'S123456789' }, api)).status, 'OK')
+})
+
+test('requires uniqueness verification and allows an identified unfinished lot to resume', async () => {
+  const valid = await validateGalia(values, api)
+  assert.equal((await verifyGaliaUniqueness(values, valid, { uniqueness: async () => ({ total: 1 }) })).status, 'NOK')
+  assert.equal((await verifyGaliaUniqueness(values, { ...valid, resumed: true, resumeId: 42 }, { uniqueness: async () => ({ total: 1 }) })).status, 'OK')
+  assert.equal((await verifyGaliaUniqueness(values, valid, { uniqueness: async () => { throw Error('offline') } })).status, 'INDISPONIBLE')
 })
