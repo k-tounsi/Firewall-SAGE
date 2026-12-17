@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback, useRef, useMemo } from 'react'
+import { createPortal } from 'react-dom'
 import { deliberaApi } from '../api/delibera.api.js'
 import { lookupApi } from '../api/lookup.api.js'
 import { projectsApi } from '../api/projects.api.js'
@@ -9,6 +10,7 @@ import DeliberaScanSetup from '../components/DeliberaScanSetup.jsx'
 import DeliberaMultiScanner from '../components/DeliberaMultiScanner.jsx'
 import VersionPhoto from '../components/VersionPhoto.jsx'
 import DeliberaReturnModal from '../components/DeliberaReturnModal.jsx'
+import StatusScrapDialog from '../components/StatusScrapDialog.jsx'
 import { useAuth } from '../contexts/AuthContext.jsx'
 import { useLang } from '../contexts/LangContext.jsx'
 import './Delibera.css'
@@ -45,12 +47,13 @@ function Toast({ msg, type, onClose }) {
 function StatusBadge({ statut }) {
   const { t } = useLang()
   const ok = statut === 'RETURNED'
+  const scrap = statut === 'SCRAP'
   return (
     <span style={{ fontSize:11, fontWeight:700, padding:'3px 12px', borderRadius:99, whiteSpace:'nowrap',
-      background: ok ? '#dcfce7' : '#fee2e2',
-      color: ok ? RET : NON,
-      border:`1px solid ${ok ? '#86efac' : '#fca5a5'}` }}>
-      {ok ? t('delibera_status_ret') : t('delibera_status_nonret')}
+      background: ok ? '#dcfce7' : scrap ? '#f1f5f9' : '#fee2e2',
+      color: ok ? RET : scrap ? '#475569' : NON,
+      border:`1px solid ${ok ? '#86efac' : scrap ? '#cbd5e1' : '#fca5a5'}` }}>
+      {ok ? t('delibera_status_ret') : scrap ? 'Scrap' : t('delibera_status_nonret')}
     </span>
   )
 }
@@ -829,6 +832,8 @@ export default function Delibera() {
   const [scanModal,    setScanModal]    = useState(null)  // { mode:'new'|'edit', barcodeInfo?, record? }
   const [verifyRecord, setVerifyRecord] = useState(null)
   const [returnRecord, setReturnRecord] = useState(null)
+  const [statusRecord, setStatusRecord] = useState(null)
+  const [scrapRecord, setScrapRecord] = useState(null)
   const [toast,        setToast]        = useState(null)
 
   const showToast = (msg, type='success') => setToast({ msg, type })
@@ -1383,6 +1388,15 @@ export default function Delibera() {
     } catch (e) { showToast(e.message || 'Erreur', 'error') }
   }
 
+  const chooseHistoryStatus = async (action) => {
+    const record = statusRecord
+    setStatusRecord(null)
+    if (!record) return
+    if (action === 'SCRAP') { setScrapRecord(record); return }
+    if (action === 'RETURNED') { await handleToggleStatus(record); return }
+    if (action === 'NOT_RETURNED') await handleToggleStatus(record)
+  }
+
   const handleScanDone = () => {
     setScanModal(null)
     showToast('Enregistré ✓')
@@ -1646,6 +1660,7 @@ export default function Delibera() {
           <option value="">{t('delibera_all_statuts')}</option>
           <option value="NOT_RETURNED">{t('delibera_filter_nonret')}</option>
           <option value="RETURNED">{t('delibera_filter_ret')}</option>
+          <option value="SCRAP">Scrap</option>
         </select>
 
         <select value={filterDate} onChange={e => { setFilterDate(e.target.value); setPage(1) }}
@@ -1850,6 +1865,11 @@ export default function Delibera() {
                             <p>{r.RETURNED_BY} — {r.RETURNED_AT}</p>
                             <p>{r.RETURN_JUSTIFICATION || 'Tous les codes défauts ont été confirmés résolus.'}</p>
                           </details>}
+                          {r.SCRAPPED_AT && <details style={{ marginTop: 6, fontSize: 12 }}>
+                            <summary>Mise au rebut</summary>
+                            <p>{r.SCRAPPED_BY} — {r.SCRAPPED_AT}</p>
+                            <p>{r.SCRAP_JUSTIFICATION}</p>
+                          </details>}
                         </td>
                         <td style={{ fontSize:11, color:'#475569' }}>
                           {r.VERSION||r.version
@@ -1895,12 +1915,10 @@ export default function Delibera() {
                           </div>
                         </td>
                         <td style={{ textAlign:'center' }}>
-                          <button
-                            title={isNotRet ? 'Cliquer pour marquer retournée' : 'Cliquer pour marquer non retournée'}
-                            onClick={() => handleToggleStatus(r)}
-                            style={{ background:'none', border:'none', cursor:'pointer', padding:0 }}>
+                          {canWrite ? <button type="button" className="delibera-status-badge-button"
+                            onClick={() => setStatusRecord(r)} aria-label={`Changer le statut du code ${r.BARCODE || r.barcode}`}>
                             <StatusBadge statut={statut} />
-                          </button>
+                          </button> : <StatusBadge statut={statut} />}
                         </td>
                         <td>
                           <div style={{ display:'flex', gap:5, justifyContent:'flex-end' }}>
@@ -1948,6 +1966,30 @@ export default function Delibera() {
       </>}
 
       {/* ══ MODALES ═══════════════════════════════════════════════════════════ */}
+      {statusRecord && createPortal(<div className="delibera-status-overlay" onMouseDown={event => {
+        if (event.target === event.currentTarget) setStatusRecord(null)
+      }}>
+        <div className="delibera-status-dialog" role="dialog" aria-modal="true" aria-labelledby="delibera-status-title">
+          <header><div><span>HISTORIQUE DÉLIBÉRA</span><h3 id="delibera-status-title">Changer le statut</h3></div>
+            <button type="button" aria-label="Fermer" onClick={() => setStatusRecord(null)}>×</button></header>
+          <p>Code-barres <strong>{statusRecord.BARCODE || statusRecord.barcode}</strong></p>
+          <div className="delibera-status-options" role="list" aria-label="Choisir un statut">
+            <button type="button" role="listitem" disabled={(statusRecord.STATUT_REPRISE || statusRecord.statutReprise) === 'NOT_RETURNED'}
+              onClick={() => chooseHistoryStatus('NOT_RETURNED')}><strong>Non retournée</strong><small>Pièce encore en attente de retour.</small></button>
+            <button type="button" role="listitem" disabled={(statusRecord.STATUT_REPRISE || statusRecord.statutReprise) === 'RETURNED'}
+              onClick={() => chooseHistoryStatus('RETURNED')}><strong>Returned</strong><small>Confirmer le retour et les défauts résolus.</small></button>
+            <button type="button" role="listitem" className="scrap" disabled={(statusRecord.STATUT_REPRISE || statusRecord.statutReprise) === 'SCRAP'}
+              onClick={() => chooseHistoryStatus('SCRAP')}><strong>Scrap</strong><small>Mettre la pièce au rebut avec un motif obligatoire.</small></button>
+          </div>
+        </div>
+      </div>, document.body)}
+      {scrapRecord && <StatusScrapDialog barcode={scrapRecord.BARCODE || scrapRecord.barcode}
+        onCancel={() => setScrapRecord(null)} onConfirm={async reason => {
+          await deliberaApi.patchStatus(safeId(scrapRecord.ID ?? scrapRecord.id), 'SCRAP', reason)
+          setScrapRecord(null)
+          showToast('Pièce mise au rebut')
+          loadRecords(); loadKpis(); loadScanRecords()
+        }} />}
       {scanModal && (
         <ScanModal
           mode={scanModal.mode}

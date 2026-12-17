@@ -84,11 +84,6 @@ public class EcoPackInventoryRepository {
                 "NUMBER(1) DEFAULT 0 NOT NULL");
         ensureColumn("ECOPACK_INVENTORY", "MELANGE_REFS",
                 "CLOB");
-        db.update("""
-                UPDATE SYSTEM.ECOPACK_INVENTORY i
-                SET SCAN_COUNT=(SELECT COUNT(*) FROM SYSTEM.ECOPACK_INVENTORY_SCAN s WHERE s.INVENTORY_ID=i.ID)
-                WHERE NVL(SCAN_COUNT,0)=0
-                """);
         ensure("ECOPACK_INVENTORY_SCAN", """
                 CREATE TABLE SYSTEM.ECOPACK_INVENTORY_SCAN (
                     ID NUMBER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -100,6 +95,11 @@ public class EcoPackInventoryRepository {
                     OPERATOR_NAME VARCHAR2(100 CHAR) NOT NULL,
                     CONSTRAINT UQ_ECOPACK_SCAN UNIQUE (PN, LABEL)
                 )
+                """);
+        db.update("""
+                UPDATE SYSTEM.ECOPACK_INVENTORY i
+                SET SCAN_COUNT=(SELECT COUNT(*) FROM SYSTEM.ECOPACK_INVENTORY_SCAN s WHERE s.INVENTORY_ID=i.ID)
+                WHERE NVL(SCAN_COUNT,0)=0
                 """);
         ensureColumn("ECOPACK_INVENTORY_SCAN", "INDICATOR",
                 "VARCHAR2(16 CHAR)");

@@ -266,20 +266,17 @@ function NavGroup({ label, icon, childRoutes, children, parentTo, parentReadOnly
 
   return (
     <div className="nav-group-collapsible">
-      {parentTo ? <div style={{ display: 'flex', alignItems: 'center' }}>
-        <NavLink to={parentTo} className={({ isActive }) => 'nav-item' + (isActive ? ' active' : '')}
-          style={{ flex: 1, minWidth: 0 }}>
-          {icon}{label}
-          {parentReadOnly && <span className="nav-item-badge">{parentReadOnly}</span>}
-        </NavLink>
-        <button type="button" className="nav-item nav-item-parent" style={{ width: 'auto', padding: '9px' }}
-          onClick={() => setOpen(o => !o)} aria-expanded={open} aria-label={`${label} : afficher ou masquer les sous-menus`}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
-            className="nav-item-chevron" style={{ width: 12, height: 12, transform: open ? 'rotate(180deg)' : 'none' }}>
-            <polyline points="6 9 12 15 18 9"/>
-          </svg>
-        </button>
-      </div> : <button
+      {parentTo ? <button type="button"
+        className={'nav-item nav-item-parent' + (isChildActive ? ' active' : '')}
+        onClick={() => setOpen(o => !o)} aria-expanded={open}
+        aria-label={`${label} : ${open ? 'masquer' : 'afficher'} les sous-menus`}>
+        {icon}<span className="nav-item-parent-label">{label}</span>
+        {parentReadOnly && <span className="nav-item-badge">{parentReadOnly}</span>}
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
+          className="nav-item-chevron" style={{ width: 14, height: 14, flexShrink: 0, transform: open ? 'rotate(180deg)' : 'none' }}>
+          <polyline points="6 9 12 15 18 9"/>
+        </svg>
+      </button> : <button
         type="button"
         className={'nav-item nav-item-parent' + (isChildActive ? ' active' : '')}
         onClick={() => setOpen(o => !o)}

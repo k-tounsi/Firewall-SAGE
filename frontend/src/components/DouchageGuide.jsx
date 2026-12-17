@@ -1,16 +1,24 @@
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 
-export function DouchageSteps({ activeStep, autoScan = true }) {
-  return <ol className="douchage-steps" aria-label="Étapes du douchage">
-    {[
-      ['Étiquette GALIA', 'Scanner P, Q puis S/M pour un nouveau carton'],
-      ['Scanner les pièces', autoScan ? 'Lecture automatique, sans Entrée' : 'Une pièce, puis Entrée'],
-      ['Lot terminé', 'Préparer le lot suivant'],
-    ].map(([title, description], index) => <li key={title}
-      className={activeStep === index + 1 ? 'active' : ''}
+export function DouchageSteps({ activeStep, autoScan = true, variant = 'douchage', countMode = 'CONNUE' }) {
+  const inventory = variant === 'inventory'
+  const steps = inventory
+    ? [
+        ['Préparer l’inventaire', countMode === 'RAFALE' ? 'Choisir le scan en rafale ; Q sera calculé à la fermeture' : 'Saisir la référence P, la quantité Q et le contenant S/M'],
+        ['Compter les pièces', autoScan ? 'Scanner une pièce à la fois ; validation automatique' : 'Scanner une pièce, puis valider'],
+        ['Clôturer le lot', 'Vérifier les quantités et imprimer l’étiquette'],
+      ]
+    : [
+        ['Préparer le carton', 'Scanner P, Q puis S/M sur l’étiquette GALIA'],
+        ['Contrôler les pièces', autoScan ? 'Une pièce à la fois ; lecture automatique sans Entrée' : 'Une pièce, puis Entrée'],
+        ['Terminer le lot', 'Vérifier le total et préparer le carton suivant'],
+      ]
+  return <ol className="douchage-steps" aria-label={inventory ? 'Étapes de l’inventaire' : 'Étapes du douchage'}>
+    {steps.map(([title, description], index) => <li key={title}
+      className={activeStep === index + 1 ? 'active' : activeStep > index + 1 ? 'complete' : ''}
       aria-current={activeStep === index + 1 ? 'step' : undefined}>
-      <strong>{index + 1}. {title}</strong><span>{description}</span>
+      <strong><span className="douchage-step-number" aria-hidden="true">{activeStep > index + 1 ? '✓' : index + 1}</span>{title}</strong><span>{description}</span>
     </li>)}
   </ol>
 }

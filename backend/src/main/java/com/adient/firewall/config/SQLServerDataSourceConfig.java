@@ -42,8 +42,10 @@ public class SQLServerDataSourceConfig {
         config.setDriverClassName(props.getDriverClassName());
         config.setReadOnly(true);
         config.setMaximumPoolSize(5);
-        config.setMinimumIdle(1);
+        config.setMinimumIdle(0);
         config.setConnectionTimeout(30000);
+        // The ERP is external. Its outage must not prevent the Oracle-backed API from starting.
+        config.setInitializationFailTimeout(-1);
         config.setIdleTimeout(600000);
         config.setPoolName("sqlServerHikariPool");
         return new HikariDataSource(config);
@@ -55,6 +57,7 @@ public class SQLServerDataSourceConfig {
 
         Properties jpaProperties = new Properties();
         jpaProperties.put("hibernate.dialect", "org.hibernate.dialect.SQLServerDialect");
+        jpaProperties.put("hibernate.boot.allow_jdbc_metadata_access", "false");
         jpaProperties.put("hibernate.hbm2ddl.auto", "none");
         jpaProperties.put("hibernate.show_sql", "false");
 

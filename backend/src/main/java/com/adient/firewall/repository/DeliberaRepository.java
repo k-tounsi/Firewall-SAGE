@@ -12,6 +12,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.annotation.PostConstruct;
+import org.springframework.beans.factory.annotation.Autowired;
 import java.sql.PreparedStatement;
 import java.sql.Statement;
 import java.util.*;
@@ -22,9 +23,15 @@ import java.util.*;
 public class DeliberaRepository {
 
     private final JdbcTemplate db;
+    @Autowired(required = false)
+    private QualityRepository qualityRepository;
 
     @PostConstruct
     public void init() {
+        if (qualityRepository != null) {
+            qualityRepository.ensureDeliberaTables();
+            qualityRepository.ensurePostesTable();
+        }
         // Add CREATED_BY column for user-level filtering (migration-safe)
         try { db.execute("ALTER TABLE SYSTEM.DELIBERA_RECORDS ADD CREATED_BY VARCHAR2(100)"); }
         catch (Exception ignored) {}
@@ -40,6 +47,15 @@ public class DeliberaRepository {
         ensureRecordPostesTable();
         for (var column : Map.of("RETURN_JUSTIFICATION", "VARCHAR2(2000 CHAR)",
                 "RETURNED_BY", "VARCHAR2(100)", "RETURNED_AT", "TIMESTAMP").entrySet()) {
+            Integer count = db.queryForObject(
+                    "SELECT COUNT(*) FROM ALL_TAB_COLUMNS WHERE OWNER='SYSTEM' AND TABLE_NAME='DELIBERA_RECORDS' AND COLUMN_NAME=?",
+                    Integer.class, column.getKey());
+            if (count == null) throw new IllegalStateException("Impossible de vérifier le schéma Délibéra");
+            if (count == 0) db.execute("ALTER TABLE SYSTEM.DELIBERA_RECORDS ADD "
+                    + column.getKey() + " " + column.getValue());
+        }
+        for (var column : Map.of("SCRAP_JUSTIFICATION", "VARCHAR2(2000 CHAR)",
+                "SCRAPPED_BY", "VARCHAR2(100)", "SCRAPPED_AT", "TIMESTAMP").entrySet()) {
             Integer count = db.queryForObject(
                     "SELECT COUNT(*) FROM ALL_TAB_COLUMNS WHERE OWNER='SYSTEM' AND TABLE_NAME='DELIBERA_RECORDS' AND COLUMN_NAME=?",
                     Integer.class, column.getKey());
@@ -257,7 +273,7 @@ public class DeliberaRepository {
 
     public boolean hasReturnedRecord(String barcode) {
         Integer count = db.queryForObject(
-            "SELECT COUNT(*) FROM SYSTEM.DELIBERA_RECORDS WHERE BARCODE=? AND STATUT_REPRISE='RETURNED'",
+            "SELECT COUNT(*) FROM SYSTEM.DELIBERA_RECORDS WHERE BARCODE=? AND STATUT_REPRISE IN ('RETURNED','SCRAP')",
             Integer.class, barcode);
         return count != null && count > 0;
     }
@@ -352,8 +368,18 @@ public class DeliberaRepository {
     }
 
     public void updateRecordStatut(long recordId, String statut) {
-        db.update("UPDATE SYSTEM.DELIBERA_RECORDS SET STATUT_REPRISE=?,UPDATED_AT=CURRENT_TIMESTAMP WHERE ID=?",
-            statut, recordId);
+        int updated = db.update("UPDATE SYSTEM.DELIBERA_RECORDS SET STATUT_REPRISE=?,UPDATED_AT=CURRENT_TIMESTAMP "
+                + "WHERE ID=? AND STATUT_REPRISE IN ('RETURNED','SCRAP')", statut, recordId);
+        if (updated != 1) throw new IllegalStateException("Cette pièce est déjà non retournée.");
+    }
+
+    @Transactional("oracleTransactionManager")
+    public void scrapRecord(long recordId, String reason, String actor) {
+        if ("SCRAP".equals(lockRecordStatus(recordId)))
+            throw new IllegalStateException("Cette pièce est déjà mise au rebut.");
+        db.update("UPDATE SYSTEM.DELIBERA_RECORDS SET STATUT_REPRISE='SCRAP', SCRAP_JUSTIFICATION=?, "
+                + "SCRAPPED_BY=?, SCRAPPED_AT=CURRENT_TIMESTAMP, UPDATED_AT=CURRENT_TIMESTAMP WHERE ID=?",
+                reason, actor, recordId);
     }
 
     @Transactional("oracleTransactionManager")
@@ -385,7 +411,7 @@ public class DeliberaRepository {
         if (selected.stream().anyMatch(Objects::isNull) || new HashSet<>(selected).size() != selected.size()) {
             throw new IllegalArgumentException("Sélection de défauts invalide");
         }
-        if (!"NOT_RETURNED".equals(lockRecordStatus(recordId))) {
+        if ("RETURNED".equals(lockRecordStatus(recordId))) {
             throw new IllegalStateException("Cette coiffe est déjà OK. Le retour ne peut pas être enregistré une seconde fois.");
         }
 
@@ -418,6 +444,7 @@ public class DeliberaRepository {
         return db.queryForMap(
             "SELECT r.ID, r.BARCODE, r.SCAN_CODE_2, r.SCAN_CODE_3, r.PROJET, r.REFERENCE, r.VERSION, r.LIGNE, r.CHECKPOINT, " +
             "r.POSTE_ID, r.COUTURIERE_ID, r.STATUT_REPRISE, r.CREATED_BY, r.RETURN_JUSTIFICATION, r.RETURNED_BY, " +
+            "r.SCRAP_JUSTIFICATION, r.SCRAPPED_BY, TO_CHAR(r.SCRAPPED_AT,'YYYY-MM-DD HH24:MI:SS') AS SCRAPPED_AT, " +
             "TO_CHAR(r.RETURNED_AT,'YYYY-MM-DD HH24:MI:SS') AS RETURNED_AT, " +
             "TO_CHAR(r.CREATED_AT,'YYYY-MM-DD HH24:MI:SS') AS CREATED_AT, " +
             "p.NOM AS POSTE_NOM, c.NOM AS COUTURIERE_NOM, c.MATRICULE AS COUTURIERE_MATRICULE " +
@@ -431,7 +458,8 @@ public class DeliberaRepository {
                                                   String refDetail, String shift, String createdBy, int page, int limit) {
         StringBuilder sql = new StringBuilder(
             "SELECT r.ID, r.BARCODE, r.SCAN_CODE_2, r.SCAN_CODE_3, r.PROJET, r.REFERENCE, r.VERSION, r.LIGNE, r.CHECKPOINT, r.POSTE_ID, r.STATUT_REPRISE, " +
-            "r.CREATED_BY, r.RETURN_JUSTIFICATION, r.RETURNED_BY, " +
+            "r.CREATED_BY, r.RETURN_JUSTIFICATION, r.RETURNED_BY, r.SCRAP_JUSTIFICATION, r.SCRAPPED_BY, " +
+            "TO_CHAR(r.SCRAPPED_AT,'YYYY-MM-DD HH24:MI:SS') AS SCRAPPED_AT, " +
             "TO_CHAR(r.RETURNED_AT,'YYYY-MM-DD HH24:MI:SS') AS RETURNED_AT, " +
             "TO_CHAR(r.CREATED_AT,'YYYY-MM-DD HH24:MI:SS') AS CREATED_AT, " +
             "p.NOM AS POSTE_NOM, c.NOM AS COUTURIERE_NOM, r.COUTURIERE_ID, " +

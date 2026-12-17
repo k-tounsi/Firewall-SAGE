@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { echeancesApi } from '../api/echeances.api.js'
+import StatusScrapDialog from '../components/StatusScrapDialog.jsx'
 
 // ── StatutButton ─────────────────────────────────────────────────────────────
 const REPRISE_BADGE = {
@@ -12,8 +13,6 @@ function StatutButton({ barcode, currentReprise, module, projetCode, onUpdated }
   const [open, setOpen]       = useState(false)
   const [loading, setLoading] = useState(false)
   const [confirmScrap, setConfirmScrap] = useState(false)
-  const [justification, setJustification] = useState('')
-  const [scrapError, setScrapError] = useState('')
   const ref = useRef()
 
   useEffect(() => {
@@ -37,8 +36,7 @@ function StatutButton({ barcode, currentReprise, module, projetCode, onUpdated }
   const choose = async (val) => {
     setOpen(false); setLoading(true)
     try {
-      await echeancesApi.updateStatut(barcode, val, module, projetCode,
-        val === 'Scrap' ? justification : null)
+      await echeancesApi.updateStatut(barcode, val, module, projetCode, null)
       onUpdated(barcode, val)
     } catch (e) { alert('Erreur: ' + e.message) }
     finally { setLoading(false) }
@@ -68,8 +66,6 @@ function StatutButton({ barcode, currentReprise, module, projetCode, onUpdated }
               event.preventDefault()
               if (val === 'Scrap') {
                 setOpen(false)
-                setJustification('')
-                setScrapError('')
                 setConfirmScrap(true)
               } else {
                 choose(val)
@@ -85,39 +81,12 @@ function StatutButton({ barcode, currentReprise, module, projetCode, onUpdated }
           ))}
         </div>
       )}
-      {confirmScrap && (
-        <div style={{ position:'fixed', inset:0, zIndex:10000, background:'rgba(15,23,42,.55)', display:'flex', alignItems:'center', justifyContent:'center', padding:16 }}
-          role="presentation">
-          <form style={{ width:'min(460px,100%)', background:'#fff', borderRadius:14, padding:20, boxShadow:'0 20px 50px rgba(15,23,42,.25)' }}
-            onSubmit={(event) => {
-              event.preventDefault()
-              if (!justification.trim()) { setScrapError('Justificatif obligatoire.'); return }
-              choose('Scrap')
-              setConfirmScrap(false)
-            }}>
-            <h3 style={{ margin:'0 0 8px', color:'#991b1b' }}>Mise au rebut</h3>
-            <p style={{ margin:'0 0 14px', color:'#475569', fontSize:13 }}>
-              Barcode <strong>{barcode}</strong>. Cette action sera conservée dans la trace avec l’acteur connecté.
-            </p>
-            <label style={{ display:'grid', gap:8, fontSize:13, fontWeight:700, color:'#334155' }}>
-              Motif obligatoire
-              <textarea value={justification} maxLength={2000} required rows={4}
-                placeholder="Ex. pièce cassée, défaut irréparable, matière incorrecte…"
-                onChange={(event) => { setJustification(event.target.value); setScrapError('') }}
-                style={{ resize:'vertical', border:'1px solid #cbd5e1', borderRadius:8, padding:10, font: 'inherit' }} />
-            </label>
-            {scrapError && <p role="alert" style={{ color:'#b91c1c', fontSize:12, margin:'8px 0 0' }}>{scrapError}</p>}
-            <div style={{ display:'flex', justifyContent:'flex-end', gap:8, marginTop:16 }}>
-              <button type="button" disabled={loading} onClick={() => setConfirmScrap(false)}
-                style={{ border:'1px solid #cbd5e1', background:'#fff', borderRadius:8, padding:'9px 14px', cursor:'pointer' }}>Annuler</button>
-              <button type="submit" disabled={loading}
-                style={{ border:'none', background:'#dc2626', color:'#fff', borderRadius:8, padding:'9px 14px', cursor:'pointer', fontWeight:700 }}>
-                {loading ? 'Enregistrement…' : 'Confirmer la mise au rebut'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      {confirmScrap && <StatusScrapDialog barcode={barcode} onCancel={() => setConfirmScrap(false)}
+        onConfirm={async reason => {
+          await echeancesApi.updateStatut(barcode, 'Scrap', module, projetCode, reason)
+          onUpdated(barcode, 'Scrap')
+          setConfirmScrap(false)
+        }} />}
     </div>
   )
 }
@@ -547,6 +516,7 @@ function DetailView({ projetCode }) {
                             onUpdated={handleStatutUpdated}
                           />
                         </td>
+
                       </tr>
                     )
                   })}

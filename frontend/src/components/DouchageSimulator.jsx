@@ -13,6 +13,7 @@ export default function DouchageSimulator({ onUniqueness }) {
   const [candidates, setCandidates] = useState({})
   const [imageUrl, setImageUrl] = useState('')
   const [reading, setReading] = useState(false)
+  const [controlEnabled, setControlEnabled] = useState(true)
   const [checking, setChecking] = useState(false)
   const [message, setMessage] = useState('')
   const [result, setResult] = useState(null)
@@ -27,6 +28,7 @@ export default function DouchageSimulator({ onUniqueness }) {
   const [importProgress, setImportProgress] = useState(null)
   const [importReport, setImportReport] = useState(null)
   const currentRead = useRef(0)
+  const imageInput = useRef(null)
   const dialog = useRef(null)
 
   useEffect(() => () => { if (imageUrl) URL.revokeObjectURL(imageUrl) }, [imageUrl])
@@ -55,15 +57,17 @@ export default function DouchageSimulator({ onUniqueness }) {
       setValues(detected)
       if (!found.pn.length || !found.quantity.length || !found.container.length) {
         setMessage('Certains codes n’ont pas pu être lus. Vérifiez la photo ou saisissez les valeurs manquantes.')
-        setResult({ status: 'INCOMPLET', issues: ['Vérifiez que les codes P, Q et S/M sont visibles et nets sur la photo.', 'Saisissez les valeurs non lues, puis relancez la vérification.'] })
+        if (controlEnabled) setResult({ status: 'INCOMPLET', issues: ['Vérifiez que les codes P, Q et S/M sont visibles et nets sur la photo.', 'Saisissez les valeurs non lues, puis relancez la vérification.'] })
       } else if (Object.values(found).some(items => items.length > 1)) {
         setMessage('Plusieurs codes correspondent : choisissez les valeurs de cette étiquette.')
-        setResult({ status: 'INCOMPLET', issues: ['Plusieurs codes ont été détectés.', 'Choisissez les valeurs de cette étiquette, puis relancez la vérification.'] })
-      } else {
+        if (controlEnabled) setResult({ status: 'INCOMPLET', issues: ['Plusieurs codes ont été détectés.', 'Choisissez les valeurs de cette étiquette, puis relancez la vérification.'] })
+      } else if (controlEnabled) {
         const outcome = await validateGalia(detected, douchageApi)
         if (readId !== currentRead.current) return
         setTypes(outcome.types || [])
         setResult(outcome)
+      } else {
+        setMessage('Codes lus depuis l’image. Contrôle de saisie désactivé : aucune vérification GALIA effectuée.')
       }
     } catch (error) {
       if (readId === currentRead.current) setMessage(error.message || 'Image illisible. Essayez une photo plus nette.')
@@ -75,6 +79,12 @@ export default function DouchageSimulator({ onUniqueness }) {
 
   async function verify(event) {
     event.preventDefault()
+    if (!controlEnabled) {
+      setResult(null)
+      setMessage('Contrôle désactivé : les codes P, Q et S/M ne sont pas vérifiés.')
+      return
+    }
+    setMessage('')
     setChecking(true)
     try {
       const outcome = await validateGalia(values, douchageApi)
@@ -88,6 +98,8 @@ export default function DouchageSimulator({ onUniqueness }) {
   function update(key, value) {
     setValues(previous => ({ ...previous, [key]: value, ...(key === 'pn' ? { typeIndex: '' } : {}) }))
     if (key === 'pn') setTypes([])
+    setResult(null)
+    setMessage('')
   }
 
   async function recordExcelDecision(decision) {
@@ -256,10 +268,9 @@ export default function DouchageSimulator({ onUniqueness }) {
           <h4>Photo de l’étiquette</h4>
         </div>
         <div className="douchage-simulator-image">
-        <label className="btn btn-outline" htmlFor="galia-simulator-image">Importer une image</label>
-        <input id="galia-simulator-image" className="douchage-simulator-file" type="file" accept="image/*" disabled={reading || checking} onChange={loadImage} />
-        {imageUrl && <img src={imageUrl} alt="Étiquette GALIA importée" />}
-        {!imageUrl && <div className="douchage-simulator-dropzone">Importer une photo nette des codes P, Q et S/M</div>}
+          <button type="button" className="btn btn-outline" disabled={reading || checking} onClick={() => imageInput.current?.click()}>Importer une image</button>
+          <input ref={imageInput} id="galia-simulator-image" className="douchage-simulator-file" type="file" accept="image/*" disabled={reading || checking} onChange={loadImage} />
+          {imageUrl ? <img src={imageUrl} alt="Étiquette GALIA importée" /> : <div className="douchage-simulator-dropzone">Importer une photo nette des codes P, Q et S/M</div>}
         </div>
       </div>
       <form className="douchage-simulator-panel douchage-simulator-form" onSubmit={verify}>
@@ -267,12 +278,21 @@ export default function DouchageSimulator({ onUniqueness }) {
           <span className="douchage-simulator-step">Étape 2</span>
           <h4>Vérification des codes</h4>
         </div>
+        <div className={`douchage-control-switch-card ${controlEnabled ? 'enabled' : 'disabled'}`}>
+          <div><strong>Contrôle de saisie</strong><span>{controlEnabled ? 'Activé : les trois codes sont vérifiés.' : 'Désactivé : aucune vérification des trois codes.'}</span></div>
+          <button type="button" className="douchage-control-switch" role="switch" aria-checked={controlEnabled}
+            aria-label="Contrôle de saisie des codes P, Q et S/M" disabled={reading || checking}
+            onClick={() => { setControlEnabled(previous => !previous); setResult(null); setTypes([]); setMessage('') }}>
+            <span className="douchage-control-switch-thumb" aria-hidden="true" />
+            <span className="douchage-control-switch-text">{controlEnabled ? 'ON' : 'OFF'}</span>
+          </button>
+        </div>
         {Object.keys(labels).map(key => <label key={key}>{labels[key]}
           <input className="form-input" value={values[key]} maxLength={128} disabled={reading || checking}
             onChange={event => update(key, event.target.value)} list={`galia-candidates-${key}`} autoComplete="off" />
           <datalist id={`galia-candidates-${key}`}>{(candidates[key] || []).map(code => <option key={code} value={code} />)}</datalist>
         </label>)}
-        {types.length > 1 && <label>Correspondance
+        {controlEnabled && types.length > 1 && <label>Correspondance
           <select className="form-select" value={values.typeIndex} onChange={event => update('typeIndex', event.target.value)}>
             <option value="">Choisir le type</option>
             {types.map((type, index) => <option key={`${type.projet}-${type.ligne}-${type.version}`} value={String(index)}>{type.projet} / {type.ligne || 'Sans ligne'} / {type.version || 'Sans version'}</option>)}
@@ -280,7 +300,7 @@ export default function DouchageSimulator({ onUniqueness }) {
         </label>}
         {reading && <p role="status">Lecture de l’image…</p>}
         {message && <p className="douchage-notice" role="status">{message}</p>}
-        <button type="submit" className="btn btn-primary douchage-simulator-submit" disabled={reading || checking}>{checking ? 'Vérification…' : 'Vérifier la GALIA'}</button>
+        {controlEnabled && <button type="submit" className="btn btn-primary douchage-simulator-submit" disabled={reading || checking}>{checking ? 'Vérification…' : 'Vérifier la GALIA'}</button>}
       </form>
     </div>}
     {section === 'excel' && <div className="douchage-simulator-excel">

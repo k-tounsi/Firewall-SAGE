@@ -26,6 +26,20 @@ const reportParams = filters => ({
   month: filters.month || undefined,
 })
 
+function HistoryFilterIcon({ name, className = '' }) {
+  const paths = {
+    filter: <><path d="M4 5h16l-6.5 7.5V19l-3 2v-8.5z" /></>,
+    search: <><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 5 5" /></>,
+    layers: <><path d="m12 2 9 5-9 5-9-5zM3 12l9 5 9-5M3 17l9 5 9-5" /></>,
+    user: <><circle cx="12" cy="7" r="4" /><path d="M4 22v-2a8 8 0 0 1 16 0v2" /></>,
+    folder: <><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></>,
+    calendar: <><rect x="3" y="5" width="18" height="17" rx="2" /><path d="M7 2v6M17 2v6M3 10h18" /></>,
+    result: <><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></>,
+    reset: <><path d="M20 7v5h-5M20 12a8 8 0 1 0-2 5.3" /></>,
+  }
+  return <svg className={className} viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>
+}
+
 function ReportingTable({ title, label, rows }) {
   return <section className="douchage-reporting-card douchage-reporting-top">
     <h4>{title}</h4>
@@ -474,9 +488,9 @@ export default function ControleDouchage() {
         <nav className="douchage-tabs" aria-label="Contrôle de douchage">
           {(viewMode === 'inventory'
             ? [['inventory', 'Inventaire'], ['history', 'Historique'], ['reporting', 'Reporting']]
-            : [['scan', 'Douchage'], ['simulator', 'Simulateur'], ['uniqueness', 'Contrôle d’unicité'], ['history', 'Historique'], ['reporting', 'Reporting'], ['comparison', 'Comparaison'], ['printing', 'Printer management']]
+            : [['scan', 'Douchage'], ['simulator', 'Paramétrage'], ['uniqueness', 'Contrôle d’unicité'], ['history', 'Historique'], ['reporting', 'Reporting'], ['comparison', 'Comparaison'], ['printing', 'Printer management']]
           ).map(([key, label]) => (
-            <button key={key} className={`btn ${tab === key ? 'btn-primary' : 'btn-outline'}`}
+            <button key={key} type="button" className={`btn ${tab === key ? 'btn-primary' : 'btn-outline'}`}
               disabled={busy} aria-pressed={tab === key} onClick={() => {
                 setTab(key)
                 setSearchParams(viewMode === 'inventory'
@@ -504,11 +518,11 @@ export default function ControleDouchage() {
                 : lot.avancement < lot.quantite ? '→ Scannez maintenant les pièces une par une'
                 : '→ Lot terminé : préparez le lot suivant'}</p>
               <h3>{lot ? 'Lot préparé' : 'Avant de doucher'}</h3>
-              <p>Opérateur connecté : <strong>{user?.fullName || user?.matricule}</strong> ({user?.matricule})</p>
+              <p className="douchage-operator">Opérateur connecté <strong>{user?.fullName || user?.matricule}</strong> <span>· {user?.matricule}</span></p>
               {lot ? <p><strong>{lot.projet} / {lot.ligne || 'Sans ligne'} / {lot.version || 'Sans version'}</strong><br />{lot.pnGalia}</p>
                 : <p>Scannez P... pour détecter le projet, la ligne et la version, puis Q... et le numéro du contenant S/M (S...). Une reprise conserve sa quantité.</p>}
               {lot && <p>Contenant S/M : <strong>{lot.numeroContenant || 'Ancien lot sans S/M'}</strong></p>}
-              <p>Quantité attendue : <strong>{lot?.quantite ?? '-'}</strong></p>
+              <p className="douchage-expected">Quantité attendue <strong>{lot?.quantite ?? 'À définir'}</strong></p>
               <button className="btn btn-primary" disabled={busy || !canWrite} onClick={() => { setError(''); setShowLotSetup(true) }}>
                 {lot && lot.avancement >= lot.quantite ? 'Préparer le lot suivant' : lot ? 'Changer / reprendre le lot' : 'Préparer le lot'}
               </button>
@@ -519,7 +533,7 @@ export default function ControleDouchage() {
             </section>
             <section className="card douchage-panel">
               <h3>{lot ? `Lot #${lot.id} — ${lot.pnGalia}` : 'Scanner les pièces'}</h3>
-              <div className="douchage-counter" aria-live="polite">{lot?.avancement ?? 0} / {lot?.quantite ?? '-'}</div>
+              <div className="douchage-counter" aria-live="polite" aria-label={`${lot?.avancement ?? 0} pièces conformes sur ${lot?.quantite ?? 'quantité à définir'}`}>{lot?.avancement ?? 0} <span>/ {lot?.quantite ?? '—'}</span></div>
               <progress max={lot?.quantite || 1} value={lot?.avancement || 0} aria-label="Avancement du lot" />
               <form onSubmit={scanPiece}>
                 <label className="douchage-auto-scan">
@@ -527,14 +541,14 @@ export default function ControleDouchage() {
                     onChange={event => setAutoScan(event.target.checked)} />
                   Validation automatique (douchette)
                 </label>
-                <label htmlFor="douchage-piece">{autoScan ? 'Scanner une pièce — sans Entrée' : 'Scanner une pièce puis Entrée'}</label>
+                <label htmlFor="douchage-piece">{autoScan ? 'Scanner le code de la pièce' : 'Saisir ou scanner le code de la pièce'}</label>
                 <input id="douchage-piece" ref={piece} className="form-input" value={scan} required maxLength={512}
                   disabled={!canWrite || showLotSetup || Boolean(nokAlert) || Boolean(incompleteAlert) || Boolean(resumeLotAlert) || !lot || lot.avancement >= lot.quantite} readOnly={busy}
                   autoComplete="off" spellCheck={false} onChange={event => {
                     autoAttempt.current = null
                     setScan(event.target.value)
                   }} />
-                <button className="btn btn-primary" disabled={busy || !canWrite || showLotSetup || Boolean(nokAlert) || !lot || lot.avancement >= lot.quantite}>Valider</button>
+                {!autoScan && <button className="btn btn-primary" disabled={busy || !canWrite || showLotSetup || Boolean(nokAlert) || !lot || lot.avancement >= lot.quantite || !scan.trim()}>Valider la pièce</button>}
               </form>
               <p>{autoScan
                 ? 'Lecture validée après 300 ms sans saisie. Attendez le résultat avant la pièce suivante. Pour taper au clavier, désactivez la validation automatique.'
@@ -552,18 +566,18 @@ export default function ControleDouchage() {
         {viewMode === 'douchage' && tab === 'history' && (
           <section className="card douchage-panel douchage-history-panel">
             <div className="douchage-history-heading">
-              <div><h3>Historique de douchage</h3><p>Retrouvez un carton, une coiffe ou une pièce avec P, Q, S/M.</p></div>
+              <div><span className="douchage-history-eyebrow">TRAÇABILITÉ · AUDI S35</span><h3>Historique de douchage</h3><p>Recherchez un lot ou une pièce et retrouvez son contrôle, son résultat et son opérateur.</p></div>
               <button type="button" className="btn btn-outline" disabled={busy} onClick={exportExcel}>Exporter Excel</button>
             </div>
             <div className="douchage-history-toolbar">
               <div className="douchage-history-view" role="group" aria-label="Mode d'affichage de l'historique">
-                <button type="button" aria-label="Par lot P / Q / S/M" className={historyView === 'lot' ? 'active' : ''} aria-pressed={historyView === 'lot'} onClick={() => setHistoryView('lot')}>📦 Par lot P / Q / S/M</button>
-                <button type="button" aria-label="Par coiffe / pièce" className={historyView === 'coiffe' ? 'active' : ''} aria-pressed={historyView === 'coiffe'} onClick={() => setHistoryView('coiffe')}>🧵 Par coiffe / pièce</button>
+                <button type="button" className={historyView === 'lot' ? 'active' : ''} aria-pressed={historyView === 'lot'} onClick={() => setHistoryView('lot')}>Par lot <small>P · Q · S/M</small></button>
+                <button type="button" className={historyView === 'coiffe' ? 'active' : ''} aria-pressed={historyView === 'coiffe'} onClick={() => setHistoryView('coiffe')}>Par pièce <small>Scans individuels</small></button>
               </div>
               <div className="douchage-period-shortcuts" aria-label="Période rapide">
-                <button type="button" className={filters.period === 'all' ? 'active' : ''} onClick={() => setFilters(previous => ({ ...previous, period: 'all', date: '' }))}>Toutes dates</button>
-                <button type="button" className={filters.period === 'today' ? 'active' : ''} onClick={() => setFilters(previous => ({ ...previous, period: 'today', date: tunisDateIso(0) }))}>Aujourd'hui</button>
-                <button type="button" className={filters.period === 'yesterday' ? 'active' : ''} onClick={() => setFilters(previous => ({ ...previous, period: 'yesterday', date: tunisDateIso(-1) }))}>Hier</button>
+                <button type="button" className={filters.period === 'all' ? 'active' : ''} aria-pressed={filters.period === 'all'} onClick={() => { const next = { ...filters, period: 'all', date: '' }; setFilters(next); setActiveFilters(next) }}>Toutes dates</button>
+                <button type="button" className={filters.period === 'today' ? 'active' : ''} aria-pressed={filters.period === 'today'} onClick={() => { const next = { ...filters, period: 'today', date: tunisDateIso(0) }; setFilters(next); setActiveFilters(next) }}>Aujourd’hui</button>
+                <button type="button" className={filters.period === 'yesterday' ? 'active' : ''} aria-pressed={filters.period === 'yesterday'} onClick={() => { const next = { ...filters, period: 'yesterday', date: tunisDateIso(-1) }; setFilters(next); setActiveFilters(next) }}>Hier</button>
                 {historyView === 'lot' && <button type="button" className={filters.status === 'VIDE' ? 'active' : ''}
                   onClick={() => {
                     const next = { ...filters, period: '', status: 'VIDE' }
@@ -573,12 +587,13 @@ export default function ControleDouchage() {
                   }}>Lots à 0 scan</button>}
               </div>
             </div>
-            <form className="douchage-filters douchage-history-filters" onSubmit={event => { event.preventDefault(); setActiveFilters({ ...filters }) }}>
-              <label className="douchage-search-filter">Recherche
-                <input className="form-input" value={filters.search} placeholder="P..., Lot #, S/M, opérateur, pièce..."
+            <form className="douchage-filters douchage-history-filters" role="search" onSubmit={event => { event.preventDefault(); setActiveFilters({ ...filters }) }}>
+              <div className="douchage-history-filter-heading"><span className="douchage-filter-emblem"><HistoryFilterIcon name="filter" /></span><div><strong>Affiner les résultats</strong><span>Recherchez et filtrez les données selon vos critères</span></div></div>
+              <label className="douchage-search-filter"><span className="douchage-filter-label"><HistoryFilterIcon name="search" />Recherche</span>
+                <input className="form-input" type="search" value={filters.search} placeholder="Lot, contenant S/M, PN, pièce ou opérateur"
                   onChange={event => setFilters(previous => ({ ...previous, search: event.target.value }))} />
               </label>
-              <label>Référence<select className="form-select" value={filters.referenceId}
+              <label><span className="douchage-filter-label"><HistoryFilterIcon name="layers" />Référence</span><select className="form-select" value={filters.referenceId}
                 onChange={event => {
                   const next = { ...filters, referenceId: event.target.value }
                   setFilters(next)
@@ -587,7 +602,7 @@ export default function ControleDouchage() {
                 <option value="">Toutes les références</option>
                 {references.map(ref => <option key={ref.id} value={ref.id}>{ref.pnGalia}{ref.active ? '' : ' (archivée)'}</option>)}
               </select></label>
-              <label>Opérateur<select className="form-select" value={filters.operator}
+              <label><span className="douchage-filter-label"><HistoryFilterIcon name="user" />Opérateur</span><select className="form-select" value={filters.operator}
                 onChange={event => {
                   const next = { ...filters, operator: event.target.value }
                   setFilters(next)
@@ -596,7 +611,7 @@ export default function ControleDouchage() {
                 <option value="">Tous les opérateurs</option>
                 {lotOperators.map(operator => <option key={operator} value={operator}>{operator}</option>)}
               </select></label>
-              <label>Projet<select className="form-select" value={filters.project}
+              <label><span className="douchage-filter-label"><HistoryFilterIcon name="folder" />Projet</span><select className="form-select" value={filters.project}
                 onChange={event => {
                   const next = { ...filters, project: event.target.value }
                   setFilters(next)
@@ -605,25 +620,25 @@ export default function ControleDouchage() {
                 <option value="">Tous les projets</option>
                 {lotProjects.map(project => <option key={project} value={project}>{project}</option>)}
               </select></label>
-              <label>{historyView === 'lot' ? 'Date préparation' : 'Date scan'}<input type="date" className="form-input" value={filters.date}
+              <label><span className="douchage-filter-label"><HistoryFilterIcon name="calendar" />{historyView === 'lot' ? 'Date préparation' : 'Date scan'}</span><input type="date" className="form-input" value={filters.date}
                 onChange={event => setFilters(previous => ({ ...previous, period: '', date: event.target.value }))} /></label>
               {historyView === 'lot' ? (
-                <label>État<select className="form-select" value={filters.status}
+                <label><span className="douchage-filter-label"><HistoryFilterIcon name="result" />État</span><select className="form-select" value={filters.status}
                   onChange={event => setFilters(previous => ({ ...previous, status: event.target.value }))}>
                   <option value="">Tous les états</option><option value="VIDE">Lots à 0 scan</option><option value="TERMINE">Complet</option><option value="INCOMPLET">Incomplet</option><option value="EN_COURS">En cours</option>
                 </select></label>
               ) : (
-                <label>Résultat<select className="form-select" value={filters.resultat}
+                <label><span className="douchage-filter-label"><HistoryFilterIcon name="result" />Résultat</span><select className="form-select" value={filters.resultat}
                   onChange={event => setFilters(previous => ({ ...previous, resultat: event.target.value }))}>
                   <option value="">Tous les résultats</option><option>OK</option><option>NOK</option><option>MELANGE</option>
                 </select></label>
               )}
               <div className="douchage-filter-actions">
-                <button type="submit" className="btn btn-primary" disabled={busy}>Rechercher</button>
+                <button type="submit" className="btn btn-primary" disabled={busy}><HistoryFilterIcon name="search" />Afficher les résultats</button>
                 <button type="button" className="btn btn-outline" disabled={busy} onClick={() => {
                   const cleared = { referenceId: '', project: '', operator: '', date: '', resultat: '', status: '', search: '', period: 'all' }
                   setFilters(cleared); setActiveFilters(cleared); setLotIdFilter('')
-                }}>Réinitialiser</button>
+                }}><HistoryFilterIcon name="reset" />Réinitialiser</button>
               </div>
             </form>
             {historyView === 'lot' ? (
@@ -641,21 +656,21 @@ export default function ControleDouchage() {
                       const next = { ...filters, period: '', status: 'TERMINE', resultat: '' }
                       setFilters(next); setActiveFilters(next); setLotIdFilter('')
                     }}>
-                    <span>Complets</span><strong>{lotHistory.lots.filter(row => row.status === 'TERMINE' || row.complete).length}</strong>
+                    <span>Complets · page actuelle</span><strong>{lotHistory.lots.filter(row => row.status === 'TERMINE' || row.complete).length}</strong>
                   </button>
                   <button type="button" className="douchage-kpi-card incomplete" aria-label="Afficher les lots incomplets"
                     onClick={() => {
                       const next = { ...filters, period: '', status: 'INCOMPLET', resultat: '' }
                       setFilters(next); setActiveFilters(next); setLotIdFilter('')
                     }}>
-                    <span>Incomplets</span><strong>{lotHistory.lots.filter(row => row.status === 'INCOMPLET').length}</strong>
+                    <span>Incomplets · page actuelle</span><strong>{lotHistory.lots.filter(row => row.status === 'INCOMPLET').length}</strong>
                   </button>
                   <button type="button" className="douchage-kpi-card ok" aria-label="Afficher les lots avec pièces OK"
                     onClick={() => {
                       const next = { ...filters, period: '', status: '', resultat: 'OK' }
                       setFilters(next); setActiveFilters(next); setLotIdFilter('')
                     }}>
-                    <span>Pièces OK</span><strong>{lotHistory.lots.reduce((sum, row) => sum + Number(row.okCount || 0), 0)}</strong>
+                    <span>Pièces OK · page actuelle</span><strong>{lotHistory.lots.reduce((sum, row) => sum + Number(row.okCount || 0), 0)}</strong>
                   </button>
                 </div>
                 <div className="douchage-history-results"><strong>{lotHistory.total}</strong> lot(s) trouvé(s)</div>
@@ -686,7 +701,7 @@ export default function ControleDouchage() {
                       </div></td>
                     </tr>
                   })}
-                  {!lotHistory.lots.length && <tr><td colSpan={11}>Aucun lot ne correspond aux filtres.</td></tr>}</tbody>
+                  {!lotHistory.lots.length && <tr><td colSpan={11}><div className="douchage-history-empty" role="status"><span aria-hidden="true">⌕</span><strong>Aucun lot trouvé</strong><p>Essayez une autre période ou retirez certains critères de recherche.</p><button type="button" className="btn btn-outline" onClick={() => { const next = { referenceId: '', project: '', operator: '', date: '', resultat: '', status: '', search: '', period: 'all' }; setFilters(next); setActiveFilters(next); setLotIdFilter('') }}>Effacer les filtres</button></div></td></tr>}</tbody>
                 </table></div>
                 <Pagination page={lotHistory.page} totalPages={lotHistory.totalPages} total={lotHistory.total} limit={50}
                   onPage={page => action(async () => setLotHistory(await douchageApi.lotHistory({
@@ -711,7 +726,7 @@ export default function ControleDouchage() {
                     <td>{displayDate(row.dateScan)}</td><td>{displayDate(row.datePiece)}</td><td>{row.operateur}</td>
                     <td>{row.operateur === user?.matricule && <button className="btn btn-outline" disabled={busy} onClick={() => showValidation(row.lotId)}>Étiquette A5</button>}</td>
                   </tr>)}
-                  {!history.scans.length && <tr><td colSpan={9}>Aucune coiffe ne correspond aux filtres.</td></tr>}</tbody>
+                  {!history.scans.length && <tr><td colSpan={9}><div className="douchage-history-empty" role="status"><span aria-hidden="true">⌕</span><strong>Aucun scan trouvé</strong><p>Vérifiez le code recherché ou élargissez la période.</p><button type="button" className="btn btn-outline" onClick={() => { const next = { referenceId: '', project: '', operator: '', date: '', resultat: '', status: '', search: '', period: 'all' }; setFilters(next); setActiveFilters(next); setLotIdFilter('') }}>Effacer les filtres</button></div></td></tr>}</tbody>
                 </table></div>
                 <Pagination page={history.page} totalPages={history.totalPages} total={history.total} limit={50}
                   onPage={page => action(async () => setHistory(await douchageApi.history({

@@ -38,6 +38,13 @@ html, body, #root {
 
 body { background: var(--bg-app); }
 
+/* The global reset removes the browser's auto margins from modal dialogs. */
+dialog:modal {
+  margin: auto;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 32px);
+}
+
 /* ── App shell ───────────────────────────────────────────────────────────── */
 .app-shell {
   display: flex;

@@ -731,3 +731,29 @@
 .delibera-setup fieldset { min-width: 0; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; }
 .delibera-setup .delibera-return-defect { display: flex; gap: 10px; align-items: center; padding: 10px 0; font-size: 14px; font-weight: 400; }
 .delibera-return-defect input { width: 20px; height: 20px; flex-shrink: 0; }
+
+.delibera-status-action { padding: 5px 10px; border: 1px solid #bbf7d0; border-radius: 7px; background: #f0fdf4; color: #166534; font-size: 11px; font-weight: 800; white-space: nowrap; cursor: pointer; }
+.delibera-status-badge-button { display: inline-flex; align-items: center; gap: 4px; border: 0; padding: 3px; border-radius: 9px; background: transparent; cursor: pointer; }
+.delibera-status-badge-button:hover { background: #f1f5f9; }
+.delibera-status-badge-button:focus-visible { outline: 2px solid #15803d; outline-offset: 2px; }
+.delibera-status-action span { margin-left: 5px; }
+.delibera-status-action:hover { background: #dcfce7; }
+.delibera-status-action:focus-visible { outline: 2px solid #15803d; outline-offset: 2px; }
+.delibera-status-overlay { position: fixed; inset: 0; z-index: 19000; display: grid; place-items: center; padding: 16px; background: rgba(15, 23, 42, .6); }
+.delibera-status-dialog { box-sizing: border-box; width: min(100%, 460px); max-height: calc(100dvh - 32px); overflow-y: auto; border-radius: 16px; background: #fff; box-shadow: 0 24px 70px rgba(15, 23, 42, .3); color: #172b3a; }
+.delibera-status-dialog * { box-sizing: border-box; }
+.delibera-status-dialog header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 20px; border-bottom: 1px solid #e2e8f0; }
+.delibera-status-dialog header span { color: #64748b; font-size: 10px; font-weight: 900; letter-spacing: .1em; }
+.delibera-status-dialog h3 { margin: 4px 0 0; font-size: 20px; }
+.delibera-status-dialog header button { border: 0; background: transparent; color: #64748b; font-size: 26px; cursor: pointer; }
+.delibera-status-dialog > p { margin: 0; padding: 16px 20px 0; color: #526276; font-size: 13px; overflow-wrap: anywhere; }
+.delibera-status-dialog > p strong { display: block; margin-top: 5px; color: #172b3a; }
+.delibera-status-options { display: grid; gap: 10px; padding: 18px 20px 20px; }
+.delibera-status-options button { display: grid; gap: 5px; width: 100%; padding: 14px 16px; border: 1px solid #bbf7d0; border-radius: 11px; background: #f0fdf4; color: #166534; text-align: left; cursor: pointer; }
+.delibera-status-options button:hover { background: #dcfce7; }
+.delibera-status-options button.scrap { border-color: #fecaca; background: #fff7f7; color: #b91c1c; }
+.delibera-status-options button.scrap:hover { background: #fee2e2; }
+.delibera-status-options button:disabled, .delibera-status-options button.scrap:disabled { background: #f1f5f9; border-color: #e2e8f0; color: #64748b; cursor: default; }
+.delibera-status-options strong { font-size: 15px; }
+.delibera-status-options small { color: #526276; line-height: 1.4; }
+.delibera-status-options button:focus-visible, .delibera-status-dialog header button:focus-visible { outline: 2px solid #15803d; outline-offset: 2px; }

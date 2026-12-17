@@ -699,19 +699,25 @@ public class DeliberaController {
         return ResponseEntity.ok(ApiResponse.ok(null, "Enregistrement supprimé"));
     }
 
-    // ─── Patch status (RETURNED / NOT_RETURNED) ───────────────────────────────
+    // ─── Patch status (NOT_RETURNED / SCRAP; RETURNED uses return-to-ok) ─────
 
     @PatchMapping("/records/{id}/status")
+    @PreAuthorize("@permSvc.hasAccess(authentication.details['role'], 'delibera', 'write')")
     public ResponseEntity<ApiResponse<Map<String, Object>>> patchStatus(
             @PathVariable Long id,
             @RequestBody Map<String, Object> body) {
         String statut = (String) body.get("statut");
-        if (!"RETURNED".equals(statut) && !"NOT_RETURNED".equals(statut))
+        if (!"RETURNED".equals(statut) && !"NOT_RETURNED".equals(statut) && !"SCRAP".equals(statut))
             return ResponseEntity.badRequest().body(ApiResponse.error("Statut invalide : " + statut));
         if ("RETURNED".equals(statut)) {
             throw new IllegalArgumentException("Confirmez le retour NOK vers OK avec un justificatif ou les défauts résolus");
         }
-        repo.updateRecordStatut(id, statut);
+        if ("SCRAP".equals(statut)) {
+            String reason = body.get("justification") instanceof String value ? value.trim() : "";
+            if (reason.isEmpty()) throw new IllegalArgumentException("Motif de mise au rebut obligatoire.");
+            if (reason.length() > 2000) throw new IllegalArgumentException("Motif limité à 2000 caractères.");
+            repo.scrapRecord(id, reason, currentUser());
+        } else repo.updateRecordStatut(id, statut);
         return ResponseEntity.ok(ApiResponse.ok(Map.of("id", id, "statut", statut), "Statut mis à jour"));
     }
 

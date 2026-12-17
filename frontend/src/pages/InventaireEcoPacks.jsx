@@ -859,10 +859,11 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
         <strong>Inventaire EcoPack · Zebra</strong>
       </header>}
       <div className={pda ? 'content inventory-pda-content' : 'inventory-desktop-content'}>
-        {!pda && <div className="inventory-page-heading">
+        {!pda && <header className="inventory-page-heading">
           <div>
+            <span className="inventory-eyebrow">CONTRÔLE DE DOUCHAGE / INVENTAIRE</span>
             <h2>Inventaire des EcoPacks</h2>
-            <p>Workflow distinct du douchage. P est identifié par la première pièce reconnue ; S est généré automatiquement.</p>
+            <p>Préparez un lot, scannez ses pièces, puis clôturez le comptage.</p>
           </div>
           <div className="inventory-page-actions">
             <button type="button" className="btn btn-outline" onClick={() => setShowGuide(true)}>Guide illustré</button>
@@ -870,9 +871,10 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
             <Link className="btn btn-outline" to="/controle-douchage?view=inventory&tab=reporting">Reporting inventaire</Link>
             <Link className="btn btn-primary" to="/pda" target="_blank" rel="noopener noreferrer">Menu PDA Zebra</Link>
           </div>
-        </div>}
+        </header>}
         <DouchageSteps
           variant="inventory"
+          countMode={detail?.lot.mode || countMode}
           activeStep={!detail ? 1 : detail.lot.progress >= detail.lot.quantity ? 3 : 2}
           autoScan={autoScan} />
         {error && <div className="douchage-error" role="alert">{error}</div>}
@@ -881,39 +883,50 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
           <section className="card douchage-panel inventory-panel">
             <p className="inventory-next-action" role="status">
               {!detail
-                ? '→ Saisissez la quantité attendue Q'
+                ? countMode === 'CONNUE' ? 'Étape 1 · Renseignez P, Q et S/M' : 'Étape 1 · Créez un lot pour commencer le scan'
                 : detail.lot.progress >= detail.lot.quantity
                   ? '→ Lot terminé : préparez le lot suivant'
                   : '→ Scannez maintenant les pièces une par une'}
             </p>
-            <h3>{detail ? `Lot d’inventaire #${detail.lot.id}` : 'Préparer un lot d’inventaire'}</h3>
-            <p>Opérateur connecté : <strong>{user?.fullName || user?.matricule}</strong> ({user?.matricule})</p>
+            <h3>{detail ? `Lot d’inventaire #${detail.lot.id}` : 'Préparer le lot'}</h3>
+            <p className="douchage-operator">Opérateur connecté <strong>{user?.fullName || user?.matricule}</strong> <span>· {user?.matricule}</span></p>
             {!detail && canWrite && <form onSubmit={create}>
-              <div className="inventory-mode-choice" role="radiogroup" aria-label="Mode de comptage">
+              <p className="inventory-section-label">1. Choisir le mode de comptage</p>
+              <div className="inventory-mode-choice" role="group" aria-label="Mode de comptage">
                 <button type="button" className={countMode === 'CONNUE' ? 'active' : ''}
                   aria-pressed={countMode === 'CONNUE'} onClick={() => setCountMode('CONNUE')}>
-                  <strong>Quantité connue</strong><span>P → Q → S/M</span>
+                  <strong>Quantité connue</strong><span>Comparer les scans à une quantité attendue</span>
                 </button>
                 <button type="button" className={countMode === 'RAFALE' ? 'active' : ''}
                   aria-pressed={countMode === 'RAFALE'} onClick={() => setCountMode('RAFALE')}>
-                  <strong>Scan en rafale</strong><span>Q automatique</span>
+                  <strong>Scan en rafale</strong><span>Calculer Q à la clôture du lot</span>
                 </button>
               </div>
-              {countMode === 'CONNUE' && <>
+              {countMode === 'CONNUE' && <div className="inventory-fields">
+                <p className="inventory-section-label">2. Renseigner l’étiquette du lot</p>
+                <div className="inventory-field">
                 <label htmlFor="inventory-p">Référence P</label>
                 <input id="inventory-p" className="form-input" value={pnSetup} maxLength={128}
                   autoComplete="off" placeholder="P112584523R02"
                   onChange={event => setPnSetup(event.target.value)} />
+                <small>Code produit figurant sur l’étiquette.</small>
+                </div>
+                <div className="inventory-field">
                 <label htmlFor="inventory-q">Quantité attendue Q</label>
                 <input id="inventory-q" type="number" min="1" max="2147483647" step="1" required
                   className="form-input" value={quantity} disabled={busy} onChange={event => setQuantity(event.target.value)} />
+                <small>Nombre de pièces attendu dans ce lot.</small>
+                </div>
+                <div className="inventory-field">
                 <label htmlFor="inventory-s">Série / contenant S/M</label>
                 <input id="inventory-s" className="form-input" value={serialSetup} maxLength={128}
                   autoComplete="off" placeholder="S260154365"
                   onChange={event => setSerialSetup(event.target.value)} />
-              </>}
-              {countMode === 'RAFALE' && <p>Q sera fixé automatiquement à la fermeture selon tous les scans acceptés.</p>}
-              <button type="submit" className="btn btn-primary"
+                <small>Identifiant du contenant à inventorier.</small>
+                </div>
+              </div>}
+              {countMode === 'RAFALE' && <p className="inventory-mode-help">Scannez les pièces une à une. La quantité Q sera calculée à la clôture du lot.</p>}
+              <button type="submit" className="btn btn-primary inventory-create-button"
                 disabled={busy || (countMode === 'CONNUE' && (!quantity || !pnSetup.trim() || !serialSetup.trim()))}>
                 Créer un lot d’inventaire
               </button>
@@ -958,7 +971,7 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
             </>}
           </section>
           <section className="card douchage-panel inventory-panel">
-            <h3>Scanner les pièces</h3>
+            <h3>{detail ? 'Scanner les pièces' : 'Avant de scanner'}</h3>
             {detail ? <>
               <p>P : <strong>{detail.lot.pn || 'en attente de P'}</strong><br />
                 S interne : <strong>{detail.generatedS}</strong></p>
@@ -976,13 +989,24 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
                 <input id="inventory-piece" ref={input} className="form-input" value={scan} maxLength={512} readOnly={busy}
                   autoComplete="off" spellCheck={false}
                   onChange={event => { attempted.current = null; setScan(event.target.value) }} />
-                <button type="submit" className="btn btn-primary" disabled={busy || !scan.trim()}>Valider</button>
+                {!autoScan && <button type="submit" className="btn btn-primary" disabled={busy || !scan.trim()}>Valider la pièce</button>}
                 <p>{autoScan ? 'Validation après 300 ms sans saisie. Attendez le résultat avant le scan suivant.' : 'Appuyez sur Entrée pour valider.'}</p>
               </form>}
               {result && <div role="status" className={`douchage-result ${result.duplicate ? 'duplicate' : result.result.toLowerCase()}`}>
                 <strong>{result.duplicate ? 'DOUBLON' : result.result}</strong> — {result.message}
               </div>}
-            </> : <p>Créez un lot avec Q. P sera déterminé par la première pièce reconnue et S sera créé automatiquement.</p>}
+            </> : <div className="inventory-preflight">
+              <p>Le poste de scan sera prêt dès la création du lot.</p>
+              <ol className="inventory-checklist">
+                <li className="done"><span aria-hidden="true">✓</span><div><strong>Mode de comptage</strong><small>{countMode === 'CONNUE' ? 'Quantité connue : comparer les pièces à Q' : 'Scan en rafale : Q calculée à la clôture'}</small></div></li>
+                {countMode === 'CONNUE' && <>
+                  <li className={pnSetup.trim() ? 'done' : ''}><span aria-hidden="true">{pnSetup.trim() ? '✓' : '2'}</span><div><strong>Référence P</strong><small>{pnSetup.trim() ? 'Renseignée' : 'À renseigner dans le formulaire'}</small></div></li>
+                  <li className={Number.isInteger(Number(quantity)) && Number(quantity) > 0 ? 'done' : ''}><span aria-hidden="true">{Number.isInteger(Number(quantity)) && Number(quantity) > 0 ? '✓' : '3'}</span><div><strong>Quantité Q</strong><small>{Number.isInteger(Number(quantity)) && Number(quantity) > 0 ? `${quantity} pièce(s) attendue(s)` : 'À renseigner dans le formulaire'}</small></div></li>
+                  <li className={serialSetup.trim() ? 'done' : ''}><span aria-hidden="true">{serialSetup.trim() ? '✓' : '4'}</span><div><strong>Contenant S/M</strong><small>{serialSetup.trim() ? 'Renseigné' : 'À renseigner dans le formulaire'}</small></div></li>
+                </>}
+              </ol>
+              <div className="inventory-scan-preview"><span aria-hidden="true">▣</span><div><strong>Zone de scan</strong><small>Elle s’active après la création du lot. Scannez ensuite une pièce à la fois.</small></div></div>
+            </div>}
           </section>
         </div>
       </div>

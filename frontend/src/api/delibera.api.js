@@ -59,8 +59,8 @@ export const deliberaApi = {
     http.put(`/delibera/records/${id}`, body).then(unwrap),
   deleteRecord: (id) =>
     http.delete(`/delibera/records/${id}`).then(unwrap),
-  patchStatus: (id, statut) =>
-    http.patch(`/delibera/records/${id}/status`, { statut }).then(unwrap),
+  patchStatus: (id, statut, justification) =>
+    http.patch(`/delibera/records/${id}/status`, { statut, justification }).then(unwrap),
 
   // ── Postes ─────────────────────────────────────────────────────────────────
   getPostes: (projet) =>

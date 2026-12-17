@@ -1,0 +1,25 @@
+.status-scrap-overlay { position: fixed; inset: 0; z-index: 20000; display: grid; place-items: center; padding: 20px; background: rgba(15, 23, 42, .62); }
+.status-scrap-dialog { width: min(100%, 520px); max-height: calc(100dvh - 40px); display: flex; flex-direction: column; overflow: hidden; border: 1px solid #fecaca; border-radius: 18px; background: #fff; box-shadow: 0 24px 70px rgba(15, 23, 42, .28); color: #172b3a; box-sizing: border-box; }
+.status-scrap-dialog * { box-sizing: border-box; }
+.status-scrap-dialog header { display: flex; align-items: center; gap: 14px; padding: 20px 22px; border-bottom: 1px solid #fee2e2; background: #fff7f7; }
+.status-scrap-icon { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: #dc2626; color: white; font-size: 25px; font-weight: 900; }
+.status-scrap-dialog header div { flex: 1; min-width: 0; }
+.status-scrap-eyebrow { color: #b91c1c; font-size: 10px; font-weight: 900; letter-spacing: .1em; }
+.status-scrap-dialog h3 { margin: 3px 0 0; color: #991b1b; font-size: 21px; }
+.status-scrap-dialog header button { flex: none; border: 0; background: transparent; color: #64748b; font-size: 26px; cursor: pointer; }
+.status-scrap-body { min-width: 0; overflow-y: auto; display: grid; gap: 13px; padding: 20px 22px; }
+.status-scrap-body p { margin: 0; color: #526276; line-height: 1.5; overflow-wrap: anywhere; }
+.status-scrap-barcode { display: grid; gap: 5px; min-width: 0; padding: 12px 14px; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; }
+.status-scrap-barcode span { color: #64748b; font-size: 11px; font-weight: 800; text-transform: uppercase; }
+.status-scrap-barcode strong { min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
+.status-scrap-body label { font-weight: 800; font-size: 14px; }
+.status-scrap-body label span { color: #dc2626; }
+.status-scrap-body textarea { display: block; width: 100%; min-width: 0; min-height: 112px; resize: vertical; padding: 12px; border: 1px solid #cbd5e1; border-radius: 10px; font: inherit; }
+.status-scrap-body textarea:focus-visible { outline: 2px solid #dc2626; outline-offset: 1px; }
+.status-scrap-body small { justify-self: end; color: #64748b; }
+.status-scrap-body .status-scrap-error { color: #b91c1c; font-weight: 700; }
+.status-scrap-dialog footer { display: flex; justify-content: flex-end; gap: 10px; padding: 16px 22px; border-top: 1px solid #e2e8f0; background: #f8fafc; }
+.status-scrap-dialog footer button { min-height: 42px; border: 1px solid #cbd5e1; border-radius: 9px; padding: 9px 15px; background: #fff; color: #172b3a; font-weight: 800; cursor: pointer; }
+.status-scrap-dialog footer .status-scrap-confirm { border-color: #dc2626; background: #dc2626; color: white; }
+.status-scrap-dialog button:disabled { opacity: .55; cursor: not-allowed; }
+@media (max-width: 550px) { .status-scrap-overlay { padding: 10px; } .status-scrap-dialog { max-height: calc(100dvh - 20px); } .status-scrap-dialog footer { flex-direction: column-reverse; } .status-scrap-dialog footer button { width: 100%; } }

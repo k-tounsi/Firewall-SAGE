@@ -243,6 +243,11 @@ body {
   font-family: inherit;
   text-align: left;
 }
+.nav-item-parent-label { flex: 1; min-width: 0; }
+.nav-item-parent:focus-visible, .nav-subgroup .nav-item:focus-visible {
+  outline: 2px solid #86efac;
+  outline-offset: 2px;
+}
 .nav-item-chevron { stroke: rgba(255,255,255,.38); }
 .nav-item-parent:hover .nav-item-chevron,
 .nav-item-parent.active .nav-item-chevron { stroke: rgba(255,255,255,.72); }
@@ -250,11 +255,12 @@ body {
 .nav-subgroup {
   display: flex;
   flex-direction: column;
-  margin: 2px 0 2px 20px;
-  padding-left: 8px;
-  border-left: 1px solid rgba(255,255,255,.08);
+  margin: 4px 0 10px 14px;
+  padding: 4px 0 4px 10px;
+  border-left: 2px solid rgba(134,239,172,.3);
 }
-.nav-subgroup .nav-item { padding: 7px 10px; font-size: 12.5px; }
+.nav-subgroup .nav-item { min-height: 40px; padding: 9px 12px; font-size: 13px; color: rgba(255,255,255,.8); }
+.nav-subgroup .nav-item.active { background: rgba(21,128,61,.32); color: #fff; }
 .nav-subgroup .nav-item svg { width: 13px; height: 13px; }
 
 /* ── Production lines section ── */
