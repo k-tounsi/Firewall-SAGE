@@ -17,6 +17,7 @@ backend/target/
 Thumbs.db
 
 # Docker / Oracle DB
+.env.mail
 data/oracle/
 docker-compose.override.yml
 

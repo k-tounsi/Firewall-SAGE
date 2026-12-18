@@ -2,8 +2,34 @@ import { useEffect, useState, useRef } from 'react'
 import { usersApi } from '../api/users.api.js'
 import { ModalBtn } from '../components/Modal.jsx'
 import { getAllModules } from '../config/modules.registry.js'
+import './Permissions.css'
+
+const ICON_PATHS = {
+  admin: 'M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11z M9 11h6v5H9z M10 11V9a2 2 0 0 1 4 0v2',
+  users: 'M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M20 21v-2a4 4 0 0 0-3-4 M16 3a4 4 0 0 1 0 8',
+  factory: 'M3 21V10l6 4V9l6 4V3h4l2 18H3z',
+  chart: 'M3 21h18 M5 16l5-6 4 3 6-9 M16 4h4v4',
+  settings: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M19 5l-2 2 M7 17l-2 2',
+  file: 'M5 3h9l5 5v13H5z M14 3v6h5 M8 13h8 M8 17h8',
+  drop: 'M12 2s-7 8-7 13a7 7 0 0 0 14 0c0-5-7-13-7-13z',
+  layers: 'M3 8l9-5 9 5-9 5z M3 12l9 5 9-5 M3 16l9 5 9-5',
+  search: 'M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14 M15 15l6 6',
+  shield: 'M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11z M9 12l2 2 4-5',
+  grid: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+  folder: 'M3 6h7l2 3h9v11H3z',
+  calendar: 'M3 6h18v15H3z M3 10h18 M7 3v5 M17 3v5',
+  target: 'M12 3a9 9 0 1 0 9 9 M12 7a5 5 0 1 0 5 5 M12 12l9-9 M17 3h4v4',
+  star: 'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z',
+  filter: 'M3 4h18l-7 8v7l-4 2v-9z',
+  lock: 'M6 10h12v11H6z M8 10V7a4 4 0 0 1 8 0v3',
+}
+function PermissionIcon({ name }) {
+  return <svg className="permission-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICON_PATHS[name] || ICON_PATHS.file}/></svg>
+}
+const MODULE_ICONS = { firewall: 'shield', csl: 'layers', douchage: 'drop', delibera: 'file', audit_produit: 'shield', tri: 'filter', overview: 'grid', echeances: 'calendar', rapports: 'file', projects: 'folder', target: 'target', suivi_qualite: 'star', operators: 'users', users: 'users', permissions: 'shield', defauts_couturiere: 'settings' }
 
 const BUILT_IN_ROLES = [
+  { key: 'superadmin', label: 'Super administrateur', color: '#14563e', bg: '#dcfce7', builtin: true },
   { key: 'admin',            label: 'Administrateur',  color: '#5b21b6', bg: '#ede9fe', builtin: true },
   { key: 'supervisor',       label: 'Superviseur',     color: '#14532d', bg: '#dcfce7', builtin: true },
   { key: 'operator',         label: 'Opérateur',       color: '#15803d', bg: '#dcfce7', builtin: true },
@@ -33,6 +59,7 @@ const PERM_COLORS = {
 const _MODS = getAllModules()
 
 const DEFAULT_PERMS = {
+  superadmin: Object.fromEntries(_MODS.map(m => [m.key, 'admin'])),
   admin:            Object.fromEntries(_MODS.map(m => [m.key, 'admin'])),
   supervisor:       Object.fromEntries(_MODS.map(m => [m.key, m.key === 'users' ? 'read' : 'write'])),
   operator:         Object.fromEntries(_MODS.map(m => [m.key,
@@ -269,6 +296,8 @@ export default function Permissions({ embedded = false }) {
   const [confirm,      setConfirm]      = useState(false)
   const [showNewRole,  setShowNewRole]  = useState(false)
   const [deleteRole,   setDeleteRole]   = useState(null)  // role obj to delete
+  const [selectedRole, setSelectedRole] = useState('supervisor')
+  const [moduleSearch, setModuleSearch] = useState('')
   const toastTimer = useRef(null)
 
   const showToast = (msg, type = 'success') => {
@@ -341,6 +370,8 @@ export default function Permissions({ embedded = false }) {
       : { ...EMPTY_ROLE_PERMS }
 
     setRoles(prev => [...prev, { key: newRole.key, label: newRole.label, color: newRole.color, bg: newRole.bg, border: newRole.border, builtin: false }])
+    setSelectedRole(newRole.key)
+    setModuleSearch('')
     setPerms(prev => ({ ...prev, [newRole.key]: basedOnPerms }))
     setChanged(true)
     setShowNewRole(false)
@@ -388,7 +419,7 @@ export default function Permissions({ embedded = false }) {
         <div className="header-left">
           <div className="header-accent-bar"></div>
           <div className="header-title-group">
-            <h2>Permissions par rôle</h2>
+            <h2>Rôles et permissions</h2>
             <span className="header-subtitle">Matrice d'accès · Modules · Niveaux</span>
           </div>
         </div>
@@ -471,166 +502,47 @@ export default function Permissions({ embedded = false }) {
         </div>
       )}
 
-      {/* ── Legend ── */}
-      <div style={{ padding: '16px 28px 0', display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-        {PERM_LEVELS.map(p => {
-          const c = PERM_COLORS[p]
-          return (
-            <span key={p} style={{
-              fontSize: 11, fontWeight: 700, padding: '3px 11px', borderRadius: 99,
-              background: c.bg, color: c.color, border: `1px solid ${c.border}`,
-            }}>
-              {PERM_LABELS[p]}
-            </span>
-          )
-        })}
-        <span style={{ fontSize: 12, color: '#94a3b8', marginLeft: 4 }}>
-          · Cliquer sur une cellule pour changer le niveau
-        </span>
-        {customRoles.length > 0 && (
-          <span style={{
-            fontSize: 11, fontWeight: 700, padding: '3px 11px', borderRadius: 99,
-            background: '#f0fdf4', color: '#15803d', border: '1px solid #86efac', marginLeft: 4,
-          }}>
-            {customRoles.length} rôle{customRoles.length > 1 ? 's' : ''} personnalisé{customRoles.length > 1 ? 's' : ''}
-          </span>
-        )}
-      </div>
-
-      {/* ── Matrix ── */}
-      <div style={{ padding: '18px 28px' }}>
-        <div style={{ overflowX: 'auto', borderRadius: 12, boxShadow: '0 1px 4px rgba(0,0,0,0.08)', background: '#fff' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 700 }}>
-            <thead>
-              <tr style={{ background: '#f8fafc' }}>
-                <th style={{
-                  padding: '14px 20px', textAlign: 'left', fontSize: 11, fontWeight: 700,
-                  color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.06em',
-                  borderBottom: '2px solid #e2e8f0', width: 180,
-                }}>
-                  Permissions / Rôle
-                </th>
-                {modules.map(m => (
-                  <th key={m.key} style={{
-                    padding: '14px 12px', textAlign: 'center', fontSize: 11, fontWeight: 700,
-                    color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em',
-                    borderBottom: '2px solid #e2e8f0',
-                  }}>
-                    {m.label}
-                  </th>
-                ))}
-                <th style={{
-                  padding: '14px 12px', textAlign: 'center', fontSize: 11, fontWeight: 700,
-                  color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em',
-                  borderBottom: '2px solid #e2e8f0', width: 60,
-                }}>
-                  &nbsp;
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {roles.map((role, ri) => (
-                <tr
-                  key={role.key}
-                  style={{
-                    borderBottom: '1px solid #f1f5f9',
-                    background: !role.builtin
-                      ? '#fffbf0'
-                      : ri % 2 === 0 ? '#fff' : '#fafbfc',
-                  }}
-                >
-                  {/* Role label */}
-                  <td style={{ padding: '12px 20px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span style={{
-                        fontSize: 12, fontWeight: 700, padding: '4px 12px', borderRadius: 99,
-                        background: role.bg, color: role.color,
-                      }}>
-                        {role.label}
-                      </span>
-                      {!role.builtin && (
-                        <span style={{
-                          fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 99,
-                          background: '#fef9c3', color: '#854d0e', border: '1px solid #fde68a',
-                        }}>
-                          custom
-                        </span>
-                      )}
-                    </div>
-                  </td>
-
-                  {/* Permission cells */}
-                  {modules.map(m => {
-                    const perm   = perms?.[role.key]?.[m.key] ?? 'none'
-                    const c      = PERM_COLORS[perm]
-                    const locked = role.key === 'admin'
-                    return (
-                      <td key={m.key} style={{ padding: '10px 12px', textAlign: 'center' }}>
-                        <button
-                          onClick={() => toggle(role.key, m.key)}
-                          title={locked ? 'Admin dispose de tous les droits' : `Cliquer pour changer (${PERM_LABELS[perm]})`}
-                          style={{
-                            fontSize: 11, fontWeight: 700, padding: '4px 10px', borderRadius: 8,
-                            background: c.bg, color: c.color, border: `1.5px solid ${c.border}`,
-                            cursor: locked ? 'default' : 'pointer',
-                            transition: 'filter 0.12s',
-                            opacity: locked ? 0.85 : 1,
-                            minWidth: 72,
-                          }}
-                          onMouseEnter={e => { if (!locked) e.currentTarget.style.filter = 'brightness(0.92)' }}
-                          onMouseLeave={e => { e.currentTarget.style.filter = 'none' }}
-                        >
-                          {PERM_LABELS[perm]}
-                        </button>
-                      </td>
-                    )
-                  })}
-
-                  {/* Delete button (custom roles only) */}
-                  <td style={{ padding: '10px 12px', textAlign: 'center' }}>
-                    {!role.builtin ? (
-                      <button
-                        onClick={() => setDeleteRole(role)}
-                        title="Supprimer ce rôle"
-                        style={{
-                          background: 'none', border: '1px solid #fca5a5',
-                          borderRadius: 7, padding: '5px 7px',
-                          cursor: 'pointer', color: '#b91c1c',
-                          display: 'inline-flex', alignItems: 'center',
-                          transition: 'background 0.12s',
-                        }}
-                        onMouseEnter={e => e.currentTarget.style.background = '#fee2e2'}
-                        onMouseLeave={e => e.currentTarget.style.background = 'none'}
-                      >
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 13, height: 13 }}>
-                          <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/>
-                        </svg>
-                      </button>
-                    ) : (
-                      <span style={{ color: '#e2e8f0', fontSize: 16 }}>—</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Info box */}
-        <div style={{
-          marginTop: 18, padding: '12px 16px', borderRadius: 10,
-          background: '#f0fdf4', border: '1px solid #bbf7d0', fontSize: 12, color: '#14532d',
-          display: 'flex', alignItems: 'flex-start', gap: 10,
-        }}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: 16, height: 16, flexShrink: 0, marginTop: 1 }}>
-            <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
-          </svg>
-          <div>
-            <strong>Note :</strong> Les rôles marqués <span style={{ background: '#fef9c3', color: '#854d0e', padding: '1px 6px', borderRadius: 4, fontSize: 11, fontWeight: 700 }}>custom</span> sont des rôles personnalisés que vous avez créés.
-            Ils peuvent être assignés aux utilisateurs depuis la page <strong>Utilisateurs</strong>.
-            Le rôle <strong>Administrateur</strong> dispose toujours de droits complets et ne peut pas être modifié.
+      <div className="permissions-workspace">
+        <aside className="permissions-roles"><h3>Rôles</h3>
+          {roles.map(role => <button type="button" key={role.key} className={selectedRole === role.key ? 'selected' : ''}
+            onClick={() => { setSelectedRole(role.key); setModuleSearch('') }}>
+            <span className="role-symbol"><PermissionIcon name={['admin','superadmin'].includes(role.key) ? 'admin' : role.key === 'operator' ? 'factory' : 'users'} /></span><span><strong>{role.label}</strong><small>{{ admin: 'Accès complet à l’ensemble des modules et paramètres.', superadmin: 'Accès complet à l’application.', supervisor: 'Supervision des opérations et pilotage des activités.', operator: 'Accès aux modules de production.', operator_manager: 'Responsable d’équipe et suivi de la production.' }[role.key] || 'Rôle personnalisé'}</small></span>
+          </button>)}
+        </aside>
+        <section className="permissions-editor">
+          <header><span className="role-symbol"><PermissionIcon name="users" /></span><div><h2>{roles.find(r => r.key === selectedRole)?.label}</h2><p>Gérez les droits d’accès aux modules.</p></div>
+            {customRoles.some(r => r.key === selectedRole) && <button type="button" onClick={() => { setDeleteRole(roles.find(r => r.key === selectedRole)); setSelectedRole('supervisor') }}>Supprimer le rôle</button>}
+          </header>
+          <div className="permissions-tools">
+            <div className="permission-search"><PermissionIcon name="search" /><input type="search" placeholder="Rechercher un module…" aria-label="Rechercher un module" value={moduleSearch} onChange={e => setModuleSearch(e.target.value)} /></div>
+            <div className="permissions-legend"><span>Niveaux de permission :</span>{PERM_LEVELS.map(level => <b key={level} className={'level-' + level}>{PERM_LABELS[level]}</b>)}</div>
           </div>
-        </div>
+          <div className="permissions-groups">
+            {[
+              ['Production & contrôle', ['firewall','csl','douchage','delibera','audit_produit','tri']],
+              ['Pilotage & rapports', ['overview','echeances','rapports','projects','target','suivi_qualite']],
+              ['Gestion & administration', ['operators','defauts_couturiere','users','permissions']],
+              ['Formulaires', ['delibera_forms','audit_forms']],
+            ].map(([title, keys]) => {
+              const list = modules.filter(m => keys.includes(m.key) && m.label.toLowerCase().includes(moduleSearch.trim().toLowerCase()))
+              if (!list.length) return null
+              return <section key={title} className="permission-group"><h3><PermissionIcon name={{ 'Production & contrôle': 'factory', 'Pilotage & rapports': 'chart', 'Gestion & administration': 'settings', 'Formulaires': 'file' }[title]} />{title}</h3>
+                {list.map(m => <div className={m.key === 'douchage' ? 'permission-row permission-row-douchage' : 'permission-row'} key={m.key}><strong><PermissionIcon name={MODULE_ICONS[m.key]} />{m.label}</strong>
+                  <div className="permission-levels" role="group" aria-label={m.label}>
+                    {PERM_LEVELS.map(level => {
+                      const locked = ['admin','superadmin'].includes(selectedRole)
+                      const current = locked ? 'admin' : perms?.[selectedRole]?.[m.key] ?? 'none'
+                      return <button type="button" key={level} disabled={locked} aria-pressed={current === level}
+                        className={current === level ? 'chosen level-' + level : ''}
+                        onClick={() => { setPerms(p => ({ ...p, [selectedRole]: { ...p[selectedRole], [m.key]: level } })); setChanged(true) }}>{PERM_LABELS[level]}</button>
+                    })}
+                  </div>
+                </div>)}
+              </section>
+            })}
+          </div>
+          <p className="permissions-note"><PermissionIcon name="lock" />{['admin','superadmin'].includes(selectedRole) ? 'Ce rôle dispose de tous les droits et ne peut pas être modifié.' : 'Le rôle Administrateur dispose de tous les droits et ne peut pas être modifié.'}</p>
+        </section>
       </div>
 
       {/* ── New Role Modal ── */}

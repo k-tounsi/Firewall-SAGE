@@ -398,8 +398,8 @@ export default function Users() {
           {/* Toolbar */}
           <div className="users-toolbar">
             <div className="users-search">
-              <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-              <input type="text" placeholder="Rechercher par nom, matricule, email…" value={search} onChange={e => handleSearch(e.target.value)} />
+              <input type="search" aria-label="Rechercher un utilisateur" placeholder="Nom, matricule ou e-mail" value={search} onChange={e => handleSearch(e.target.value)} />
+              {search && <button type="button" aria-label="Effacer la recherche" onClick={() => handleSearch('')}>×</button>}
             </div>
             <span className="users-count"><span>{filtered.length}</span> utilisateurs</span>
             <input

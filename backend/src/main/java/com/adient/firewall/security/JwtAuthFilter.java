@@ -13,6 +13,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Locale;
 
 @Component
 public class JwtAuthFilter extends OncePerRequestFilter {
@@ -32,11 +33,13 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             String token = header.substring(7);
             if (jwtUtil.isValid(token)) {
                 Claims claims = jwtUtil.parse(token);
-                String role = (String) claims.get("role");
+                String role = String.valueOf(claims.get("role")).trim().toUpperCase(Locale.ROOT);
+                if (role.startsWith("ROLE_")) role = role.substring(5);
+                if (role.equals("SUPER ADMIN") || role.equals("SUPER_ADMIN")) role = "SUPERADMIN";
                 var auth = new UsernamePasswordAuthenticationToken(
                         claims.getSubject(),
                         null,
-                        List.of(new SimpleGrantedAuthority("ROLE_" + role.toUpperCase()))
+                        List.of(new SimpleGrantedAuthority("ROLE_" + role))
                 );
                 auth.setDetails(claims);
                 SecurityContextHolder.getContext().setAuthentication(auth);

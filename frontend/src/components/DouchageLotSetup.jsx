@@ -136,12 +136,6 @@ export default function DouchageLotSetup({ current, submitting, error, onClose, 
   }, [containerScan, containerLookup, preparation, type, validQuantity, busy])
 
   useEffect(() => {
-    if (busy || !preparation || !type || !validQuantity || resume || containerLookup) return
-    const timer = window.setTimeout(() => containerInput.current?.focus(), 350)
-    return () => window.clearTimeout(timer)
-  }, [quantity, busy, preparation, type, validQuantity, resume, containerLookup])
-
-  useEffect(() => {
     if (busy || !preparation || !type || !validQuantity || !containerLookup
       || containerLookup.lotAReprendre || resumeSelection || resumePrompt) return
     const container = containerLookup.numeroContenant
@@ -155,11 +149,17 @@ export default function DouchageLotSetup({ current, submitting, error, onClose, 
     if (busy) return
     if (stage === 'P') pnInput.current?.focus()
     else if (stage === 'TYPE') typeInput.current?.focus()
-    else if (stage === 'Q') quantityInput.current?.focus()
-    else if (stage === 'S') containerInput.current?.focus()
+    else if (stage === 'Q' || stage === 'S') {
+      const input = stage === 'Q' ? quantityInput.current : containerInput.current
+      const timer = window.setTimeout(() => {
+        input?.focus({ preventScroll: true })
+        input?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      }, stage === 'S' ? 350 : 0)
+      return () => window.clearTimeout(timer)
+    }
     else confirmButton.current?.focus()
     // Quantity typing must not move focus to S/M before Enter.
-  }, [preparation, typeIndex, busy, resumeSelection, containerLookup])
+  }, [stage, quantity, preparation, typeIndex, busy, resumeSelection, containerLookup])
 
   function confirm(event) {
     event.preventDefault()
@@ -244,6 +244,14 @@ export default function DouchageLotSetup({ current, submitting, error, onClose, 
         <button type="button" disabled={busy} onClick={onHelp}>Voir le guide illustré</button>
       </div>
       <div className="delibera-setup__fields" aria-busy={busy}>
+        {preparation && <div className="setup-reference-summary" role="status">
+          <div><small>Référence GALIA validée</small><strong>{preparation.pnGalia}</strong></div>
+          <button type="button" disabled={busy} onClick={() => {
+            pnInput.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+            pnInput.current?.focus({ preventScroll: true })
+            pnInput.current?.select()
+          }}>Modifier le PN</button>
+        </div>}
         {stage === 'P' && <>
         <div className="setup-galia-reference" aria-label="Rappel des zones de l’étiquette GALIA">
           <div className="setup-label-example" aria-hidden="true">

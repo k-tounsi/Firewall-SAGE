@@ -21,6 +21,9 @@ services:
 
   # ── Spring Boot backend ───────────────────────────────────────────
   backend:
+    env_file:
+      - path: ./.env.mail
+        required: false
     build:
       context: ./backend
     container_name: "${PROJECT_NAME}-backend"

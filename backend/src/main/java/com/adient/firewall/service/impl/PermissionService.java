@@ -38,7 +38,8 @@ public class PermissionService {
      */
     public boolean hasAccess(String role, String module, String minLevel) {
         if (role == null) return false;
-        if ("admin".equalsIgnoreCase(role) || "superadmin".equalsIgnoreCase(role)) return true;
+        String normalized = role.trim().toLowerCase(java.util.Locale.ROOT).replaceFirst("^role_", "").replace(" ", "").replace("_", "");
+        if ("admin".equals(normalized) || "superadmin".equals(normalized)) return true;
         String actual = getPermissionsForRole(role).getOrDefault(module, "none");
         return level(actual) >= level(minLevel);
     }

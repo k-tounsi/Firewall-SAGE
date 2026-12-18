@@ -2,8 +2,10 @@ import { useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext.jsx'
 import { authApi } from '../api/auth.api.js'
+import PasswordReset from '../components/PasswordReset.jsx'
 
 export default function Login() {
+  const [reset, setReset] = useState(false)
   const [form, setForm]       = useState({ matricule: '', password: '' })
   const [error, setError]     = useState('')
   const [loading, setLoading] = useState(false)
@@ -159,6 +161,7 @@ export default function Login() {
           padding: '52px 44px', display: 'flex', flexDirection: 'column',
           justifyContent: 'center', gap: 26,
         }}>
+          {reset ? <PasswordReset onClose={() => setReset(false)} onComplete={data => { login(data); navigate('/home', { replace: true }) }} /> : <>
           <div>
             <h2 style={{ fontSize: 23, fontWeight: 800, color: '#1e293b', letterSpacing: '-0.5px', margin: '0 0 6px' }}>Connexion</h2>
             <p style={{ fontSize: 13, color: '#64748b', lineHeight: 1.55, margin: 0 }}>
@@ -220,6 +223,7 @@ export default function Login() {
               </div>
             </div>
 
+            <button type="button" className="login-reset-link" onClick={() => setReset(true)}>Mot de passe oublié ?</button>
             {/* Error */}
             {error && (
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 9, padding: '10px 14px', fontSize: 13, color: '#991b1b' }}>
@@ -260,6 +264,7 @@ export default function Login() {
               )}
             </button>
           </form>
+          </>}
 
           <div style={{ textAlign: 'center', fontSize: 11, color: '#94a3b8', letterSpacing: '0.3px' }}>
             SAGE Quality System &mdash; v1.0

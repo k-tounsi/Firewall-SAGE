@@ -1,4 +1,7 @@
 app:
+  mail:
+    from: ${SMTP_USER:}
+    enabled: ${MAIL_NOTIFICATIONS_ENABLED:false}
   admin:
     initial-password: ${INITIAL_ADMIN_PASSWORD}
 
@@ -15,6 +18,17 @@ server:
       enabled: true
 
 spring:
+  mail:
+    host: ${SMTP_HOST:smtp.gmail.com}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USER:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.starttls.required: true
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 10000
   servlet:
     multipart:
       max-file-size: 100MB

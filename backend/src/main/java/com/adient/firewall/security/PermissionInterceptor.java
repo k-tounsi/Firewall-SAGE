@@ -73,7 +73,9 @@ public class PermissionInterceptor implements HandlerInterceptor {
         // Non-JWT auth (e.g. OPTIONS pre-flight handled by CORS filter) → skip
         if (!(auth.getDetails() instanceof Claims claims)) return true;
 
-        String role = String.valueOf(claims.get("role")).toLowerCase();
+        String role = String.valueOf(claims.get("role")).trim().toLowerCase(java.util.Locale.ROOT);
+        if (role.startsWith("role_")) role = role.substring(5);
+        if (role.equals("super admin") || role.equals("super_admin")) role = "superadmin";
         // Admin and superadmin bypass dynamic checks (hardcoded full access)
         if ("admin".equals(role) || "superadmin".equals(role)) return true;
 
