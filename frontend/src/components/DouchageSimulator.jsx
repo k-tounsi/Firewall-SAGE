@@ -39,7 +39,7 @@ export default function DouchageSimulator({ onReady }) {
     if (result && dialog.current && !dialog.current.open) dialog.current.showModal()
   }, [result])
 
-  async function confirmScan() {
+  async function confirmScan(result) {
     if (!result || result.status !== 'OK' || !onReady) return
     const payload = {
       pnGalia: result.pn, quantite: result.quantity, ...result.type,
@@ -57,7 +57,14 @@ export default function DouchageSimulator({ onReady }) {
     const validation = await validateGalia(detected, douchageApi)
     setTypes(validation.types || [])
     const outcome = await verifyGaliaUniqueness(detected, validation, douchageApi)
-    setResult(outcome)
+    if (outcome.status === 'OK' && onReady) {
+      setResult(null)
+      await confirmScan(outcome)
+    } else if (outcome.status === 'OK') {
+      setMessage('GALIA conforme. Le démarrage du douchage est réservé aux utilisateurs autorisés.')
+    } else {
+      setResult(outcome)
+    }
   }
 
   async function loadImage(event) {
@@ -403,7 +410,6 @@ export default function DouchageSimulator({ onReady }) {
       </div>
       <footer>
         <button type="button" className="btn btn-outline" onClick={() => dialog.current?.close()}>Fermer</button>
-        {result.status === 'OK' && onReady && <button type="button" className="btn btn-primary" onClick={confirmScan}>Commencer le scan</button>}
       </footer>
     </dialog>}
   </section>
