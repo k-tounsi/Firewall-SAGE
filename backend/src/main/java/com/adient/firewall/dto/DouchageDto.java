@@ -69,7 +69,7 @@ public final class DouchageDto {
                              String version, String numeroContenant, LocalDateTime createdAt,
                              LocalDateTime lastScanAt, boolean complete, String status) {}
     public record LotHistoryPage(List<LotHistory> lots, long total, int page, int totalPages) {}
-    public record ReportingPn(String pnGalia, long lots, long okCount, long nokCount, long melangeCount) {}
+    public record ReportingPn(String pnGalia, String project, long lots, long okCount, long nokCount, long melangeCount) {}
     public record ReportingGroup(String label, long scans, long okCount, long nokCount, long melangeCount) {}
     public record ReportingSummary(long lots, long completeLots, long incompleteLots, long currentLots,
                                    long scans, long okCount, long nokCount, long melangeCount,

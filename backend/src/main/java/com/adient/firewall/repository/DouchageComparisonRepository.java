@@ -8,6 +8,7 @@ import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
@@ -19,10 +20,15 @@ public class DouchageComparisonRepository {
 
     public record MissingCode(String code, String project, String sources,
                               LocalDateTime firstSeen, LocalDateTime lastSeen) {}
+    public record ProjectCount(String project, long count) {}
     public record ComparisonPage(List<MissingCode> rows, long total, long delibera, long firewall,
-                                 long csl, int page, int pageSize) {}
+                                 long csl, int page, int pageSize, List<ProjectCount> projects) {}
 
     public ComparisonPage compare(LocalDate from, LocalDate to, String project, int page) {
+        return compare(from, to, project, null, page);
+    }
+
+    public ComparisonPage compare(LocalDate from, LocalDate to, String project, String source, int page) {
         if (from != null && to != null && from.isAfter(to)) {
             throw new IllegalArgumentException("La date de début doit précéder la date de fin.");
         }
@@ -44,15 +50,23 @@ public class DouchageComparisonRepository {
             where.append(" AND PROJECT=?");
             args.add(project.trim().toUpperCase(Locale.ROOT));
         }
-        String sql = "WITH source_scans AS (" + String.join(" UNION ALL ", sources) + "), "
+        String sourceFilter = source == null || source.isBlank() ? "" : switch (source) {
+            case "delibera" -> " AND g.D=1";
+            case "firewall" -> " AND g.F=1";
+            case "csl" -> " AND g.C=1";
+            default -> throw new IllegalArgumentException("Source invalide.");
+        };
+        String baseSql = "WITH source_scans AS (" + String.join(" UNION ALL ", sources) + "), "
                 + "grouped AS (SELECT CODE, PROJECT, MIN(SEEN) FIRST_SEEN, MAX(SEEN) LAST_SEEN, "
                 + "MAX(CASE WHEN SOURCE='Délibéra' THEN 1 ELSE 0 END) D, "
                 + "MAX(CASE WHEN SOURCE='Firewall' THEN 1 ELSE 0 END) F, "
                 + "MAX(CASE WHEN SOURCE='CSL' THEN 1 ELSE 0 END) C "
                 + "FROM source_scans" + where + " GROUP BY CODE, PROJECT), "
                 + "missing AS (SELECT g.* FROM grouped g WHERE NOT EXISTS "
-                + "(SELECT 1 FROM SYSTEM.DOUCHAGE_SCANS s WHERE UPPER(TRIM(s.SCAN_BRUT))=g.CODE)) "
-                + "SELECT missing.*, COUNT(*) OVER() TOTAL, SUM(D) OVER() DELIBERA_TOTAL, "
+                + "(SELECT 1 FROM SYSTEM.DOUCHAGE_SCANS s WHERE UPPER(TRIM(s.SCAN_BRUT))=g.CODE)" + sourceFilter + ") ";
+        List<ProjectCount> projectCounts = db.query(baseSql + "SELECT PROJECT, COUNT(*) CNT FROM missing GROUP BY PROJECT",
+                (rs, row) -> new ProjectCount(rs.getString("PROJECT"), rs.getLong("CNT")), args.toArray());
+        String sql = baseSql + "SELECT missing.*, COUNT(*) OVER() TOTAL, SUM(D) OVER() DELIBERA_TOTAL, "
                 + "SUM(F) OVER() FIREWALL_TOTAL, SUM(C) OVER() CSL_TOTAL FROM missing "
                 + "ORDER BY LAST_SEEN DESC NULLS LAST, PROJECT, CODE OFFSET ? ROWS FETCH NEXT 50 ROWS ONLY";
         args.add((page - 1L) * 50);
@@ -73,7 +87,9 @@ public class DouchageComparisonRepository {
         }
         ComparisonRow totals = rows.isEmpty() ? new ComparisonRow(null, 0, 0, 0, 0) : rows.get(0);
         return new ComparisonPage(rows.stream().map(ComparisonRow::code).toList(),
-                totals.total(), totals.delibera(), totals.firewall(), totals.csl(), page, 50);
+                totals.total(), totals.delibera(), totals.firewall(), totals.csl(), page, 50,
+                projectCounts.stream().sorted(Comparator.comparingLong(ProjectCount::count).reversed()
+                        .thenComparing(p -> p.project() == null ? "" : p.project())).limit(8).toList());
     }
 
     private record ComparisonRow(MissingCode code, long total, long delibera, long firewall, long csl) {}

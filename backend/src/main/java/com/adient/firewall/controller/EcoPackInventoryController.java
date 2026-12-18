@@ -3,6 +3,9 @@ package com.adient.firewall.controller;
 import com.adient.firewall.dto.ApiResponse;
 import com.adient.firewall.service.impl.EcoPackInventoryService;
 import com.adient.firewall.service.impl.EcoPackPrintService;
+import com.adient.firewall.repository.EcoPackInventoryRepository;
+import org.springframework.format.annotation.DateTimeFormat;
+import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -19,6 +22,7 @@ import org.springframework.web.bind.annotation.*;
 public class EcoPackInventoryController {
     private final EcoPackInventoryService service;
     private final EcoPackPrintService printService;
+    private final EcoPackInventoryRepository inventoryRepository;
     public record CreateRequest(Integer quantity, String mode, String pn, String serial, String poste) {}
     public record ModeRequest(String mode, Integer quantity, String pn, String serial, String poste) {}
     public record ScanRequest(String label, boolean confirmDuplicate) {
@@ -30,6 +34,16 @@ public class EcoPackInventoryController {
     @GetMapping
     public ApiResponse<EcoPackInventoryService.Page> list(@RequestParam(defaultValue = "1") int page) {
         return ApiResponse.ok(service.list(page));
+    }
+
+    @GetMapping("/history/scans")
+    public ApiResponse<EcoPackInventoryRepository.HistoryPage> scanHistory(
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) String pn,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(defaultValue = "1") int page) {
+        return ApiResponse.ok(inventoryRepository.scanHistory(search, pn, status, date, page));
     }
 
     @GetMapping("/{id}")

@@ -15,8 +15,10 @@ import DouchageResumeLotAlert from '../components/DouchageResumeLotAlert.jsx'
 import DouchagePrintHistory from '../components/DouchagePrintHistory.jsx'
 import DouchageSimulator from '../components/DouchageSimulator.jsx'
 import DouchageComparison from '../components/DouchageComparison.jsx'
+import InventaireEcoPacks from './InventaireEcoPacks.jsx'
 import DouchageReportFilters from '../components/DouchageReportFilters.jsx'
-import { ReportingChart, ReportingOverview, ReportingTrend } from '../components/DouchageReportingCharts.jsx'
+import { ReportingChart, ReportingDecisions, ReportingOverview, ReportingTrend } from '../components/DouchageReportingCharts.jsx'
+import { changeReportProject } from '../utils/douchageReportReferences.js'
 import './ControleDouchage.css'
 
 const errorMessage = error => error.response?.data?.error || error.message || "L'opération a échoué."
@@ -83,6 +85,13 @@ export default function ControleDouchage() {
   const [reporting, setReporting] = useState(null)
   const [reportFilters, setReportFilters] = useState(emptyReportFilters)
   const activeReportFilters = reportFilters
+  const selectReportProject = project => setReportFilters(previous => changeReportProject(previous, project, references))
+  const selectReportReference = row => {
+    const reference = references.find(ref => String(ref.pnGalia).toUpperCase() === String(row.pnGalia).toUpperCase()
+      && String(ref.projet || '').trim().toUpperCase() === String(row.project || '').trim().toUpperCase())
+    if (reference) setReportFilters(previous => ({ ...previous, project: row.project, referenceId: String(reference.id) }))
+    else if (row.project && row.project !== 'Sans projet') selectReportProject(row.project)
+  }
   const [reportLoading, setReportLoading] = useState(false)
   const [reportError, setReportError] = useState('')
   const [printers, setPrinters] = useState([])
@@ -496,6 +505,7 @@ export default function ControleDouchage() {
         {error && <div className="douchage-error" role="alert">{error}</div>}
         {notice && <div className="douchage-notice" role="status">{notice}</div>}
         {!canWrite && <p className="douchage-notice">Accès en lecture seule. Le douchage est désactivé.</p>}
+        {viewMode === 'inventory' && <InventaireEcoPacks section={tab} />}
         {viewMode === 'douchage' && tab === 'simulator' && <DouchageSimulator
           onReady={canWrite ? startLot : undefined} />}
         {viewMode === 'douchage' && tab === 'scan' && (
@@ -765,13 +775,14 @@ export default function ControleDouchage() {
                   <article className="ok"><span>En cours</span><strong>{reporting.currentLots}</strong></article>
                 </div>
                 <ReportingOverview data={reporting} />
+                <ReportingDecisions data={reporting} onProject={selectReportProject} />
                 <div className="report-charts-grid">
-                  <ReportingChart title="Par projet" rows={reporting.projects} />
+                  <ReportingChart title="Par projet" rows={reporting.projects} onSelect={row => { if (row.label !== 'Sans projet') selectReportProject(row.label) }} />
                   <ReportingTrend title="Évolution par jour" rows={reporting.days} />
                   <ReportingTrend title="Évolution par mois" rows={reporting.months} />
                   <ReportingChart title="Par shift" rows={reporting.shifts} />
                   <ReportingChart title="Par opérateur" rows={reporting.operators} />
-                  <ReportingChart title="PN GALIA avec le plus d’anomalies" rows={reporting.topPn} ranking />
+                  <ReportingChart title="PN GALIA avec le plus d’anomalies" rows={reporting.topPn} ranking onSelect={selectReportReference} />
                 </div>
               </>
             ) : reportLoading ? <p role="status">Chargement du reporting…</p> : null}

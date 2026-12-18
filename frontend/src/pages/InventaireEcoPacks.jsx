@@ -1,6 +1,7 @@
 import { notify, confirmAction, promptAction } from '../utils/sweetDialogs.js'
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { createPortal } from 'react-dom'
+import { Link, useBlocker, useLocation, useNavigate } from 'react-router-dom'
 import { ecoPackInventoryApi as api } from '../api/ecopackInventory.api.js'
 import { douchageApi } from '../api/douchage.api.js'
 import { useAuth } from '../contexts/AuthContext.jsx'
@@ -15,7 +16,74 @@ const errorMessage = error => error.response?.data?.error || error.message || 'O
 const date = value => value ? value.replace('T', ' ').slice(0, 19) : '—'
 const totalPages = total => Math.max(1, Math.ceil(total / 50))
 
-export default function InventaireEcoPacks({ pda = false, section = 'inventory' }) {
+function InventoryIcon({ name }) {
+  const paths = {
+    box: <><path d="m12 3 9 5-9 5-9-5zM3 8v9l9 5 9-5V8M12 13v9" /></>,
+    scan: <><path d="M3 8V4h5M16 4h5v4M3 16v4h5M16 20h5v-4M8 8v8M11 8v8M15 8v8" /></>,
+    search: <><circle cx="10" cy="10" r="6" /><path d="m15 15 6 6" /></>,
+    history: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l4 2" /></>,
+    download: <><path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4" /></>,
+  }
+  return <svg className="inventory-icon" viewBox="0 0 24 24" width="20" height="20" fill="none"
+    stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>
+}
+
+const statusLabel = status => ({ TERMINE: 'Terminé', EN_COURS: 'En cours', INCOMPLET: 'Incomplet', MELANGE: 'Mélange', DOUBLON: 'Doublon' }[status] || status || '—')
+function StatusBadge({ status }) {
+  return <span className={`inventory-status inventory-status-${String(status || '').toLowerCase()}`}>{statusLabel(status)}</span>
+}
+
+function InventoryScannedPieces({ lot, onClose }) {
+  const dialog = useRef(null)
+  const [page, setPage] = useState(1)
+  const [data, setData] = useState(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    const node = dialog.current
+    node.showModal()
+    return () => node.close()
+  }, [])
+  useEffect(() => {
+    let active = true
+    setData(null)
+    setError('')
+    api.detail(lot.id, page).then(response => { if (active) setData(response) })
+      .catch(err => { if (active) setError(errorMessage(err)) })
+    return () => { active = false }
+  }, [lot.id, page])
+  return createPortal(<dialog ref={dialog} className="douchage-pieces-dialog" aria-labelledby="inventory-pieces-title"
+    onCancel={event => { event.preventDefault(); onClose() }}>
+    <header><div><span>EcoPack #{lot.id}</span><h2 id="inventory-pieces-title">Pièces déjà douchées</h2></div>
+      <button type="button" className="lot-choice-close" onClick={onClose} aria-label="Fermer">×</button></header>
+    <div className="pieces-dialog-body">
+      {error ? <p role="alert">{error}</p> : !data ? <p role="status">Chargement des pièces…</p> : <>
+        <p><strong>{data.total}</strong> scan(s) enregistré(s).</p>
+        {!data.pieces.length ? <p>Aucune pièce enregistrée dans ce lot.</p> : <div className="pieces-list">
+          {data.pieces.map(piece => <article key={piece.id}>
+            <strong>{piece.label}</strong><span><StatusBadge status={piece.result} /> · {date(piece.scannedAt)} · {piece.operator}</span>
+          </article>)}
+        </div>}
+        <Pagination page={page} totalPages={totalPages(data.total)} total={data.total} limit={50} onPage={setPage} />
+      </>}
+    </div>
+    <footer><button type="button" className="btn btn-primary" onClick={onClose}>Fermer</button></footer>
+  </dialog>, document.body)
+}
+
+function InventoryNavigation({ section }) {
+  return <nav className="inventory-navigation" aria-label="Inventaire EcoPacks">
+    {[['inventory', 'box', 'Inventaire'], ['history', 'history', 'Historique'], ['reporting', 'scan', 'Reporting']].map(([key, icon, label]) =>
+      <Link key={key} to={key === 'inventory' ? '/inventaire-ecopacks' : `/inventaire-ecopacks?tab=${key}`}
+        className={section === key ? 'active' : ''} aria-current={section === key ? 'page' : undefined}>
+        <InventoryIcon name={icon} />{label}</Link>)}
+  </nav>
+}
+
+export default function InventaireEcoPacks({ pda = false, section: suppliedSection }) {
+  const location = useLocation()
+  const requestedSection = new URLSearchParams(location.search).get('tab')
+  const section = suppliedSection || (['history', 'reporting'].includes(requestedSection) ? requestedSection : 'inventory')
+  const navigate = useNavigate()
   const { user, can, logout, isAdmin } = useAuth()
   const canWrite = can('douchage', 'write')
   const administrator = isAdmin || ['ADMIN', 'SUPERADMIN'].includes(String(user?.role || '').toUpperCase())
@@ -24,6 +92,7 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
   const [page, setPage] = useState(1)
   const [list, setList] = useState({ lots: [], total: 0 })
   const [detail, setDetail] = useState(null)
+  const [cancelledScansLotId, setCancelledScansLotId] = useState(null)
   const [quantity, setQuantity] = useState('')
   const [quantityKnown, setQuantityKnown] = useState(true)
   const [countMode, setCountMode] = useState('CONNUE')
@@ -35,6 +104,7 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [showGuide, setShowGuide] = useState(false)
+  const [showPieces, setShowPieces] = useState(false)
   const [reporting, setReporting] = useState(null)
   const [references, setReferences] = useState([])
   const [scanAlert, setScanAlert] = useState(null)
@@ -43,6 +113,9 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
   const [historyView, setHistoryView] = useState('lot')
   const [historyLots, setHistoryLots] = useState([])
   const [historyScans, setHistoryScans] = useState([])
+  const [scanHistoryPage, setScanHistoryPage] = useState(1)
+  const [scanHistoryTotal, setScanHistoryTotal] = useState(0)
+  const [historyLoading, setHistoryLoading] = useState(false)
   const [historyFilters, setHistoryFilters] = useState({ search: '', pn: '', status: '', date: '' })
   const inFlight = useRef(false)
   const attempted = useRef(null)
@@ -50,8 +123,74 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
   const setupPnInput = useRef(null)
   const setupQuantityInput = useRef(null)
   const setupSerialInput = useRef(null)
+  const setupTimer = useRef(null)
+  const pnNormalized = useRef(false)
   const owner = detail?.lot.operator === user?.matricule
-  const canScan = canWrite && owner && ['EN_COURS', 'TERMINE'].includes(detail?.lot.status)
+  const canScan = canWrite && owner && (pda || section === 'inventory') && detail?.lot.status === 'EN_COURS'
+  const completed = detail?.lot.status === 'TERMINE'
+  const canPrepareAnother = detail && (completed || detail.lot.status === 'INCOMPLET'
+    || (detail.lot.progress === 0 && cancelledScansLotId === detail.lot.id))
+  const hasUnfinishedInventory = detail?.lot.status === 'EN_COURS'
+    && detail.lot.operator === user?.matricule
+    && (detail.lot.progress > 0 || cancelledScansLotId !== detail.lot.id)
+  const preventLeave = hasUnfinishedInventory || (busy && (pda || section === 'inventory'))
+  const leaveMessage = 'Terminez le comptage, mettez le lot en incomplet ou annulez les scans avant de quitter l’inventaire.'
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => preventLeave &&
+    (currentLocation.pathname !== nextLocation.pathname || currentLocation.search !== nextLocation.search))
+
+  useEffect(() => {
+    if (blocker.state !== 'blocked') return
+    blocker.reset()
+    notify(leaveMessage)
+  }, [blocker.state])
+
+  useEffect(() => {
+    if (!preventLeave) return
+    const beforeUnload = event => {
+      if (!localStorage.getItem('fw_token')) return
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    const beforeLogout = event => { event.preventDefault(); notify(leaveMessage) }
+    window.addEventListener('beforeunload', beforeUnload)
+    window.addEventListener('app:before-logout', beforeLogout)
+    return () => {
+      window.removeEventListener('beforeunload', beforeUnload)
+      window.removeEventListener('app:before-logout', beforeLogout)
+    }
+  }, [preventLeave])
+
+  function recheck(lot) {
+    if (!pda && section !== 'inventory') {
+      navigate('/inventaire-ecopacks', { state: { recheck: lot } })
+      return
+    }
+    setCountMode('CONNUE')
+    setPnSetup((lot.pn || '').replace(/^P/i, ''))
+    pnNormalized.current = true
+    setQuantity(String(lot.quantity || ''))
+    setSerialSetup(lot.serialCode ? `S${lot.serialCode}` : '')
+    setDetail(null)
+    setResult(null)
+    setScan('')
+    setError('')
+    setShowSetup(pda)
+    setPdaTab('scan')
+  }
+
+  useEffect(() => {
+    if (!pda && section === 'inventory' && location.state?.recheck) {
+      recheck(location.state.recheck)
+      navigate(location.pathname, { replace: true, state: null })
+    }
+  }, [location.state, section, pda])
+
+  useEffect(() => {
+    if (pda || section !== 'inventory' || !location.state?.openLotId) return
+    const lotId = location.state.openLotId
+    navigate(location.pathname, { replace: true, state: null })
+    open(lotId)
+  }, [location.state, section, pda])
 
   useEffect(() => {
     let active = true
@@ -101,7 +240,7 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
         incomplete: lots.filter(lot => lot.status === 'INCOMPLET').length,
         current: lots.filter(lot => lot.status === 'EN_COURS').length,
         ok: lots.reduce((sum, lot) => sum + Number(lot.progress || 0), 0),
-        quantity: lots.reduce((sum, lot) => sum + Number(lot.quantity || 0), 0),
+        quantity: lots.reduce((sum, lot) => sum + (lot.quantityKnown ? Number(lot.quantity || 0) : 0), 0),
         melange,
         duplicate,
         scans: scanCount,
@@ -121,8 +260,9 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
   }, [pda, section])
 
   useEffect(() => {
-    if (pda || section !== 'history') return
+    if (pda || section !== 'history' || historyView !== 'lot') return
     let active = true
+    setHistoryLoading(true)
     async function loadHistory() {
       const first = await api.list(1)
       const lots = [...(first.lots || [])]
@@ -135,30 +275,26 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
       if (!active) return
       setHistoryLots(lots)
 
-      if (historyView === 'scan') {
-        const scans = []
-        for (const lot of lots) {
-          const firstPieces = await api.detail(lot.id, 1)
-          const pieces = [...(firstPieces.pieces || [])]
-          const pieceTotal = Number(firstPieces.total || pieces.length)
-          for (let piecePage = 2; pieces.length < pieceTotal; piecePage++) {
-            const nextPieces = await api.detail(lot.id, piecePage)
-            pieces.push(...(nextPieces.pieces || []))
-            if (!nextPieces.pieces?.length) break
-          }
-          for (const piece of pieces) scans.push({
-            lotId: lot.id,
-            pn: lot.pn,
-            sinterne: `SINV${lot.id}`,
-            ...piece,
-          })
-        }
-        if (active) setHistoryScans(scans)
-      }
     }
     loadHistory().catch(err => { if (active) setError(errorMessage(err)) })
+      .finally(() => { if (active) setHistoryLoading(false) })
     return () => { active = false }
   }, [pda, section, historyView])
+
+  useEffect(() => {
+    if (pda || section !== 'history' || historyView !== 'scan') return
+    let active = true
+    setHistoryLoading(true)
+    const timer = window.setTimeout(() => {
+      api.scanHistory({ ...historyFilters, page: scanHistoryPage }).then(data => {
+        if (active) { setHistoryScans(data.rows || []); setScanHistoryTotal(data.total || 0) }
+      }).catch(err => { if (active) setError(errorMessage(err)) })
+        .finally(() => { if (active) setHistoryLoading(false) })
+    }, 250)
+    return () => { active = false; window.clearTimeout(timer) }
+  }, [pda, section, historyView, historyFilters, scanHistoryPage])
+
+  useEffect(() => { setScanHistoryPage(1) }, [historyFilters])
 
   useEffect(() => {
     if (!autoScan || !canScan || busy || !scan.trim() || attempted.current === scan) return
@@ -178,11 +314,70 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
     return () => window.clearTimeout(timer)
   }, [showSetup, countMode])
 
+  useEffect(() => () => window.clearTimeout(setupTimer.current), [])
+
+  function normalizeSetupPn(value) {
+    if (!pnNormalized.current) {
+      value = value.trim().replace(/^P/i, '')
+      pnNormalized.current = true
+      setPnSetup(value)
+    }
+    return value
+  }
+
+  function changeSetupPn(event) {
+    const value = event.target.value.toUpperCase()
+    pnNormalized.current = false
+    setPnSetup(value)
+    window.clearTimeout(setupTimer.current)
+    if (/^P?[A-Z0-9]{12,127}$/i.test(value)) {
+      setupTimer.current = window.setTimeout(() => {
+        if (document.activeElement !== setupPnInput.current) return
+        const reference = normalizeSetupPn(value)
+        if (reference.length >= 12) setupQuantityInput.current?.focus()
+      }, 350)
+    }
+  }
+
+  function blurSetupPn() {
+    window.clearTimeout(setupTimer.current)
+    if (pnSetup.trim().replace(/^P/i, '').length >= 12 && !pnNormalized.current) normalizeSetupPn(pnSetup)
+  }
+
+  function changeSetupQuantity(event) {
+    const value = event.target.value.toUpperCase()
+    setQuantity(value)
+    window.clearTimeout(setupTimer.current)
+    const digits = value.replace(/^Q/i, '')
+    if (/^[0-9]+$/.test(digits) && Number(digits) > 0) {
+      setupTimer.current = window.setTimeout(() => {
+        if (document.activeElement === setupQuantityInput.current) setupSerialInput.current?.focus()
+      }, 500)
+    }
+  }
+
+  function advanceSetup(event, next) {
+    if (event.key !== 'Enter') return
+    event.preventDefault()
+    window.clearTimeout(setupTimer.current)
+    if (next === 'quantity') {
+      if (normalizeSetupPn(pnSetup).length >= 12) setupQuantityInput.current?.focus()
+    } else if (/^Q?[0-9]+$/i.test(quantity) && Number(quantity.replace(/^Q/i, '')) > 0) {
+      setupSerialInput.current?.focus()
+    }
+  }
+
+  function setupPnForApi() {
+    const reference = pnNormalized.current ? pnSetup.trim() : pnSetup.trim().replace(/^P/i, '')
+    return reference ? `P${reference}` : ''
+  }
+
   async function run(operation) {
     if (inFlight.current) return
     inFlight.current = true
     setBusy(true)
     setError('')
+    setResetNotice('')
     try { await operation() }
     catch (err) { setError(errorMessage(err)) }
     finally { inFlight.current = false; setBusy(false) }
@@ -191,21 +386,30 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
   async function refreshList() { setList(await api.list(page)) }
 
   function exportInventoryHistory() {
+    run(async () => {
+    const scans = []
+    if (historyView === 'scan') {
+      for (let current = 1; ; current++) {
+        const data = await api.scanHistory({ ...historyFilters, page: current })
+        scans.push(...(data.rows || []))
+        if (!data.rows?.length || scans.length >= data.total) break
+      }
+    }
     const rows = historyView === 'lot'
       ? filteredHistoryLots.map(lot => ({
           Lot: lot.id,
           P: lot.pn || '',
-          S_interne: `SINV${lot.id}`,
+          S_M: lot.serialCode || `SINV${lot.id}`,
           Quantite: lot.quantity,
           Pieces_OK: lot.progress,
           Etat: lot.status,
           Operateur: lot.operator,
           Date: lot.createdAt,
         }))
-      : filteredHistoryScans.map(piece => ({
+      : scans.map(piece => ({
           Lot: piece.lotId,
           P: piece.pn || '',
-          S_interne: piece.sinterne,
+          S_M: piece.sinterne,
           Etiquette: piece.label,
           Resultat: piece.result,
           Indice: piece.indicator || '',
@@ -218,6 +422,7 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
     const workbook = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(workbook, sheet, historyView === 'lot' ? 'Lots inventaire' : 'Scans inventaire')
     XLSX.writeFile(workbook, `historique-inventaire-${historyView}-${new Date().toISOString().slice(0,10)}.xlsx`)
+    })
   }
 
   async function downloadReferenceTemplate() {
@@ -253,13 +458,15 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
       const created = await api.create({
         mode,
         quantity: mode === 'CONNUE' ? amount : null,
-        pn: mode === 'CONNUE' ? pnSetup.trim() : null,
+        pn: mode === 'CONNUE' ? setupPnForApi() : null,
         serial: mode === 'CONNUE' ? serialSetup.trim() : null,
         poste: null,
       })
       setDetail(created)
+      setCancelledScansLotId(null)
       setQuantity('')
       setPnSetup('')
+      pnNormalized.current = false
       setSerialSetup('')
       setScan('')
       setResult(null)
@@ -289,7 +496,7 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
       const changed = await api.changeMode(detail.lot.id, {
         mode: countMode,
         quantity: countMode === 'CONNUE' ? amount : null,
-        pn: countMode === 'CONNUE' ? pnSetup.trim() : null,
+        pn: countMode === 'CONNUE' ? setupPnForApi() : null,
         serial: countMode === 'CONNUE' ? serialSetup.trim() : null,
         poste: null,
       })
@@ -297,6 +504,7 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
       setShowSetup(false)
       setQuantity('')
       setPnSetup('')
+      pnNormalized.current = false
       setSerialSetup('')
     })
   }
@@ -304,7 +512,9 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
   async function cancelLastScan() {
     if (!detail?.lot?.id) return
     run(async () => {
-      setDetail(await api.cancelLast(detail.lot.id))
+      const updated = await api.cancelLast(detail.lot.id)
+      setDetail(updated)
+      if (updated.lot.progress === 0) setCancelledScansLotId(updated.lot.id)
       setResult(null)
       setScan('')
       attempted.current = null
@@ -315,7 +525,10 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
   async function finishRafale() {
     if (!detail?.lot?.id) return
     run(async () => {
-      setDetail(await api.finish(detail.lot.id))
+      const closed = await api.finish(detail.lot.id)
+      setDetail(closed)
+      setScan('')
+      setResult(null)
       await refreshList()
     })
   }
@@ -342,6 +555,7 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
       try {
         const response = await api.scan(detail.lot.id, value)
         setDetail(response.detail)
+        if (response.result === 'OK') setCancelledScansLotId(null)
         setResult(response)
         setScan('')
         attempted.current = null
@@ -355,23 +569,6 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
           })
         }
 
-        if (response.duplicate) {
-          setScanAlert({
-            kind: response.duplicate ? 'duplicate' : response.result === 'MELANGE' ? 'melange' : 'nok',
-            message: response.message,
-            lotId: response.detail?.lot?.id,
-            pn: response.detail?.lot?.pn,
-            scanBrut: value,
-          })
-        } else if (pda && response.result !== 'OK') {
-          setScanAlert({
-            kind: response.result === 'MELANGE' ? 'melange' : 'nok',
-            message: response.message,
-            lotId: response.detail?.lot?.id,
-            pn: response.detail?.lot?.pn,
-            scanBrut: value,
-          })
-        }
       } catch (err) {
         setScan('')
         attempted.current = null
@@ -390,37 +587,28 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
     })
   }
 
-  function confirmDuplicate() {
-    if (!scanAlert?.scanBrut || inFlight.current) return
-    const value = scanAlert.scanBrut
-    run(async () => {
-      const response = await api.scan(detail.lot.id, value, true)
-      setDetail(response.detail)
-      setResult(response)
-      setScanAlert(null)
-      setScan('')
-      attempted.current = null
-      await refreshList()
-      if (response.detail?.lot?.status === 'TERMINE') {
-        setLotAlert({
-          kind: 'complete',
-          lotId: response.detail.lot.id,
-          pn: response.detail.lot.pn,
-          message: `Lot d’inventaire #${response.detail.lot.id} terminé avec ${response.detail.lot.progress} pièce(s) OK sur ${response.detail.lot.quantity}.`,
-        })
-      }
-    })
-  }
-
   function open(id, piecePage = 1) {
+    if (!pda && section === 'history') {
+      navigate('/inventaire-ecopacks', { state: { openLotId: id } })
+      return
+    }
     run(async () => { setDetail(await api.detail(id, piecePage)); setScan(''); setResult(null); attempted.current = null; setPdaTab('scan'); setShowSetup(false) })
   }
 
   function changeStatus(resume) {
     run(async () => {
-      setDetail(await (resume ? api.resume(detail.lot.id) : api.incomplete(detail.lot.id)))
+      const previous = detail.lot
+      const updated = await (resume ? api.resume(previous.id) : api.incomplete(previous.id))
+      setDetail(updated || null)
       setScan('')
       setResult(null)
+      if (!updated) {
+        const message = 'Préparation vide annulée. Aucun lot incomplet n’a été enregistré.'
+        setResetNotice(message)
+        if (pda) setLotAlert({ kind: 'info', message })
+        await refreshList()
+        return
+      }
       if (!resume) {
         if (pda) setLotAlert({
           kind: 'incomplete',
@@ -433,19 +621,26 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
     })
   }
 
-  function closeUnknownLot() {
+  function prepareAnotherLot() {
+    if (!canWrite || !canPrepareAnother || busy) return
     run(async () => {
-      const closed = await api.close(detail.lot.id)
-      setDetail(closed)
+      if (detail.lot.status === 'EN_COURS' && detail.lot.progress === 0) {
+        await api.incomplete(detail.lot.id)
+      }
+      setDetail(null)
+      setCancelledScansLotId(null)
+      setPnSetup('')
+      pnNormalized.current = false
+      setQuantity('')
+      setSerialSetup('')
       setScan('')
       setResult(null)
+      setScanAlert(null)
+      setLotAlert(null)
+      attempted.current = null
+      setShowSetup(pda)
+      setPdaTab('scan')
       await refreshList()
-      if (pda) setLotAlert({
-        kind: 'complete',
-        lotId: closed.lot.id,
-        pn: closed.lot.pn,
-        message: `Lot d’inventaire #${closed.lot.id} fermé. Quantité fixée à ${closed.lot.quantity} pièce(s) OK.`,
-      })
     })
   }
 
@@ -455,6 +650,7 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
     run(async () => {
       const cleared = await api.clearScans(detail.lot.id)
       setDetail(cleared)
+      if (cleared.lot.progress === 0) setCancelledScansLotId(cleared.lot.id)
       setScan('')
       setResult(null)
       setLotAlert({
@@ -482,7 +678,7 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
   }
 
   const filteredHistoryLots = (Array.isArray(historyLots) ? historyLots : []).filter(lot => {
-    const haystack = `${lot.id} ${lot.pn || ''} SINV${lot.id} ${lot.operator || ''}`.toLowerCase()
+    const haystack = `${lot.id} ${lot.pn || ''} ${lot.serialCode || ''} SINV${lot.id} ${lot.operator || ''}`.toLowerCase()
     const searchMatch = !historyFilters.search || haystack.includes(historyFilters.search.toLowerCase())
     const pnMatch = !historyFilters.pn || (lot.pn || '').toLowerCase().includes(historyFilters.pn.toLowerCase())
     const statusMatch = !historyFilters.status || lot.status === historyFilters.status
@@ -490,16 +686,7 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
     return searchMatch && pnMatch && statusMatch && dateMatch
   })
 
-  const filteredHistoryScans = (Array.isArray(historyScans) ? historyScans : []).filter(piece => {
-    const haystack = `${piece.lotId} ${piece.pn || ''} ${piece.sinterne} ${piece.label || ''} ${piece.operator || ''}`.toLowerCase()
-    const searchMatch = !historyFilters.search || haystack.includes(historyFilters.search.toLowerCase())
-    const pnMatch = !historyFilters.pn || (piece.pn || '').toLowerCase().includes(historyFilters.pn.toLowerCase())
-    const statusMatch = !historyFilters.status
-      || piece.result === historyFilters.status
-      || piece.indicator === historyFilters.status
-    const dateMatch = !historyFilters.date || (piece.scannedAt || '').slice(0, 10) === historyFilters.date
-    return searchMatch && pnMatch && statusMatch && dateMatch
-  })
+  const filteredHistoryScans = historyScans
 
   if (pda) return (
     <div className="inventory-pda-shell">
@@ -532,10 +719,10 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
               <strong>{detail.lot.pn || 'En attente de la première pièce'}</strong>
             </div>
             <div className="inventory-pda-progress">
-              <strong>{detail.lot.progress} / {detail.lot.quantityKnown ? detail.lot.quantity : '—'}</strong>
+              <strong>{detail.lot.progress}{detail.lot.quantityKnown ? ` / ${detail.lot.quantity}` : ''}</strong>
               {detail.lot.quantityKnown
                 ? <progress max={detail.lot.quantity} value={detail.lot.progress} />
-                : <progress max={1} value={detail.lot.progress > 0 ? 1 : 0} />}
+                : <span className="inventory-live-count">Pièces validées · Q calculée à la clôture</span>}
             </div>
             {(detail.lot.duplicateCount > 0 || detail.lot.melange) && (
               <div className="inventory-indicator-warning" role="status">
@@ -544,6 +731,7 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
               </div>
             )}
             <div className="inventory-pda-actions">
+              <button type="button" className="inventory-pda-secondary" onClick={() => setShowPieces(true)}>Afficher les pièces douchées</button>
               {detail.lot.progress === 0 && detail.lot.status !== 'TERMINE' && (
                 <button type="button" className="inventory-pda-secondary" disabled={busy}
                   onClick={() => {
@@ -558,17 +746,14 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
                 <button type="button" className="inventory-pda-secondary" disabled={busy}
                   onClick={cancelLastScan}>Annuler le dernier scan</button>
               )}
-              {(detail.lot.mode === 'RAFALE' || !detail.lot.quantityKnown)
-                && detail.lot.status !== 'TERMINE'
+              {canWrite && owner && !detail.lot.quantityKnown
+                && detail.lot.status === 'EN_COURS'
                 && detail.lot.progress > 0 &&
                 <button type="button" className="inventory-pda-primary" disabled={busy}
-                  onClick={finishRafale}>Terminer le lot</button>}
-              {!detail.lot.quantityKnown && detail.lot.status !== 'TERMINE' && detail.lot.progress > 0 &&
-                <button type="button" className="inventory-pda-primary" disabled={busy}
-                  onClick={closeUnknownLot}>Fermer l’Ecopack — fixer Q</button>}
+                  onClick={finishRafale}>Clôturer le comptage</button>}
               {detail.lot.status === 'EN_COURS' && (
                 <button type="button" className="inventory-pda-danger" disabled={busy}
-                  onClick={() => changeStatus(false)}>Mettre incomplet</button>
+                onClick={() => changeStatus(false)}>{detail.lot.progress ? 'Mettre en incomplet' : 'Annuler la préparation'}</button>
               )}
               {detail.lot.status === 'INCOMPLET' && (
                 <button type="button" className="inventory-pda-primary" disabled={busy}
@@ -576,14 +761,14 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
               )}
               {detail.lot.status === 'TERMINE' && (
                 <>
+                  {canWrite && detail.lot.pn && detail.lot.serialCode && <button type="button" className="inventory-pda-secondary"
+                    onClick={() => recheck(detail.lot)}>Revérifier cet EcoPack</button>}
                   <button type="button" className="inventory-pda-primary" disabled={busy}
                     onClick={printInventoryLabel}>Imprimer l’étiquette</button>
-                  <button type="button" className="inventory-pda-secondary"
-                    onClick={() => { setDetail(null); setScan(''); setResult(null); setShowSetup(true) }}>
-                    Préparer le lot suivant
-                  </button>
                 </>
               )}
+              {canWrite && canPrepareAnother && <button type="button" className="inventory-pda-primary" disabled={busy}
+                onClick={prepareAnotherLot}>Préparer un autre lot</button>}
               {administrator && detail.lot.progress > 0 && detail.lot.status !== 'TERMINE' && (
                 <button type="button" className="inventory-pda-danger" disabled={busy}
                   onClick={clearAllScans}>Supprimer tous les scans</button>
@@ -615,11 +800,12 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
       {pdaTab === 'history' && <main className="inventory-pda-history">
         <h2>Historique inventaire ({list.total})</h2>
         <div className="table-wrapper"><table className="data-table">
-          <thead><tr><th>Lot</th><th>P</th><th>S interne</th><th>Progression</th><th>État</th><th></th></tr></thead>
+          <thead><tr><th>Lot</th><th>P</th><th>S/M</th><th>Progression</th><th>État</th><th></th></tr></thead>
           <tbody>{list.lots.map(lot => <tr key={lot.id}>
-            <td>#{lot.id}</td><td>{lot.pn || 'En attente'}</td><td>SINV{lot.id}</td>
+            <td>#{lot.id}</td><td>{lot.pn || 'En attente'}</td><td>{lot.serialCode || `SINV${lot.id}`}</td>
             <td>{lot.progress} / {lot.quantity}</td><td>{lot.status}</td>
-            <td><button type="button" className="inventory-pda-secondary" onClick={() => open(lot.id)}>Ouvrir</button></td>
+            <td><button type="button" className="inventory-pda-secondary" onClick={() => open(lot.id)}>Ouvrir</button>
+              {canWrite && lot.status === 'TERMINE' && lot.pn && lot.serialCode && <button type="button" className="inventory-pda-secondary" onClick={() => recheck(lot)}>Revérifier</button>}</td>
           </tr>)}
           {!list.lots.length && <tr><td colSpan={6}>Aucun lot d’inventaire.</td></tr>}</tbody>
         </table></div>
@@ -633,6 +819,8 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
           <header>
             <span>ÉTAPE 1 / 3</span>
             <h2 id="inventory-pda-title">Préparer un lot d’inventaire</h2>
+            <div className="inventory-recheck-note"><strong>Nouvelle vérification</strong>
+              <span>Un S/M terminé peut être revérifié. Les anciens scans restent dans l’historique.</span></div>
           </header>
           <main>
             <div className="inventory-pda-mode-choice" role="radiogroup" aria-label="Mode de comptage">
@@ -650,26 +838,13 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
             {countMode === 'CONNUE' && <>
               <label htmlFor="inventory-pda-p"><span>1</span> Référence P</label>
               <input ref={setupPnInput} id="inventory-pda-p" className="inventory-pda-large-input" value={pnSetup}
-                autoComplete="off" placeholder="P112584523R02"
-                disabled={busy} onChange={event => {
-                  const value = event.target.value.toUpperCase()
-                  setPnSetup(value)
-                  if (/^(?:P[A-Z0-9]{12,127}|[A-Z0-9]{12,127})$/i.test(value)) {
-                    window.setTimeout(() => setupQuantityInput.current?.focus(), 300)
-                  }
-                }} />
+                autoComplete="off" placeholder="112584523R02"
+                disabled={busy} onChange={changeSetupPn} onBlur={blurSetupPn} onKeyDown={event => advanceSetup(event, 'quantity')} />
               <label htmlFor="inventory-pda-q"><span>2</span> Quantité attendue Q</label>
               <input ref={setupQuantityInput} id="inventory-pda-q" type="text" inputMode="numeric"
                 className="inventory-pda-large-input" value={quantity} disabled={busy}
                 placeholder="Q60"
-                onChange={event => {
-                  const value = event.target.value.toUpperCase()
-                  setQuantity(value)
-                  const digits = value.replace(/^Q/i, '')
-                  if (/^[0-9]+$/.test(digits) && Number(digits) > 0) {
-                    window.setTimeout(() => setupSerialInput.current?.focus(), 300)
-                  }
-                }} />
+                onChange={changeSetupQuantity} onKeyDown={event => advanceSetup(event, 'serial')} />
               <label htmlFor="inventory-pda-s"><span>3</span> Série / contenant S/M</label>
               <input ref={setupSerialInput} id="inventory-pda-s" className="inventory-pda-large-input" value={serialSetup}
                 autoComplete="off" placeholder="S260154365"
@@ -698,34 +873,38 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
         setScan('')
         attempted.current = null
         window.setTimeout(() => input.current?.focus(), 0)
-      }} onContinue={confirmDuplicate} onCancel={() => {
+      }} onCancel={() => {
         setScanAlert(null)
         setScan('')
         attempted.current = null
         window.setTimeout(() => input.current?.focus(), 0)
       }} />}
       {lotAlert && <InventoryPdaAlert alert={lotAlert} onAcknowledge={() => setLotAlert(null)} />}
+      {showPieces && detail && <InventoryScannedPieces lot={detail.lot} onClose={() => setShowPieces(false)} />}
     </div>
   )
 
   if (!pda && section === 'history') return (
     <div className="inventory-desktop">
-      <div className="inventory-desktop-content">
+      <div className="inventory-desktop-content inventory-history-page">
+        <InventoryNavigation section={section} />
         <div className="inventory-history-heading">
-          <div><h2>Historique des lots d’inventaire</h2><p>Scans EcoPack indépendants de l’historique du douchage.</p></div>
+          <div className="inventory-history-title"><span className="inventory-title-icon"><InventoryIcon name="history" /></span>
+            <div><span className="inventory-eyebrow">INVENTAIRE · TRAÇABILITÉ</span><h2>Historique EcoPacks</h2><p>Retrouvez les vérifications et les pièces enregistrées.</p></div></div>
           <div className="inventory-history-detail-actions">
-            {administrator && <button type="button" className="btn btn-danger" disabled={busy}
+            {administrator && <button type="button" className="btn inventory-danger-outline" disabled={busy}
               onClick={clearAllInventory}>Supprimer tout l’historique</button>}
-            <button type="button" className="btn btn-primary" onClick={exportInventoryHistory}>Exporter Excel</button>
+            <button type="button" className="btn btn-primary" disabled={busy || historyLoading} onClick={exportInventoryHistory}><InventoryIcon name="download" /> Exporter Excel</button>
           </div>
         </div>
         <div className="inventory-history-view" role="group" aria-label="Vue historique inventaire">
           <button type="button" className={historyView === 'lot' ? 'active' : ''} aria-pressed={historyView === 'lot'}
-            onClick={() => setHistoryView('lot')}>Par lot / P / S</button>
+            onClick={() => { setHistoryView('lot'); setHistoryFilters(previous => ({ ...previous, status: '' })) }}><InventoryIcon name="box" /><span>Par lot<small>Vérifications EcoPack</small></span></button>
           <button type="button" className={historyView === 'scan' ? 'active' : ''} aria-pressed={historyView === 'scan'}
-            onClick={() => setHistoryView('scan')}>Pièces / scans</button>
+            onClick={() => { setHistoryView('scan'); setHistoryFilters(previous => ({ ...previous, status: '' })) }}><InventoryIcon name="scan" /><span>Par pièce<small>Scans individuels</small></span></button>
         </div>
         <form className="inventory-history-filters" onSubmit={event => event.preventDefault()}>
+          <div className="inventory-filter-title"><InventoryIcon name="search" /><strong>Filtrer l’historique</strong><span>Actualisation automatique</span></div>
           <label>Recherche
             <input className="form-input" value={historyFilters.search} placeholder="Lot, P, S, opérateur ou étiquette"
               onChange={event => setHistoryFilters(previous => ({ ...previous, search: event.target.value }))} />
@@ -750,27 +929,36 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
           <button type="button" className="btn btn-outline" onClick={() => setHistoryFilters({ search: '', pn: '', status: '', date: '' })}>Réinitialiser</button>
         </form>
         {error && <div className="douchage-error" role="alert">{error}</div>}
+        {historyLoading && <p role="status">Chargement de l’historique {historyView === 'scan' ? 'des scans' : 'des lots'}…</p>}
         {resetNotice && <div className="douchage-notice" role="status">{resetNotice}</div>}
-        <div className="inventory-history-kpis">
+        {historyView === 'lot' ? <div className="inventory-history-kpis">
           <article><span>Lots</span><strong>{filteredHistoryLots.length}</strong></article>
           <article className="complete"><span>Terminés</span><strong>{filteredHistoryLots.filter(lot => lot.status === 'TERMINE').length}</strong></article>
           <article className="incomplete"><span>Incomplets</span><strong>{filteredHistoryLots.filter(lot => lot.status === 'INCOMPLET').length}</strong></article>
           <article className="ok"><span>Pièces OK</span><strong>{filteredHistoryLots.reduce((sum, lot) => sum + Number(lot.progress || 0), 0)}</strong></article>
-        </div>
+        </div> : <div className="inventory-history-kpis">
+          <article><span>Scans trouvés</span><strong>{scanHistoryTotal}</strong></article>
+          <article className="ok"><span>OK sur cette page</span><strong>{historyScans.filter(scan => scan.result === 'OK').length}</strong></article>
+          <article className="incomplete"><span>Indices sur cette page</span><strong>{historyScans.filter(scan => scan.indicator).length}</strong></article>
+        </div>}
         <section className="card douchage-panel inventory-list-panel">
+          <div className="inventory-results-heading"><div><span className="inventory-section-label">RÉSULTATS</span>
+            <h3>{historyView === 'lot' ? 'Vérifications par lot' : 'Scans des pièces'}</h3></div>
+            <span className="inventory-result-count">{historyView === 'lot' ? filteredHistoryLots.length : scanHistoryTotal} résultat(s)</span></div>
           {historyView === 'lot' ? <div className="table-wrapper"><table className="data-table">
-            <thead><tr><th>Lot</th><th>P</th><th>S interne</th><th>Quantité / OK</th><th>État</th><th>Opérateur</th><th>Date préparation</th><th>Actions</th></tr></thead>
+            <thead><tr><th>Lot</th><th>P</th><th>S/M</th><th>Quantité / OK</th><th>État</th><th>Opérateur</th><th>Date préparation</th><th>Actions</th></tr></thead>
             <tbody>{filteredHistoryLots.map(lot => <tr key={lot.id}>
-              <td>#{lot.id}</td><td>{lot.pn || 'En attente'}</td><td>SINV{lot.id}</td>
-              <td>{lot.progress} / {lot.quantity}</td><td>{lot.status}</td><td>{lot.operator}</td><td>{date(lot.createdAt)}</td>
-              <td><button type="button" className="btn btn-outline" onClick={() => open(lot.id)}>Ouvrir</button></td>
+              <td>#{lot.id}</td><td>{lot.pn || 'En attente'}</td><td>{lot.serialCode || `SINV${lot.id}`}</td>
+              <td><div className="inventory-mini-progress"><strong>{lot.progress} / {lot.quantity}</strong><span><i style={{ width: `${lot.quantity ? Math.min(100, lot.progress / lot.quantity * 100) : 0}%` }} /></span></div></td><td><StatusBadge status={lot.status} /></td><td>{lot.operator}</td><td>{date(lot.createdAt)}</td>
+              <td><button type="button" className="btn btn-outline" onClick={() => open(lot.id)}>Ouvrir</button>
+                {canWrite && lot.status === 'TERMINE' && lot.pn && lot.serialCode && <button type="button" className="btn btn-outline" onClick={() => recheck(lot)}>Revérifier</button>}</td>
             </tr>)}
             {!filteredHistoryLots.length && <tr><td colSpan={8}>Aucun lot d’inventaire pour ces filtres.</td></tr>}</tbody>
           </table></div> : <div className="table-wrapper"><table className="data-table">
-            <thead><tr><th>Lot</th><th>P</th><th>S interne</th><th>Étiquette</th><th>Résultat</th><th>Indice</th><th>Nombre</th><th>Date pièce</th><th>Scan</th><th>Opérateur</th></tr></thead>
+            <thead><tr><th>Lot</th><th>P</th><th>S/M</th><th>Étiquette</th><th>Résultat</th><th>Indice</th><th>Nombre</th><th>Date pièce</th><th>Scan</th><th>Opérateur</th></tr></thead>
             <tbody>{filteredHistoryScans.map((piece, index) => <tr key={`${piece.lotId}-${piece.id || index}`}>
               <td>#{piece.lotId}</td><td>{piece.pn || 'En attente'}</td><td>{piece.sinterne}</td>
-              <td><code>{piece.label}</code></td><td>{piece.result}</td>
+              <td><code>{piece.label}</code></td><td><StatusBadge status={piece.result} /></td>
               <td><strong className={piece.indicator === 'DOUBLON' ? 'douchage-guide-duplicate' : piece.indicator === 'MELANGE' ? 'douchage-count-melange' : ''}>
                 {piece.indicator || '—'}
               </strong></td>
@@ -779,36 +967,17 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
             </tr>)}
             {!filteredHistoryScans.length && <tr><td colSpan={10}>Aucun scan d’inventaire pour ces filtres.</td></tr>}</tbody>
           </table></div>}
+          {historyView === 'scan' && <Pagination page={scanHistoryPage} totalPages={totalPages(scanHistoryTotal)}
+            total={scanHistoryTotal} limit={50} onPage={setScanHistoryPage} />}
         </section>
-        {detail && <section className="card douchage-panel inventory-list-panel">
-          <div className="inventory-subsection-heading">
-            <div><h3>Pièces du lot #{detail.lot.id}</h3><p>P : {detail.lot.pn || 'en attente'} · S : {detail.generatedS}</p></div>
-            <div className="inventory-history-detail-actions">
-              {administrator && detail.total > 0 && <button type="button" className="btn btn-danger" disabled={busy}
-                onClick={clearAllScans}>Supprimer tous les scans</button>}
-              <button type="button" className="btn btn-outline" onClick={() => setDetail(null)}>Fermer</button>
-            </div>
-          </div>
-          <div className="table-wrapper"><table className="data-table">
-            <thead><tr><th>Étiquette</th><th>Résultat</th><th>Indice</th><th>Nombre</th><th>Date pièce</th><th>Scan</th><th>Opérateur</th></tr></thead>
-            <tbody>{detail.pieces.map(piece => <tr key={piece.id}>
-              <td><code>{piece.label}</code></td><td>{piece.result}</td>
-              <td><strong className={piece.indicator === 'DOUBLON' ? 'douchage-guide-duplicate' : piece.indicator === 'MELANGE' ? 'douchage-count-melange' : ''}>
-                {piece.indicator || '—'}
-              </strong></td>
-              <td><strong>{piece.indicatorCount || 0}</strong></td>
-              <td>{piece.pieceDate || 'Absente / invalide'}</td><td>{date(piece.scannedAt)}</td><td>{piece.operator}</td>
-            </tr>)}
-            {!detail.pieces.length && <tr><td colSpan={7}>Aucune pièce enregistrée.</td></tr>}</tbody>
-          </table></div>
-        </section>}
       </div>
     </div>
   )
 
   if (!pda && section === 'reporting') return (
     <div className="inventory-desktop">
-      <div className="inventory-desktop-content">
+      <div className="inventory-desktop-content inventory-reporting-page">
+        <InventoryNavigation section={section} />
         <div className="inventory-subsection-heading">
           <div><h2>Reporting inventaire EcoPack</h2><p>Statistiques limitées aux lots d’inventaire.</p></div>
           {administrator && <button type="button" className="btn btn-danger" disabled={busy}
@@ -816,7 +985,7 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
         </div>
         {error && <div className="douchage-error" role="alert">{error}</div>}
         {resetNotice && <div className="douchage-notice" role="status">{resetNotice}</div>}
-        {reporting ? <div className="inventory-reporting-kpis">
+        {reporting ? <><div className="inventory-reporting-kpis">
           <article><span>Lots</span><strong>{reporting.lots}</strong></article>
           <article className="complete"><span>Terminés</span><strong>{reporting.complete}</strong></article>
           <article className="incomplete"><span>Incomplets</span><strong>{reporting.incomplete}</strong></article>
@@ -825,7 +994,15 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
           <article><span>Quantité attendue</span><strong>{reporting.quantity}</strong></article>
           <article className="incomplete"><span>Mélanges</span><strong>{reporting.melange || 0}</strong></article>
           <article className="current"><span>Doublons</span><strong>{reporting.duplicate || 0}</strong></article>
-        </div> : <p role="status">Chargement du reporting inventaire…</p>}
+        </div><div className="inventory-reporting-charts">
+          <article className="inventory-report-card"><h3>État des vérifications</h3><p>Répartition des lots enregistrés</p>
+            {[['Terminés', reporting.complete, 'complete'], ['En cours', reporting.current, 'current'], ['Incomplets', reporting.incomplete, 'incomplete']].map(([label, value, kind]) =>
+              <div className="inventory-report-bar" key={label}><div><span>{label}</span><strong>{value} / {reporting.lots}</strong></div><div className="inventory-report-track"><i className={kind} style={{ width: `${reporting.lots ? value / reporting.lots * 100 : 0}%` }} /></div></div>)}
+            <Link className="btn btn-outline" to="/inventaire-ecopacks?tab=history">Consulter les vérifications</Link>
+          </article>
+          <article className="inventory-report-card"><h3>Suivi des pièces</h3><p>Comptage cumulé des vérifications enregistrées</p><div className="inventory-report-total">{reporting.ok}<small>pièces comptées</small></div>
+            <p>{reporting.incomplete} lot(s) incomplet(s) à reprendre pour terminer la vérification.</p></article>
+        </div></> : <p role="status">Chargement du reporting inventaire…</p>}
       </div>
     </div>
   )
@@ -868,30 +1045,32 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
           </div>
           <div className="inventory-page-actions">
             <button type="button" className="btn btn-outline" onClick={() => setShowGuide(true)}>Guide illustré</button>
-            <Link className="btn btn-outline" to="/controle-douchage?view=inventory&tab=history">Historique inventaire</Link>
-            <Link className="btn btn-outline" to="/controle-douchage?view=inventory&tab=reporting">Reporting inventaire</Link>
             <Link className="btn btn-primary" to="/pda" target="_blank" rel="noopener noreferrer">Menu PDA Zebra</Link>
           </div>
         </header>}
+        {!pda && <InventoryNavigation section={section} />}
         <DouchageSteps
           variant="inventory"
           countMode={detail?.lot.mode || countMode}
-          activeStep={!detail ? 1 : detail.lot.progress >= detail.lot.quantity ? 3 : 2}
+          activeStep={!detail ? 1 : completed ? 3 : 2}
           autoScan={autoScan} />
         {error && <div className="douchage-error" role="alert">{error}</div>}
+        {!pda && resetNotice && <div className="douchage-notice" role="status">{resetNotice}</div>}
         {!canWrite && <p className="douchage-notice">Accès en lecture seule.</p>}
         <div className="douchage-grid inventory-grid">
           <section className="card douchage-panel inventory-panel">
             <p className="inventory-next-action" role="status">
               {!detail
                 ? countMode === 'CONNUE' ? 'Étape 1 · Renseignez P, Q et S/M' : 'Étape 1 · Créez un lot pour commencer le scan'
-                : detail.lot.progress >= detail.lot.quantity
-                  ? '→ Lot terminé : préparez le lot suivant'
-                  : '→ Scannez maintenant les pièces une par une'}
+                : completed
+                  ? 'Lot terminé · comptage clôturé'
+                  : detail.lot.status === 'INCOMPLET' ? 'Comptage en pause · reprenez le lot' : 'Comptage en cours · scannez les pièces'}
             </p>
             <h3>{detail ? `Lot d’inventaire #${detail.lot.id}` : 'Préparer le lot'}</h3>
             <p className="douchage-operator">Opérateur connecté <strong>{user?.fullName || user?.matricule}</strong> <span>· {user?.matricule}</span></p>
             {!detail && canWrite && <form onSubmit={create}>
+              <div className="inventory-recheck-note"><strong>Vérifier un EcoPack</strong>
+                <span>Un S/M déjà terminé peut être vérifié à nouveau. L’ancien comptage reste dans l’historique. Chaque pièce doit être unique et correspondre au PN.</span></div>
               <p className="inventory-section-label">1. Choisir le mode de comptage</p>
               <div className="inventory-mode-choice" role="group" aria-label="Mode de comptage">
                 <button type="button" className={countMode === 'CONNUE' ? 'active' : ''}
@@ -907,20 +1086,21 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
                 <p className="inventory-section-label">2. Renseigner l’étiquette du lot</p>
                 <div className="inventory-field">
                 <label htmlFor="inventory-p">Référence P</label>
-                <input id="inventory-p" className="form-input" value={pnSetup} maxLength={128}
-                  autoComplete="off" placeholder="P112584523R02"
-                  onChange={event => setPnSetup(event.target.value)} />
+                <input ref={setupPnInput} id="inventory-p" className="form-input" value={pnSetup} maxLength={128}
+                  autoComplete="off" placeholder="112584523R02"
+                  onChange={changeSetupPn} onBlur={blurSetupPn} onKeyDown={event => advanceSetup(event, 'quantity')} />
                 <small>Code produit figurant sur l’étiquette.</small>
                 </div>
                 <div className="inventory-field">
                 <label htmlFor="inventory-q">Quantité attendue Q</label>
-                <input id="inventory-q" type="number" min="1" max="2147483647" step="1" required
-                  className="form-input" value={quantity} disabled={busy} onChange={event => setQuantity(event.target.value)} />
+                <input ref={setupQuantityInput} id="inventory-q" type="text" inputMode="numeric" required
+                  className="form-input" value={quantity} disabled={busy} onChange={changeSetupQuantity}
+                  onKeyDown={event => advanceSetup(event, 'serial')} />
                 <small>Nombre de pièces attendu dans ce lot.</small>
                 </div>
                 <div className="inventory-field">
                 <label htmlFor="inventory-s">Série / contenant S/M</label>
-                <input id="inventory-s" className="form-input" value={serialSetup} maxLength={128}
+                <input ref={setupSerialInput} id="inventory-s" className="form-input" value={serialSetup} maxLength={128}
                   autoComplete="off" placeholder="S260154365"
                   onChange={event => setSerialSetup(event.target.value)} />
                 <small>Identifiant du contenant à inventorier.</small>
@@ -933,53 +1113,56 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
               </button>
             </form>}
             {detail && <>
-              <p>P : <strong>{detail.lot.pn || 'en attente de la première pièce reconnue'}</strong></p>
-              <p>S interne : <strong>{detail.generatedS}</strong></p>
-              <p>Quantité : <strong>{detail.lot.quantityKnown ? detail.lot.quantity : 'Inconnue — sera fixée à la fermeture'}</strong></p>
-              <p>Mode : <strong>{detail.lot.mode || 'CONNUE'}</strong></p>
-              <p>État : <strong>{detail.lot.status}</strong></p>
+              <dl className="inventory-lot-facts">
+                <div><dt>Référence PN</dt><dd>{detail.lot.pn?.replace(/^P/i, '') || 'À détecter au premier scan'}</dd></div>
+                <div><dt>Contenant S/M</dt><dd>{detail.generatedS}</dd></div>
+                <div><dt>Mode de comptage</dt><dd>{detail.lot.mode === 'RAFALE' ? 'Scan en rafale' : 'Quantité connue'}</dd></div>
+                <div><dt>Quantité attendue</dt><dd>{detail.lot.quantityKnown ? detail.lot.quantity : 'Calculée à la clôture'}</dd></div>
+                <div><dt>État</dt><dd><StatusBadge status={detail.lot.status} /></dd></div>
+              </dl>
               {(detail.lot.duplicateCount > 0 || detail.lot.melange) && <div className="inventory-indicator-warning" role="status">
                 {detail.lot.duplicateCount > 0 && <strong>Doublon détecté : {detail.lot.duplicateCount}</strong>}
                 {detail.lot.melange && <strong>Mélange de références : {detail.lot.melangeRefs || 'détecté'}</strong>}
               </div>}
-              {detail.lot.progress === 0 && <button type="button" className="btn btn-outline" disabled={busy}
+              <div className="inventory-lot-actions">
+              <button type="button" className="btn btn-outline" onClick={() => setShowPieces(true)}><InventoryIcon name="scan" /> Afficher les pièces douchées</button>
+              {canWrite && owner && detail.lot.progress === 0 && <button type="button" className="btn btn-outline" disabled={busy}
                 onClick={() => {
                   setCountMode(detail.lot.mode === 'RAFALE' ? 'RAFALE' : 'CONNUE')
                   setQuantity(detail.lot.quantityKnown ? String(detail.lot.quantity) : '')
                   setPnSetup(detail.lot.pn || '')
                   setSerialSetup(detail.lot.serialCode || '')
-                  setPosteSetup(detail.lot.poste || 'ZEBRA-MC330L')
                   setShowSetup(true)
                 }}>Changer de mode</button>}
-              {detail.lot.progress > 0 && <button type="button" className="btn btn-outline" disabled={busy}
+              {canWrite && owner && !completed && detail.lot.progress > 0 && <button type="button" className="btn btn-outline" disabled={busy}
                 onClick={cancelLastScan}>Annuler le dernier scan</button>}
-              {(detail.lot.mode === 'RAFALE' || !detail.lot.quantityKnown)
-                && detail.lot.status !== 'TERMINE' && detail.lot.progress > 0 &&
+              {canWrite && owner && !detail.lot.quantityKnown
+                && detail.lot.status === 'EN_COURS' && detail.lot.progress > 0 &&
                 <button type="button" className="btn btn-primary" disabled={busy}
-                  onClick={finishRafale}>Terminer le lot</button>}
+                  onClick={finishRafale}>Clôturer · {detail.lot.progress} pièces</button>}
               {detail.lot.status === 'TERMINE' && <button type="button" className="btn btn-primary" disabled={busy}
                 onClick={printInventoryLabel}>Imprimer l’étiquette</button>}
-              {!detail.lot.quantityKnown && detail.lot.progress > 0 && <button type="button" className="btn btn-primary" disabled={busy}
-                onClick={closeUnknownLot}>Fermer l’Ecopack — fixer Q</button>}
               {canWrite && owner && detail.lot.status !== 'TERMINE' && <button type="button" className="btn btn-outline" disabled={busy}
                 onClick={() => changeStatus(detail.lot.status === 'INCOMPLET')}>
-                {detail.lot.status === 'INCOMPLET' ? 'Reprendre le lot' : 'Mettre en incomplet'}
+                {detail.lot.status === 'INCOMPLET' ? 'Reprendre le lot' : detail.lot.progress === 0 ? 'Annuler la préparation' : 'Mettre en incomplet'}
               </button>}
-              {detail.lot.status === 'TERMINE' && <button type="button" className="btn btn-primary"
-                onClick={() => { setDetail(null); setScan(''); setResult(null) }}>Préparer le lot suivant</button>}
+              {detail.lot.status === 'TERMINE' && canWrite && detail.lot.pn && detail.lot.serialCode && <button type="button" className="btn btn-outline"
+                onClick={() => recheck(detail.lot)}>Revérifier cet EcoPack</button>}
+              {canWrite && canPrepareAnother && <button type="button" className="btn btn-primary" disabled={busy}
+                onClick={prepareAnotherLot}>Préparer un autre lot</button>}
               {administrator && detail.lot.progress > 0 && <button type="button" className="btn btn-danger" disabled={busy}
                 onClick={clearAllScans}>Supprimer tous les scans</button>}
+              </div>
             </>}
           </section>
           <section className="card douchage-panel inventory-panel">
-            <h3>{detail ? 'Scanner les pièces' : 'Avant de scanner'}</h3>
+            <h3>{completed ? 'Résultat du comptage' : detail ? 'Scanner les pièces' : 'Avant de scanner'}</h3>
             {detail ? <>
-              <p>P : <strong>{detail.lot.pn || 'en attente de P'}</strong><br />
-                S interne : <strong>{detail.generatedS}</strong></p>
-              <div className="douchage-counter inventory-counter">{detail.lot.progress} / {detail.lot.quantityKnown ? detail.lot.quantity : '—'}</div>
+              <div className="inventory-count-card"><span>{completed ? 'Comptage terminé' : 'Pièces validées'}</span>
+              <div className="douchage-counter inventory-counter">{detail.lot.progress}{detail.lot.quantityKnown && <small> / {detail.lot.quantity}</small>}</div>
               {detail.lot.quantityKnown
                 ? <progress max={detail.lot.quantity} value={detail.lot.progress} aria-label="Avancement de l’inventaire" />
-                : <progress max={1} value={detail.lot.progress > 0 ? 1 : 0} aria-label="Quantité inconnue" />}
+                : <span className="inventory-live-count">Quantité finale calculée à la clôture</span>}</div>
               {canScan && <form onSubmit={scanPiece}>
                 <label className="douchage-auto-scan">
                   <input type="checkbox" checked={autoScan} disabled={busy}
@@ -1047,12 +1230,13 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
         </form>
       </div>}
       {showGuide && <DouchageGuide variant="inventory" onClose={() => setShowGuide(false)} />}
+      {showPieces && detail && <InventoryScannedPieces lot={detail.lot} onClose={() => { setShowPieces(false); if (canScan) window.setTimeout(() => input.current?.focus(), 0) }} />}
       {scanAlert && <InventoryPdaAlert alert={scanAlert} onAcknowledge={() => {
         setScanAlert(null)
         setScan('')
         attempted.current = null
         window.setTimeout(() => input.current?.focus(), 0)
-      }} onContinue={confirmDuplicate} onCancel={() => {
+      }} onCancel={() => {
         setScanAlert(null)
         setScan('')
         attempted.current = null

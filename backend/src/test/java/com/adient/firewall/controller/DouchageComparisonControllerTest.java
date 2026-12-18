@@ -37,11 +37,11 @@ class DouchageComparisonControllerTest {
             when(permissions.hasAccess("operator", "douchage", "read")).thenReturn(true);
             when(permissions.hasAccess("operator", "delibera", "read")).thenReturn(true);
             when(permissions.hasAccess("operator", "firewall", "read")).thenReturn(true);
-            assertThrows(AccessDeniedException.class, () -> controller.compare(null, null, null, 1));
+            assertThrows(AccessDeniedException.class, () -> controller.compare(null, null, null, null, 1));
             verifyNoInteractions(repository);
             when(permissions.hasAccess("operator", "csl", "read")).thenReturn(true);
-            controller.compare(null, null, null, 1);
-            verify(repository).compare(null, null, null, 1);
+            controller.compare(null, null, null, null, 1);
+            verify(repository).compare(null, null, null, null, 1);
         } finally {
             SecurityContextHolder.clearContext();
         }

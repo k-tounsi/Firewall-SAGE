@@ -1,5 +1,5 @@
 import React from 'react'
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
+import { createBrowserRouter, RouterProvider, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { AuthProvider, useAuth } from './contexts/AuthContext.jsx'
 import { LangProvider } from './contexts/LangContext.jsx'
 import Layout from './components/Layout.jsx'
@@ -103,6 +103,16 @@ function DouchagePdaRoute({ children }) {
   return children
 }
 
+function DouchageEntry() {
+  const { search } = useLocation()
+  const params = new URLSearchParams(search)
+  if (params.get('view') === 'inventory') {
+    const tab = params.get('tab')
+    return <Navigate to={['history', 'reporting'].includes(tab) ? `/inventaire-ecopacks?tab=${tab}` : '/inventaire-ecopacks'} replace />
+  }
+  return <ControleDouchage />
+}
+
 function AppRoutes() {
   const { token } = useAuth()
   return (
@@ -112,7 +122,7 @@ function AppRoutes() {
       <Route path="/home"                   element={<PrivateRoute><Home /></PrivateRoute>} />
       <Route path="/firewall"               element={<PrivateRoute><Firewall /></PrivateRoute>} />
       <Route path="/csl"                    element={<PrivateRoute><Csl /></PrivateRoute>} />
-      <Route path="/controle-douchage"       element={<DouchageRoute><ControleDouchage /></DouchageRoute>} />
+      <Route path="/controle-douchage"       element={<DouchageRoute><DouchageEntry /></DouchageRoute>} />
       <Route path="/inventaire-ecopacks"  element={<DouchageRoute><InventaireEcoPacks /></DouchageRoute>} />
       <Route path="/pda"                     element={<DouchagePdaRoute><PdaMenu /></DouchagePdaRoute>} />
       <Route path="/pda/inventaire"          element={<DouchagePdaRoute><InventaireEcoPacks pda /></DouchagePdaRoute>} />
@@ -146,14 +156,15 @@ function AppRoutes() {
   )
 }
 
+const router = createBrowserRouter([{ path: '*', element: <><AppRoutes /><BarcodeErrorDialog /></> }], {
+  future: { v7_relativeSplatPath: true },
+})
+
 export default function App() {
   return (
     <LangProvider>
       <AuthProvider>
-        <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-          <AppRoutes />
-          <BarcodeErrorDialog />
-        </BrowserRouter>
+        <RouterProvider router={router} future={{ v7_startTransition: true }} />
       </AuthProvider>
     </LangProvider>
   )

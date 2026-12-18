@@ -50,6 +50,47 @@ public class EcoPackInventoryRepository {
             this(id, inventoryId, label, result, pieceDate, scannedAt, operator, indicator, 0);
         }
     }
+    public record HistoryScan(long id, long lotId, String pn, String sinterne, String label, String result,
+                              LocalDate pieceDate, LocalDateTime scannedAt, String operator,
+                              String indicator, long indicatorCount) {}
+    public record HistoryPage(List<HistoryScan> rows, long total, int page) {}
+
+    public HistoryPage scanHistory(String search, String pn, String status, LocalDate date, int page) {
+        if (page < 1 || page > 1000000) throw new IllegalArgumentException("Page invalide.");
+        StringBuilder where = new StringBuilder(" FROM SYSTEM.ECOPACK_INVENTORY_SCAN s JOIN SYSTEM.ECOPACK_INVENTORY i ON i.ID=s.INVENTORY_ID WHERE 1=1");
+        var args = new java.util.ArrayList<Object>();
+        if (search != null && !search.isBlank()) {
+            where.append(" AND (UPPER(s.LABEL) LIKE ? OR UPPER(s.PN) LIKE ? OR UPPER(i.SERIAL_CODE) LIKE ? OR UPPER(s.OPERATOR_NAME) LIKE ? OR TO_CHAR(i.ID) LIKE ?)");
+            String term = "%" + search.trim().toUpperCase(Locale.ROOT) + "%";
+            for (int n = 0; n < 5; n++) args.add(term);
+        }
+        if (pn != null && !pn.isBlank()) {
+            where.append(" AND UPPER(s.PN) LIKE ?");
+            args.add("%" + pn.trim().toUpperCase(Locale.ROOT) + "%");
+        }
+        if (status != null && !status.isBlank()) {
+            where.append(" AND (s.RESULT=? OR s.INDICATOR=?)");
+            args.add(status); args.add(status);
+        }
+        if (date != null) {
+            where.append(" AND s.SCANNED_AT>=? AND s.SCANNED_AT<?");
+            args.add(Timestamp.valueOf(date.atStartOfDay()));
+            args.add(Timestamp.valueOf(date.plusDays(1).atStartOfDay()));
+        }
+        Long total = db.queryForObject("SELECT COUNT(*)" + where, Long.class, args.toArray());
+        args.add((page - 1L) * 50);
+        List<HistoryScan> rows = db.query("SELECT s.ID,s.INVENTORY_ID,s.PN,i.SERIAL_CODE,s.LABEL,s.RESULT,s.PIECE_DATE,s.SCANNED_AT,s.OPERATOR_NAME,s.INDICATOR,s.INDICATOR_COUNT"
+                + where + " ORDER BY s.ID DESC OFFSET ? ROWS FETCH NEXT 50 ROWS ONLY", (rs, row) -> {
+            Date pieceDate = rs.getDate("PIECE_DATE");
+            String serial = rs.getString("SERIAL_CODE");
+            long lotId = rs.getLong("INVENTORY_ID");
+            return new HistoryScan(rs.getLong("ID"), lotId, rs.getString("PN"),
+                    serial == null ? "SINV" + lotId : serial, rs.getString("LABEL"), rs.getString("RESULT"),
+                    pieceDate == null ? null : pieceDate.toLocalDate(), rs.getTimestamp("SCANNED_AT").toLocalDateTime(),
+                    rs.getString("OPERATOR_NAME"), rs.getString("INDICATOR"), rs.getLong("INDICATOR_COUNT"));
+        }, args.toArray());
+        return new HistoryPage(rows, total == null ? 0 : total, page);
+    }
 
     @PostConstruct
     public void init() {
@@ -224,12 +265,12 @@ public class EcoPackInventoryRepository {
     }
 
     public List<Inventory> list(int page) {
-        return db.query(INVENTORY_SQL + " ORDER BY i.ID DESC OFFSET ? ROWS FETCH NEXT 50 ROWS ONLY",
+        return db.query(INVENTORY_SQL + " WHERE NVL(i.SCAN_COUNT,0)>0 ORDER BY i.ID DESC OFFSET ? ROWS FETCH NEXT 50 ROWS ONLY",
                 INVENTORY, (page - 1L) * 50);
     }
 
     public long count() {
-        Long count = db.queryForObject("SELECT COUNT(*) FROM SYSTEM.ECOPACK_INVENTORY", Long.class);
+        Long count = db.queryForObject("SELECT COUNT(*) FROM SYSTEM.ECOPACK_INVENTORY WHERE NVL(SCAN_COUNT,0)>0", Long.class);
         if (count == null) throw new IllegalStateException("Impossible de compter les inventaires.");
         return count;
     }
@@ -265,9 +306,13 @@ public class EcoPackInventoryRepository {
         return db.query("""
                 SELECT ID,INVENTORY_ID,LABEL,RESULT,PIECE_DATE,SCANNED_AT,OPERATOR_NAME,INDICATOR,INDICATOR_COUNT
                 FROM SYSTEM.ECOPACK_INVENTORY_SCAN
-                WHERE INVENTORY_ID=? AND UPPER(LABEL)=UPPER(?)
+                WHERE INVENTORY_ID=? AND (
+                    UPPER(TRIM(LABEL))=UPPER(TRIM(?))
+                    OR (UPPER(TRIM(?)) LIKE 'P%' AND UPPER(TRIM(LABEL))=UPPER(SUBSTR(TRIM(?),2)))
+                    OR (UPPER(TRIM(LABEL)) LIKE 'P%' AND UPPER(SUBSTR(TRIM(LABEL),2))=UPPER(TRIM(?)))
+                )
                 ORDER BY ID FETCH FIRST 1 ROW ONLY
-                """, PIECE, inventoryId, label).stream().findFirst();
+                """, PIECE, inventoryId, label, label, label, label).stream().findFirst();
     }
 
     public boolean serialUsed(String serialCode) {
@@ -276,6 +321,11 @@ public class EcoPackInventoryRepository {
                 WHERE UPPER(NVL(SERIAL_CODE,''))=UPPER(?)
                 """, Integer.class, serialCode);
         return count != null && count > 0;
+    }
+
+    public Optional<Inventory> latestBySerial(String serialCode) {
+        return db.query(INVENTORY_SQL + " WHERE UPPER(TRIM(i.SERIAL_CODE))=UPPER(?) ORDER BY i.ID DESC FETCH FIRST 1 ROW ONLY",
+                INVENTORY, serialCode).stream().findFirst();
     }
 
     public boolean serialUsedExcluding(long inventoryId, String serialCode) {
@@ -308,6 +358,15 @@ public class EcoPackInventoryRepository {
 
     public void setStatus(long id, String status) {
         db.update("UPDATE SYSTEM.ECOPACK_INVENTORY SET STATUS=? WHERE ID=?", status, id);
+    }
+
+    public void discardEmpty(long id) {
+        int removed = db.update("""
+                DELETE FROM SYSTEM.ECOPACK_INVENTORY i
+                WHERE i.ID=? AND NVL(i.SCAN_COUNT,0)=0
+                  AND NOT EXISTS (SELECT 1 FROM SYSTEM.ECOPACK_INVENTORY_SCAN s WHERE s.INVENTORY_ID=i.ID)
+                """, id);
+        if (removed != 1) throw new IllegalArgumentException("Ce lot contient déjà des scans. Rechargez-le.");
     }
 
     public void start(long id) {

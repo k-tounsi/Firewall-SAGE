@@ -1,6 +1,15 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { changeReportProject, referencesForProject } from '../utils/douchageReportReferences.js'
 
+function currentReportDate() {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Tunis', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(new Date()).reduce((parts, part) => {
+    if (part.type !== 'literal') parts[part.type] = part.value
+    return parts
+  }, {})
+}
+
 function Icon({ name }) {
   const paths = {
     search: <><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></>,
@@ -72,7 +81,13 @@ export default function DouchageReportFilters({ filters, setFilters, onReset, pr
   const availableReferences = referencesForProject(references, filters.project)
   const changePeriod = value => {
     setPeriod(value)
-    setFilters(previous => ({ ...previous, date: '', month: '' }))
+    const today = currentReportDate()
+    const month = `${today.year}-${today.month}`
+    setFilters(previous => ({
+      ...previous,
+      date: value === 'date' ? previous.date || `${month}-${today.day}` : '',
+      month: value === 'month' ? previous.month || month : '',
+    }))
   }
   const allProjects = [...new Map([...projects, ...references.map(ref => ref.projet)]
     .filter(value => typeof value === 'string' && value.trim())

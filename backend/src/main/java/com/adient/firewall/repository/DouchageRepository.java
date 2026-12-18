@@ -755,13 +755,13 @@ public class DouchageRepository {
         List<Object> pnArgs = new ArrayList<>(scanArgs);
         String pnFilter = scanJoin;
         List<ReportingPn> topPn = db.query("""
-                SELECT s.PN_GALIA,
+                SELECT s.PN_GALIA, NVL(UPPER(TRIM(l.PROJET)), 'Sans projet') PROJECT_NAME,
                        COUNT(DISTINCT s.LOT_ID) LOTS,
                        SUM(CASE WHEN s.RESULTAT='OK' THEN 1 ELSE 0 END) OK_COUNT,
                        SUM(CASE WHEN s.RESULTAT='NOK' THEN 1 ELSE 0 END) NOK_COUNT,
                        SUM(CASE WHEN s.RESULTAT='MELANGE' THEN 1 ELSE 0 END) MELANGE_COUNT
-                """ + pnFilter + " GROUP BY s.PN_GALIA HAVING SUM(CASE WHEN s.RESULTAT IN ('MELANGE','NOK') THEN 1 ELSE 0 END)>0 ORDER BY (SUM(CASE WHEN s.RESULTAT='MELANGE' THEN 1 ELSE 0 END) + SUM(CASE WHEN s.RESULTAT='NOK' THEN 1 ELSE 0 END)) DESC FETCH FIRST 10 ROWS ONLY",
-                (rs, row) -> new ReportingPn(rs.getString("PN_GALIA"), rs.getLong("LOTS"),
+                """ + pnFilter + " GROUP BY s.PN_GALIA, NVL(UPPER(TRIM(l.PROJET)), 'Sans projet') HAVING SUM(CASE WHEN s.RESULTAT IN ('MELANGE','NOK') THEN 1 ELSE 0 END)>0 ORDER BY (SUM(CASE WHEN s.RESULTAT='MELANGE' THEN 1 ELSE 0 END) + SUM(CASE WHEN s.RESULTAT='NOK' THEN 1 ELSE 0 END)) DESC FETCH FIRST 10 ROWS ONLY",
+                (rs, row) -> new ReportingPn(rs.getString("PN_GALIA"), rs.getString("PROJECT_NAME"), rs.getLong("LOTS"),
                         rs.getLong("OK_COUNT"), rs.getLong("NOK_COUNT"), rs.getLong("MELANGE_COUNT")),
                 pnArgs.toArray());
         List<ReportingGroup> projects = reportingGroups(scanJoin, scanArgs, "NVL(UPPER(TRIM(l.PROJET)), 'Sans projet')");
@@ -770,7 +770,17 @@ public class DouchageRepository {
         List<ReportingGroup> shifts = reportingGroups(scanJoin, scanArgs,
                 "CASE WHEN TO_CHAR(s.DATE_SCAN, 'HH24') >= '06' AND TO_CHAR(s.DATE_SCAN, 'HH24') < '14' THEN 'Matin (06h-14h)' "
                 + "WHEN TO_CHAR(s.DATE_SCAN, 'HH24') >= '14' AND TO_CHAR(s.DATE_SCAN, 'HH24') < '22' THEN 'Après-midi (14h-22h)' ELSE 'Nuit (22h-06h)' END");
-        List<ReportingGroup> operators = reportingGroups(scanJoin, scanArgs, "NVL(TRIM(s.OPERATEUR), 'Inconnu')");
+        Map<String, String> operatorNames = new HashMap<>();
+        for (var user : quality.listUsers()) {
+            if (user.matricule() != null && user.fullName() != null && !user.fullName().isBlank()) {
+                operatorNames.put(user.matricule().trim().toUpperCase(Locale.ROOT),
+                        user.fullName().trim() + " · " + user.matricule().trim());
+            }
+        }
+        List<ReportingGroup> operators = reportingGroups(scanJoin, scanArgs, "NVL(TRIM(s.OPERATEUR), 'Inconnu')")
+                .stream().map(group -> new ReportingGroup(
+                        operatorNames.getOrDefault(group.label().toUpperCase(Locale.ROOT), group.label()),
+                        group.scans(), group.okCount(), group.nokCount(), group.melangeCount())).toList();
         return new ReportingSummary(lots, complete, incomplete, current, scans, ok, nok, melange, topPn, projects, days, months, shifts, operators);
     }
 

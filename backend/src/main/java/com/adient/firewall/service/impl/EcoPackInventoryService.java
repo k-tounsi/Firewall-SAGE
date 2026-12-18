@@ -93,8 +93,20 @@ public class EcoPackInventoryService {
         if (serialCode.isEmpty()) {
             throw new IllegalArgumentException("Le numéro de série S/M ne peut pas être vide.");
         }
-        if (inventories.serialUsed(serialCode)) {
-            throw new IllegalArgumentException("Ce numéro de série S/M est déjà utilisé dans un autre lot.");
+        var previous = inventories.latestBySerial(serialCode);
+        if (previous.isPresent()) {
+            inventories.lock(previous.get().id());
+            var existing = inventories.find(previous.get().id());
+            if (!"TERMINE".equals(existing.status())) {
+                if (!existing.operator().equals(actor)) {
+                    throw new AccessDeniedException("Cet EcoPack est déjà en cours de vérification par un autre opérateur.");
+                }
+                if (!champ.equalsIgnoreCase(existing.champ()) || existing.quantity() != quantity) {
+                    throw new IllegalArgumentException("Cet EcoPack a une vérification ouverte avec un autre PN ou une autre quantité.");
+                }
+                if ("INCOMPLET".equals(existing.status())) inventories.setStatus(existing.id(), "EN_COURS");
+                return detail(existing.id(), 1);
+            }
         }
 
         long id = inventories.create("CONNUE", quantity, pn, champ,
@@ -146,9 +158,6 @@ public class EcoPackInventoryService {
         }
         if (serialCode.isEmpty()) {
             throw new IllegalArgumentException("Le numéro de série S/M ne peut pas être vide.");
-        }
-        if (inventories.serialUsed(serialCode)) {
-            throw new IllegalArgumentException("Ce numéro de série S/M est déjà utilisé dans un autre lot.");
         }
         inventories.setSessionDetails(id, "CONNUE", quantity, pn, champ,
                 serialCode, posteClean);
@@ -219,17 +228,17 @@ public class EcoPackInventoryService {
         if (!lot.operator().equals(actor)) {
             throw new AccessDeniedException("Ce lot appartient à un autre opérateur.");
         }
-        if (!java.util.Set.of("EN_COURS", "TERMINE").contains(lot.status())) {
+        if (!"EN_COURS".equals(lot.status())) {
             throw new IllegalArgumentException("Reprenez un lot incomplet avant de scanner.");
         }
 
-        String piecePn = lot.pn();
+        String piecePn = null;
         String champ = DouchageRules.controlChamp(raw);
 
         if (raw.toUpperCase(Locale.ROOT).startsWith("P")
                 && raw.length() >= 13) {
-            piecePn = DouchageRules.pn(raw);
-            champ = DouchageRules.controlChamp(piecePn);
+            Reference candidate = references.byChamp(champ).orElse(null);
+            if (candidate != null) piecePn = candidate.pnGalia().toUpperCase(Locale.ROOT);
         } else if (raw.length() >= 12) {
             Reference candidate = references.byChamp(champ).orElse(null);
             if (candidate != null) {
@@ -247,15 +256,21 @@ public class EcoPackInventoryService {
             }
         }
 
-        if (lot.pn() == null) {
-            if (piecePn == null) piecePn = "INCONNU-" + champ;
+        if (piecePn == null) return new ScanResult(detail(id, 1), false, "NOK",
+                "Référence de la pièce inconnue ou illisible. Scan refusé.",
+                lot.melange(), lot.duplicateCount(), lot.melangeRefs());
+
+        if (lot.pn() == null && champ != null && !champ.isBlank()) {
             inventories.setReference(id, piecePn,
                     champ.isBlank() ? DouchageRules.controlChamp(raw) : champ);
             lot = inventories.find(id);
         }
 
         boolean duplicate = inventories.duplicateInInventory(id, raw).isPresent();
-        String indicator = duplicate ? "DOUBLON" : null;
+        if (duplicate) return new ScanResult(detail(id, 1), true, "DOUBLON",
+                "Doublon refusé : cette pièce est déjà comptée dans cet EcoPack.",
+                lot.melange(), lot.duplicateCount(), lot.melangeRefs());
+        String indicator = null;
         String result;
         if (duplicate) {
             result = "DOUBLON";
@@ -273,6 +288,9 @@ public class EcoPackInventoryService {
             result = "OK";
         }
 
+        if ("MELANGE".equals(result)) return new ScanResult(detail(id, 1), false, "MELANGE",
+                "Mélange refusé : la référence de cette pièce diffère du PN de l’EcoPack.",
+                lot.melange(), lot.duplicateCount(), lot.melangeRefs());
         java.time.LocalDate date = DouchageRules.datePiece(raw);
         inventories.insert(id, piecePn == null ? lot.pn() : piecePn,
                 raw, duplicate ? "OK" : result, date, actor, indicator);
@@ -315,12 +333,16 @@ public class EcoPackInventoryService {
         inventories.lock(id);
         EcoPackInventoryRepository.Inventory lot = inventories.find(id);
         if (!lot.operator().equals(actor)) throw new AccessDeniedException("Ce lot appartient à un autre opérateur.");
-        if ("TERMINE".equals(lot.status()) || lot.progress() >= lot.quantity())
+        if ("TERMINE".equals(lot.status()) || (lot.quantityKnown() && lot.progress() >= lot.quantity()))
             throw new IllegalArgumentException("Ce lot est déjà terminé.");
         if (resume && !"INCOMPLET".equals(lot.status()))
             throw new IllegalArgumentException("Ce lot n'est pas incomplet.");
         if (!resume && !"EN_COURS".equals(lot.status()))
             throw new IllegalArgumentException("Ce lot est déjà incomplet.");
+        if (!resume && lot.progress() == 0) {
+            inventories.discardEmpty(id);
+            return null;
+        }
         inventories.setStatus(id, resume ? "EN_COURS" : "INCOMPLET");
         return detail(id, 1);
     }

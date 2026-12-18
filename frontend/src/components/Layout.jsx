@@ -300,7 +300,7 @@ export default function Layout({ children }) {
   const { t, lang, setLang } = useLang()
   const navigate   = useNavigate()
   const shift      = useMemo(() => getCurrentShift(t), [lang, t])
-  const handleLogout = () => { logout(); navigate('/login') }
+  const handleLogout = () => { if (logout()) navigate('/login') }
   const avatar     = (user?.fullName || user?.matricule || '?')[0].toUpperCase()
   const role       = (user?.role || '').toLowerCase()
   const roleColor  = ROLE_COLORS[role] || '#475569'

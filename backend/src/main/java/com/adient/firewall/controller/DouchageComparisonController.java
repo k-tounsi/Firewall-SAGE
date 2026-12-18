@@ -23,7 +23,8 @@ public class DouchageComparisonController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) String project,
+            @RequestParam(required = false) String source,
             @RequestParam(defaultValue = "1") int page) {
-        return ApiResponse.ok(repository.compare(from, to, project, page));
+        return ApiResponse.ok(repository.compare(from, to, project, source, page));
     }
 }

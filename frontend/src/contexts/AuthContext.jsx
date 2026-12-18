@@ -33,11 +33,13 @@ export function AuthProvider({ children }) {
   }, [])
 
   const logout = useCallback(() => {
+    if (!window.dispatchEvent(new Event('app:before-logout', { cancelable: true }))) return false
     localStorage.removeItem('fw_token')
     localStorage.removeItem('fw_user')
     localStorage.removeItem('fw_permissions')
     setUser(null)
     setPermissions(null)
+    return true
   }, [])
 
   const token = localStorage.getItem('fw_token')
