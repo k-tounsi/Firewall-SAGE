@@ -1,3 +1,4 @@
+import { notify, confirmAction, promptAction } from '../utils/sweetDialogs.js'
 import { useEffect, useState, useCallback } from 'react'
 import { deliberaFormsApi } from '../api/deliberaForms.api.js'
 import { projectsApi }      from '../api/projects.api.js'
@@ -122,7 +123,7 @@ function VerifModal({ record, type, onClose, onSaved, accent, apiVerify }) {
 
   const handleSave = async () => {
     if (!status) return
-    if (status === 'NOT_OK' && !comment.trim()) { alert(t('verif_comment_required')); return }
+    if (status === 'NOT_OK' && !comment.trim()) { notify(t('verif_comment_required')); return }
     setSaving(true)
     try {
       await apiVerify(type, record.ID, { status, comment })
@@ -246,7 +247,7 @@ function FormDemarrage({ initial, onSave, onCancel, projects, readOnly = false, 
   const setCtrl = (k, v) => setControles(p => ({ ...p, [k]: v }))
 
   const handleSubmit = async () => {
-    if (!projet) { alert(t('msg_proj_req')); return }
+    if (!projet) { notify(t('msg_proj_req')); return }
     setSaving(true)
     const formData = JSON.stringify({ poste, shift, operateur, controles, observations, date: todayFR() })
     try { await onSave({ projet, equipe:'', ligne:'', formData }) } finally { setSaving(false) }
@@ -400,7 +401,7 @@ function FormPokaYoke({ initial, onSave, onCancel, projects, readOnly = false, f
       : d))
 
   const handleSubmit = async () => {
-    if (!projet) { alert(t('msg_proj_req')); return }
+    if (!projet) { notify(t('msg_proj_req')); return }
     setSaving(true)
     const formData = JSON.stringify({ poste, devices, observations, date: todayFR() })
     try { await onSave({ projet, equipe:'', ligne:'', formData }) } finally { setSaving(false) }
@@ -581,7 +582,7 @@ function FormOk1ere({ initial, onSave, onCancel, projects, readOnly = false, for
   const setPoint = (lbl, field, val) => setPoints(p => ({ ...p, [lbl]: { ...p[lbl], [field]: val } }))
 
   const handleSubmit = async () => {
-    if (!projet) { alert(t('msg_proj_req')); return }
+    if (!projet) { notify(t('msg_proj_req')); return }
     setSaving(true)
     const formData = JSON.stringify({ poste, operateur, reference, machine, points, observations, date: todayFR() })
     try { await onSave({ projet, equipe:'', ligne:'', formData }) } finally { setSaving(false) }
@@ -821,7 +822,7 @@ function FormTab({ type, FormComponent, projects, allDefCodes, canWrite, canVeri
   }
 
   const handleDelete = async r => {
-    if (!window.confirm(`${t('msg_del_confirm')} #${r.ID} ?`)) return
+    if (!(await confirmAction(`${t('msg_del_confirm')} #${r.ID} ?`))) return
     try { await deliberaFormsApi.remove(type, r.ID); showToast(t('msg_delete_ok')); load() }
     catch { showToast(t('msg_err_delete'), 'error') }
   }

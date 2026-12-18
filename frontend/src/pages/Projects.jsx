@@ -1,3 +1,4 @@
+import { notify, confirmAction, promptAction } from '../utils/sweetDialogs.js'
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { projectsApi } from '../api/projects.api.js'
@@ -405,9 +406,9 @@ export default function Projects() {
   }
 
   const handleDelete = async (name) => {
-    if (!confirm(`Supprimer le projet ${name} ?`)) return
+    if (!(await confirmAction(`Supprimer le projet ${name} ?`))) return
     try { await projectsApi.delete(name); loadProjects() }
-    catch (e) { alert(apiErr(e)) }
+    catch (e) { notify(apiErr(e)) }
   }
 
   // ── Excel row mapper ──
@@ -588,22 +589,22 @@ export default function Projects() {
   }
 
   const handleDeleteRef = async (ref) => {
-    if (!confirm(`Supprimer la référence PDEF "${ref.PDEF}" ?`)) return
+    if (!(await confirmAction(`Supprimer la référence PDEF "${ref.PDEF}" ?`))) return
     try {
       await projectsApi.deleteRef(refsProject, ref.ROW_ID)
       loadRefs(refsProject, refsPag.page || 1)
-    } catch (e) { alert(apiErr(e)) }
+    } catch (e) { notify(apiErr(e)) }
   }
 
   const handleBulkDeleteRefs = async () => {
     if (selectedRefs.size === 0) return
-    if (!confirm(`Supprimer ${selectedRefs.size} référence(s) sélectionnée(s) ?`)) return
+    if (!(await confirmAction(`Supprimer ${selectedRefs.size} référence(s) sélectionnée(s) ?`))) return
     setBulkDeleting(true)
     try {
       await projectsApi.bulkDeleteRefs(refsProject, [...selectedRefs])
       clearRefSelection()
       loadRefs(refsProject, refsPag.page || 1)
-    } catch (e) { alert(apiErr(e)) }
+    } catch (e) { notify(apiErr(e)) }
     finally { setBulkDeleting(false) }
   }
 
@@ -627,9 +628,9 @@ export default function Projects() {
     finally { setSaving(false) }
   }
   const handleDeletePoste = async (p) => {
-    if (!confirm(`Supprimer le poste "${p.NOM || p.nom}" ?`)) return
+    if (!(await confirmAction(`Supprimer le poste "${p.NOM || p.nom}" ?`))) return
     try { await postesApi.delete(p.ID || p.id); loadPostes() }
-    catch (e) { alert(apiErr(e)) }
+    catch (e) { notify(apiErr(e)) }
   }
 
   const handlePosteExcel = async (e) => {
@@ -732,9 +733,9 @@ export default function Projects() {
     finally { setSaving(false) }
   }
   const handleDeleteDef = async (cod) => {
-    if (!confirm(`Supprimer le code défaut "${cod}" ?`)) return
+    if (!(await confirmAction(`Supprimer le code défaut "${cod}" ?`))) return
     try { await lookupApi.deleteDefCode(cod); loadDefCodes() }
-    catch (e) { alert(apiErr(e)) }
+    catch (e) { notify(apiErr(e)) }
   }
 
   const handleDefCodesExcel = async (event) => {

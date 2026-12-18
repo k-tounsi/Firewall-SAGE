@@ -1,3 +1,4 @@
+import { notify, confirmAction, promptAction } from '../utils/sweetDialogs.js'
 import { useEffect, useState, useCallback } from 'react'
 import { auditFormsApi }  from '../api/auditForms.api.js'
 import { projectsApi }    from '../api/projects.api.js'
@@ -122,7 +123,7 @@ function VerifModal({ record, type, onClose, onSaved, accent, apiVerify }) {
 
   const handleSave = async () => {
     if (!status) return
-    if (status === 'NOT_OK' && !comment.trim()) { alert(t('verif_comment_required')); return }
+    if (status === 'NOT_OK' && !comment.trim()) { notify(t('verif_comment_required')); return }
     setSaving(true)
     try {
       await apiVerify(type, record.ID, { status, comment })
@@ -254,7 +255,7 @@ function FormRoutine({ initial, onSave, onCancel, projects, readOnly = false, fo
   }
 
   const handleSubmit = async () => {
-    if (!projet) { alert(t('msg_proj_req')); return }
+    if (!projet) { notify(t('msg_proj_req')); return }
     setSaving(true)
     const formData = JSON.stringify({ poste, semaine, auditeur, shift, grille, date: todayFR() })
     try { await onSave({ projet, formData }) } finally { setSaving(false) }
@@ -409,7 +410,7 @@ function FormRevuPoste({ initial, onSave, onCancel, projects, readOnly = false, 
   const setRes = (lbl, field, val) => setPoints(p => ({ ...p, [lbl]: { ...p[lbl], [field]: val } }))
 
   const handleSubmit = async () => {
-    if (!projet) { alert(t('msg_proj_req')); return }
+    if (!projet) { notify(t('msg_proj_req')); return }
     setSaving(true)
     const formData = JSON.stringify({ poste, auditeur, superviseur, points, date: todayFR() })
     try { await onSave({ projet, formData }) } finally { setSaving(false) }
@@ -585,7 +586,7 @@ function FormPalliatives({ initial, onSave, onCancel, projects, readOnly = false
   const addRow = () => setActions(as => [...as, newAction(as.length + 1)])
 
   const handleSubmit = async () => {
-    if (!projet) { alert(t('msg_proj_req')); return }
+    if (!projet) { notify(t('msg_proj_req')); return }
     setSaving(true)
     const formData = JSON.stringify({ poste, actions, date: todayFR() })
     try { await onSave({ projet, formData }) } finally { setSaving(false) }
@@ -863,7 +864,7 @@ function FormTab({ type, FormComponent, projects, allDefCodes, canWrite, canVeri
   }
 
   const handleDelete = async r => {
-    if (!window.confirm(`${t('msg_del_confirm')} #${r.ID} ?`)) return
+    if (!(await confirmAction(`${t('msg_del_confirm')} #${r.ID} ?`))) return
     try { await auditFormsApi.remove(type, r.ID); showToast(t('msg_delete_ok')); load() }
     catch { showToast(t('msg_err_delete'), 'error') }
   }

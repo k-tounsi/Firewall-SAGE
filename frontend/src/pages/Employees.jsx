@@ -1,3 +1,4 @@
+import { notify, confirmAction, promptAction } from '../utils/sweetDialogs.js'
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { employeesApi } from '../api/employees.api.js'
@@ -142,7 +143,7 @@ export default function Employees() {
         setSelectedRows([...new Map(rows.map(row => [operatorId(tab, row), row])).values()])
       }
     } catch (e) {
-      if (version === selectionVersion.current) alert(e.response?.data?.error || e.message)
+      if (version === selectionVersion.current) notify(e.response?.data?.error || e.message)
     } finally {
       if (version === selectionVersion.current) setSelectingAll(false)
     }
@@ -270,7 +271,7 @@ export default function Employees() {
     setCouturieresLoading(true)
     deliberaApi.getCouturieres({ projet: couturiereProjetFilter || undefined })
       .then(d => { if (version === couturiereLoadVersion.current) setCouturieres(Array.isArray(d) ? d : []) })
-      .catch(e => { if (version === couturiereLoadVersion.current) alert(e.response?.data?.error || e.message) })
+      .catch(e => { if (version === couturiereLoadVersion.current) notify(e.response?.data?.error || e.message) })
       .finally(() => { if (version === couturiereLoadVersion.current) setCouturieresLoading(false) })
   }, [couturiereProjetFilter])
 
@@ -318,9 +319,9 @@ export default function Employees() {
   }
 
   const handleDelete = async (mat) => {
-    if (!confirm(`Supprimer l'opérateur ${mat} ?`)) return
+    if (!(await confirmAction(`Supprimer l'opérateur ${mat} ?`))) return
     try { await employeesApi.delete(mat); setSelectedRows([]); loadData() }
-    catch (e) { alert(e.response?.data?.error || e.message) }
+    catch (e) { notify(e.response?.data?.error || e.message) }
   }
 
   // Supervisor CRUD
@@ -337,9 +338,9 @@ export default function Employees() {
   }
 
   const handleDeleteSup = async (name) => {
-    if (!confirm(`Supprimer le superviseur "${name}" ?`)) return
+    if (!(await confirmAction(`Supprimer le superviseur "${name}" ?`))) return
     try { await lookupApi.deleteSupervisor(name); setSelectedRows([]); loadSupervisors() }
-    catch (e) { alert(e.message) }
+    catch (e) { notify(e.message) }
   }
 
   // Couturière CRUD
@@ -368,9 +369,9 @@ export default function Employees() {
     } finally { setCouturiereSaving(false) }
   }
   const handleDeleteCouturiere = async (c) => {
-    if (!confirm(`Supprimer la couturière "${c.nom}" ?`)) return
+    if (!(await confirmAction(`Supprimer la couturière "${c.nom}" ?`))) return
     try { await deliberaApi.deleteCouturiere(c.id); setSelectedRows([]); loadCouturieres() }
-    catch (e) { alert(e.response?.data?.error || e.message) }
+    catch (e) { notify(e.response?.data?.error || e.message) }
   }
   const [exporting, setExporting] = useState(false)
   const [importingTab, setImportingTab] = useState('')
@@ -400,7 +401,7 @@ export default function Employees() {
       const suffix = parts.length ? `_${parts.join('_')}` : ''
       exportToExcel(rows, `Employes${suffix}.xlsx`, 'Employés', 'employees')
     } catch (e) {
-      alert('Erreur export : ' + e.message)
+      notify('Erreur export : ' + e.message)
     } finally {
       setExporting(false)
     }
@@ -474,9 +475,9 @@ export default function Employees() {
       const inserted = result?.inserted ?? sourceRows.length
       const skipped = result?.skipped ?? 0
       setSelectedRows([])
-      alert(`Import terminé : ${inserted} ligne(s) ajoutée(s), ${skipped} ignorée(s) (déjà existante(s)).`)
+      notify(`Import terminé : ${inserted} ligne(s) ajoutée(s), ${skipped} ignorée(s) (déjà existante(s)).`)
     } catch (err) {
-      alert('Erreur import : ' + (err.response?.data?.error || err.response?.data?.message || err.message))
+      notify('Erreur import : ' + (err.response?.data?.error || err.response?.data?.message || err.message))
     } finally {
       setImportingTab('')
       event.target.value = ''

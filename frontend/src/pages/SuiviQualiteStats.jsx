@@ -1,3 +1,4 @@
+import { notify, confirmAction, promptAction } from '../utils/sweetDialogs.js'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Chart, registerables } from 'chart.js'
 import { suiviQualiteStatsApi } from '../api/suiviQualiteStats.api.js'
@@ -181,7 +182,7 @@ export default function SuiviQualiteStats() {
       a.download = `rapport_qualite_${projet}_${dateDebut}_${dateFin}.${kind}`
       a.click()
       URL.revokeObjectURL(url)
-    } catch (e) { alert('Erreur export: ' + e.message) }
+    } catch (e) { notify('Erreur export: ' + e.message) }
     finally { setter(false) }
   }
 

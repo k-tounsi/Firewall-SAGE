@@ -1,3 +1,4 @@
+import { notify, confirmAction, promptAction } from '../utils/sweetDialogs.js'
 import { useEffect, useRef, useState } from 'react'
 import DouchageScannedPieces from '../components/DouchageScannedPieces.jsx'
 import DouchageUiIcon from '../components/DouchageUiIcon.jsx'
@@ -419,7 +420,7 @@ export default function ControleDouchage() {
   }
 
   async function archiveEmptyLot(row) {
-    if (!window.confirm(`Supprimer le lot vide #${row.id} (${row.numeroContenant || 'sans S/M'}) ? Sa trace sera conservée.`)) return
+    if (!(await confirmAction(`Supprimer le lot vide #${row.id} (${row.numeroContenant || 'sans S/M'}) ? Sa trace sera conservée.`))) return
     await action(async () => {
       await douchageApi.archiveEmptyLot(row.id, lotExpectation(row))
       setNotice(`Lot #${row.id} supprimé ; sa trace est conservée.`)
@@ -428,7 +429,7 @@ export default function ControleDouchage() {
   }
 
   async function deleteCompleteLot(row) {
-    if (!window.confirm(`SUPPRIMER définitivement le lot #${row.id} (${row.numeroContenant || 'sans S/M'}) ? Tous les scans, impressions et données associées seront supprimés. Cette action est irréversible.`)) return
+    if (!(await confirmAction(`SUPPRIMER définitivement le lot #${row.id} (${row.numeroContenant || 'sans S/M'}) ? Tous les scans, impressions et données associées seront supprimés. Cette action est irréversible.`))) return
     await action(async () => {
       await douchageApi.deleteCompleteLot(row.id)
       setLotIdFilter('')

@@ -1,3 +1,4 @@
+import { notify, confirmAction, promptAction } from '../utils/sweetDialogs.js'
 import { useEffect, useRef, useState } from 'react'
 import { douchageApi } from '../api/douchage.api.js'
 import { readGaliaImage } from '../utils/galiaImage.js'
@@ -136,7 +137,7 @@ export default function DouchageSimulator({ onReady }) {
     if (!excelRows.length) return
     const sheets = new Set(excelRows.map(row => row.sheet))
     const mode = existingLotAction === 'reuse' ? 'reprendre les contenants existants' : 'ignorer les contenants existants'
-    if (!window.confirm(`Importer ${sheets.size} feuille(s) en un lot par feuille ? Action : ${mode}. Les coiffes déjà présentes seront conservées sans doublon.`)) return
+    if (!(await confirmAction(`Importer ${sheets.size} feuille(s) en un lot par feuille ? Action : ${mode}. Les coiffes déjà présentes seront conservées sans doublon.`))) return
     const groups = new Map()
     for (const row of excelRows) {
       if (!groups.has(row.sheet)) groups.set(row.sheet, { lot: null, coiffes: [] })

@@ -1,3 +1,4 @@
+import { notify, confirmAction, promptAction } from '../utils/sweetDialogs.js'
 import { useEffect, useState, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { targetsApi } from '../api/targets.api.js'
@@ -247,12 +248,12 @@ function ListView() {
   useEffect(() => { load() }, [load])
 
   const handleDelete = async (t) => {
-    if (!confirm(`Supprimer le target "${t.PROJET}" (${SHIFT_LABELS[t.SHIFT] || t.SHIFT}) ?`)) return
+    if (!(await confirmAction(`Supprimer le target "${t.PROJET}" (${SHIFT_LABELS[t.SHIFT] || t.SHIFT}) ?`))) return
     try {
       await targetsApi.remove(t.ID)
       load()
     } catch (e) {
-      alert(e.response?.data?.error || e.response?.data?.message || e.message)
+      notify(e.response?.data?.error || e.response?.data?.message || e.message)
     }
   }
 
@@ -388,7 +389,7 @@ function DetailView({ id }) {
   }
 
   const handleDelete = async () => {
-    if (!confirm(`Supprimer le target "${target.PROJET}" (${SHIFT_LABELS[target.SHIFT] || target.SHIFT}) ?`)) return
+    if (!(await confirmAction(`Supprimer le target "${target.PROJET}" (${SHIFT_LABELS[target.SHIFT] || target.SHIFT}) ?`))) return
     try {
       await targetsApi.remove(id)
       navigate('/targets')

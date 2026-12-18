@@ -1,3 +1,4 @@
+import { notify, confirmAction, promptAction } from '../utils/sweetDialogs.js'
 import { useEffect, useState } from 'react'
 import Modal, { ModalBtn } from './Modal.jsx'
 import { projectsApi } from '../api/projects.api.js'
@@ -94,7 +95,7 @@ export default function VersionPhotoManager({ project, onClose }) {
           <span className="photo-help">JPEG ou PNG · 2 Mo maximum. L’image est enregistrée dès sa sélection.</span>
         </label>
         <button type="button" className="btn-icon btn-delete" disabled={saving}
-          onClick={() => { if (window.confirm('Supprimer la photo de cette ligne et version ?')) mutate(() => projectsApi.deleteVersionPhoto(project, line, version)) }}>
+          onClick={async () => { if ((await confirmAction('Supprimer la photo de cette ligne et version ?'))) mutate(() => projectsApi.deleteVersionPhoto(project, line, version)) }}>
           Supprimer la photo
         </button>
       </>}

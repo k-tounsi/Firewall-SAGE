@@ -1,3 +1,4 @@
+import { notify, confirmAction, promptAction } from '../utils/sweetDialogs.js'
 import { useCallback, useEffect, useState } from 'react'
 import { defautCouturiereApi } from '../api/defautCouturiere.api.js'
 import { projectsApi } from '../api/projects.api.js'
@@ -109,7 +110,7 @@ export default function DefautCouturiere() {
       a.download = `rapport_defauts_couturiere_${projet}_${dateDebut}_${dateFin}.${kind}`
       a.click()
       URL.revokeObjectURL(url)
-    } catch (e) { alert('Erreur export: ' + e.message) }
+    } catch (e) { notify('Erreur export: ' + e.message) }
     finally { setter(false) }
   }
 

@@ -138,7 +138,7 @@ public class AuthServiceImpl implements IAuthService {
         repo.updateLastLogin(uid);
         repo.insertLoginHistory(uid, matricule, ip, serverMac, "success");
 
-        String role  = ((String) user.get("ROLE")).toLowerCase();
+        String role  = com.adient.firewall.security.RoleNames.normalize((String) user.get("ROLE"));
         String name  = (String) user.get("FULL_NAME");
         String token = jwtUtil.generate(matricule, name, role, uid);
         return new LoginResponse(token, matricule, name, role);
@@ -200,7 +200,7 @@ public class AuthServiceImpl implements IAuthService {
         io.jsonwebtoken.Claims c = jwtUtil.parse(token);
         String matr = (String) c.get("matricule");
         String name = (String) c.get("full_name");
-        String role = (String) c.get("role");
+        String role = com.adient.firewall.security.RoleNames.normalize((String) c.get("role"));
         long   uid  = toLong(c.get("user_id"));
         return new LoginResponse(jwtUtil.generate(matr, name, role, uid), matr, name, role);
     }

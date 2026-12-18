@@ -1,3 +1,4 @@
+import { notify, confirmAction, promptAction } from '../utils/sweetDialogs.js'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { douchageApi } from '../api/douchage.api.js'
@@ -68,7 +69,7 @@ export default function DouchageLotSetup({ current, submitting, error, onClose, 
     } catch (error) {
       const message = error.response?.data?.error || error.message
       if (message === 'PN GALIA introuvable dans le catalogue Projets.') {
-        window.alert("Cette référence n'existe pas dans Projets → Projets références. Ajoutez-la avant de continuer.")
+        notify("Cette référence n'existe pas dans Projets → Projets références. Ajoutez-la avant de continuer.")
       }
       setLookupError(message)
     } finally {
@@ -107,7 +108,9 @@ export default function DouchageLotSetup({ current, submitting, error, onClose, 
       setContainerScan(result.numeroContenant)
       setContainerLookup(result)
     } catch (error) {
-      setLookupError(error.response?.data?.error || error.message)
+      const message = error.response?.data?.error || error.message
+      if (message?.includes('déjà terminé')) notify(message)
+      else setLookupError(message)
     } finally {
       inFlight.current = false
       setResolving(false)

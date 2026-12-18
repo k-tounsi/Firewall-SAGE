@@ -1,3 +1,4 @@
+import { notify, confirmAction, promptAction } from '../utils/sweetDialogs.js'
 import { useEffect, useState, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { auditProduitApi } from '../api/auditProduit.api.js'
@@ -617,13 +618,13 @@ export default function AuditProduit() {
   }
 
   const handleDelete = async (id) => {
-    if (!confirm('Supprimer cet audit ?')) return
+    if (!(await confirmAction('Supprimer cet audit ?'))) return
     try { await auditProduitApi.remove(id); loadAudits(); showToast('Audit supprimé') }
     catch { showToast('Erreur lors de la suppression', 'error') }
   }
 
   const handleVerify = async (id, status) => {
-    const comment = status === 'REJECTED' ? prompt('Motif du rejet :') : ''
+    const comment = status === 'REJECTED' ? (await promptAction('Motif du rejet :')) : ''
     if (status === 'REJECTED' && comment === null) return
     try {
       await auditProduitApi.verify(id, { status, comment: comment || '' })

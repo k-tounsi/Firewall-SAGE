@@ -33,9 +33,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             String token = header.substring(7);
             if (jwtUtil.isValid(token)) {
                 Claims claims = jwtUtil.parse(token);
-                String role = String.valueOf(claims.get("role")).trim().toUpperCase(Locale.ROOT);
-                if (role.startsWith("ROLE_")) role = role.substring(5);
-                if (role.equals("SUPER ADMIN") || role.equals("SUPER_ADMIN")) role = "SUPERADMIN";
+                String role = RoleNames.normalize((String) claims.get("role")).toUpperCase(Locale.ROOT);
                 var auth = new UsernamePasswordAuthenticationToken(
                         claims.getSubject(),
                         null,

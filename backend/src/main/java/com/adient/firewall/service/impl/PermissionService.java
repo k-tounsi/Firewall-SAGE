@@ -38,7 +38,7 @@ public class PermissionService {
      */
     public boolean hasAccess(String role, String module, String minLevel) {
         if (role == null) return false;
-        String normalized = role.trim().toLowerCase(java.util.Locale.ROOT).replaceFirst("^role_", "").replace(" ", "").replace("_", "");
+        String normalized = com.adient.firewall.security.RoleNames.normalize(role);
         if ("admin".equals(normalized) || "superadmin".equals(normalized)) return true;
         String actual = getPermissionsForRole(role).getOrDefault(module, "none");
         return level(actual) >= level(minLevel);
@@ -47,7 +47,7 @@ public class PermissionService {
     /** Returns the full module → permission map for the given role (empty map if unknown). */
     public Map<String, String> getPermissionsForRole(String role) {
         if (role == null) return Map.of();
-        return loadCache().getOrDefault(role.toLowerCase(), Map.of());
+        return loadCache().getOrDefault(com.adient.firewall.security.RoleNames.normalize(role), Map.of());
     }
 
     /** Call this whenever the matrix changes so the next request fetches fresh data. */
@@ -64,7 +64,7 @@ public class PermissionService {
             try {
                 cache.clear();
                 repo.getPermissions().forEach((role, perms) ->
-                        cache.put(role.toLowerCase(), perms));
+                        cache.put(com.adient.firewall.security.RoleNames.normalize(role), perms));
                 cacheTime = System.currentTimeMillis();
                 log.debug("Permission cache refreshed ({} roles)", cache.size());
             } catch (Exception e) {

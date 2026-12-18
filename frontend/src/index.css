@@ -729,3 +729,37 @@ input, textarea { font-family: 'Inter', -apple-system, sans-serif; }
 .reset-email-alert h2 { margin: 0 0 8px; font-size: 22px; }
 .reset-email-alert p { margin: 0 0 18px; color: #52647c; line-height: 1.5; }
 .reset-email-alert button { background: #15803d; color: white; border: 0; border-radius: 9px; padding: 10px 24px; cursor: pointer; font-weight: 700; }
+.users-paged-list .table-wrapper { max-height: none; overflow-y: hidden; overflow-x: auto; }
+.users-paged-list .data-table td { padding-top: 5px; padding-bottom: 5px; }
+.users-pagination { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-top: 1px solid #dbe5de; color: #496254; font-size: 13px; }
+.users-pagination > div { display: flex; align-items: center; gap: 10px; }
+.users-pagination button { border: 1px solid #b7d6c2; border-radius: 7px; padding: 6px 10px; background: #f5fbf7; color: #14563e; cursor: pointer; }
+.users-pagination button:disabled { opacity: .45; cursor: default; }
+.users-paged-list { min-width: 0; }
+.users-paged-list .table-wrapper { overflow: visible; }
+.users-paged-list .data-table { width: 100%; table-layout: fixed; min-width: 0; }
+.users-paged-list .data-table th, .users-paged-list .data-table td { width: auto !important; padding: 6px 5px; font-size: 12px; overflow-wrap: anywhere; }
+.users-paged-list .data-table th:first-child { width: 19% !important; }
+.users-paged-list .data-table th:nth-child(2) { width: 10% !important; }
+.users-paged-list .data-table th:nth-child(3) { width: 12% !important; }
+.users-paged-list .data-table th:nth-child(4) { width: 21% !important; }
+.users-paged-list .data-table th:nth-child(5) { width: 13% !important; }
+.users-paged-list .data-table th:nth-child(6) { width: 8% !important; }
+.users-paged-list .data-table th:nth-child(7) { width: 17% !important; }
+.users-paged-list .data-table td:last-child > div { gap: 2px !important; flex-wrap: wrap !important; }
+.users-paged-list .data-table td:last-child button { padding: 4px !important; min-width: 24px; }
+.users-paged-list .data-table td:first-child > div { gap: 5px !important; }
+.users-paged-list .data-table td:last-child .user-row-actions {
+  display: grid !important; grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px !important; align-items: center; justify-items: center;
+}
+.users-paged-list .user-row-actions button {
+  width: 100%; max-width: 32px; min-width: 0 !important; height: 30px; padding: 3px !important;
+  display: inline-flex; align-items: center; justify-content: center; border-radius: 8px;
+}
+.users-paged-list .user-row-actions button:focus-visible { outline: 2px solid #16734f; outline-offset: 2px; }
+@media (max-width: 850px) {
+  .users-paged-list .data-table th, .users-paged-list .data-table td { padding: 4px 2px; font-size: 11px; }
+  .users-paged-list .data-table td:first-child > div > div:first-child { display: none; }
+}
+.swal2-container { z-index: 2147483647 !important; }

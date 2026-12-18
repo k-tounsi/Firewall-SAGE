@@ -1,3 +1,4 @@
+import { notify, confirmAction, promptAction } from '../utils/sweetDialogs.js'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ecoPackInventoryApi as api } from '../api/ecopackInventory.api.js'
@@ -448,9 +449,9 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
     })
   }
 
-  function clearAllScans() {
+  async function clearAllScans() {
     if (!administrator || !detail?.lot?.id) return
-    if (!window.confirm(`Supprimer tous les scans du lot d’inventaire #${detail.lot.id} ? Le compteur sera remis à 0.`)) return
+    if (!(await confirmAction(`Supprimer tous les scans du lot d’inventaire #${detail.lot.id} ? Le compteur sera remis à 0.`))) return
     run(async () => {
       const cleared = await api.clearScans(detail.lot.id)
       setDetail(cleared)
@@ -466,9 +467,9 @@ export default function InventaireEcoPacks({ pda = false, section = 'inventory' 
     })
   }
 
-  function clearAllInventory() {
+  async function clearAllInventory() {
     if (!administrator) return
-    if (!window.confirm('Supprimer TOUT l’historique Inventaire, tous les lots et tous les scans ? Cette action remet le reporting à zéro.')) return
+    if (!(await confirmAction('Supprimer TOUT l’historique Inventaire, tous les lots et tous les scans ? Cette action remet le reporting à zéro.'))) return
     run(async () => {
       await api.clearAll()
       setDetail(null)

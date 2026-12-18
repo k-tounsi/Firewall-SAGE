@@ -1,3 +1,4 @@
+import { notify, confirmAction, promptAction } from '../utils/sweetDialogs.js'
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { echeancesApi } from '../api/echeances.api.js'
@@ -38,7 +39,7 @@ function StatutButton({ barcode, currentReprise, module, projetCode, onUpdated }
     try {
       await echeancesApi.updateStatut(barcode, val, module, projetCode, null)
       onUpdated(barcode, val)
-    } catch (e) { alert('Erreur: ' + e.message) }
+    } catch (e) { notify('Erreur: ' + e.message) }
     finally { setLoading(false) }
   }
 

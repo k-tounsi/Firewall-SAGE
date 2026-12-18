@@ -241,6 +241,9 @@ public class DouchageService {
     }
 
     private void validateResume(Lot lot, String pn, String operator) {
+        if ("TERMINE".equals(repo.status(lot.id())) || repo.progress(lot.id()) >= lot.quantite()) {
+            throw new IllegalArgumentException("Ce contenant est déjà terminé. Son numéro ne peut pas être réutilisé pour un nouveau lot.");
+        }
         if (!lot.operateur().equals(operator)) throw new AccessDeniedException("Ce contenant appartient à un autre opérateur.");
         if (!pnMatchesPnGalia(lot.pnGalia(), pn)) throw new IllegalArgumentException("Ce contenant appartient à un autre PN GALIA.");
         if (lot.projet() == null || lot.projet().isBlank()) throw new IllegalArgumentException("Ce lot n’a pas de préparation valide.");
@@ -252,6 +255,9 @@ public class DouchageService {
     public ScanView scan(ScanRequest request, String operator) {
         Lot lot = lockExistingLot(request.lotId());
         String actor = DouchageRules.operator(operator);
+        if ("TERMINE".equals(repo.status(lot.id())) || repo.progress(lot.id()) >= lot.quantite()) {
+            throw new IllegalArgumentException("Ce lot est déjà terminé. Préparez un nouveau lot pour continuer.");
+        }
         if (!lot.operateur().equals(actor)) throw new AccessDeniedException("Ce lot appartient à un autre opérateur.");
         if (lot.projet() == null || lot.projet().isBlank()) {
             throw new IllegalArgumentException("Ce lot n’est pas préparé. Validez le projet, la ligne et la version avant de doucher.");

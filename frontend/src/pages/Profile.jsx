@@ -1,3 +1,4 @@
+import { notify, confirmAction, promptAction } from '../utils/sweetDialogs.js'
 import { useEffect, useState, useRef, useCallback } from 'react'
 import http, { unwrap } from '../utils/api.js'
 import { useAuth } from '../contexts/AuthContext.jsx'
@@ -170,7 +171,7 @@ function NotificationsTab({ showToast }) {
   }
 
   const handleAction = async (id, action) => {
-    const comment = action === 'rejected' ? prompt('Motif du rejet :') : ''
+    const comment = action === 'rejected' ? (await promptAction('Motif du rejet :')) : ''
     if (action === 'rejected' && comment === null) return
     try {
       await notificationsApi.action(id, action, comment || '')

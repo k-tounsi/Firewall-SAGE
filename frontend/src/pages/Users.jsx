@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef } from 'react'
+import Swal from 'sweetalert2'
 import { useNavigate } from 'react-router-dom'
 import { usersApi } from '../api/users.api.js'
 import { useAuth } from '../contexts/AuthContext.jsx'
@@ -116,8 +117,17 @@ export default function Users() {
   /* ── Users list ── */
   const [allUsers, setAllUsers]   = useState([])
   const [search, setSearch]       = useState('')
+  const [listPage, setListPage] = useState(0)
+  const [pageSize, setPageSize] = useState(() => Math.max(3, Math.floor((window.innerHeight - 300) / 52)))
+  useEffect(() => {
+    const resize = () => setPageSize(Math.max(3, Math.floor((window.innerHeight - 300) / 52)))
+    window.addEventListener('resize', resize)
+    return () => window.removeEventListener('resize', resize)
+  }, [])
   const filtered = allUsers.filter(u =>
     [u.fullName || u.full_name, u.matricule, u.email].some(value => String(value ?? '').toLowerCase().includes(search.trim().toLowerCase())))
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize))
+  const currentPage = Math.min(listPage, pageCount - 1)
   const [loading, setLoading]     = useState(true)
   const [error, setError]         = useState('')
 
@@ -168,6 +178,7 @@ export default function Users() {
 
   const handleSearch = (q) => {
     setSearch(q)
+    setListPage(0)
   }
 
   /* ── All roles for form = native + custom ── */
@@ -215,15 +226,21 @@ export default function Users() {
   }
 
   const handleDelete = async (u) => {
-    if (!confirm(`Supprimer "${u.fullName || u.matricule}" ? Cette action est irréversible.`)) return
+    const answer = await Swal.fire({ title: 'Supprimer cet utilisateur ?', text: `${u.fullName || u.matricule} · Cette action est irréversible.`, icon: 'warning', showCancelButton: true, confirmButtonText: 'Supprimer', cancelButtonText: 'Annuler', confirmButtonColor: '#b91c1c', cancelButtonColor: '#64748b' })
+    if (!answer.isConfirmed) return
     try { await usersApi.delete(u.id); showToast('Utilisateur supprimé'); load() }
     catch (e) { showToast(e.response?.data?.error || e.message, 'error') }
   }
 
   const handleReset = async (id, matricule) => {
-    if (!confirm(`Réinitialiser le MDP de "${matricule}" ? Nouveau MDP = matricule`)) return
-    try { await usersApi.resetPassword(id); showToast('Mot de passe réinitialisé') }
-    catch (e) { showToast(e.response?.data?.error || e.message, 'error') }
+    const answer = await Swal.fire({ title: 'Réinitialiser le mot de passe ?', text: `Le mot de passe du compte ${matricule} sera remplacé par son matricule.`, icon: 'question', showCancelButton: true, confirmButtonText: 'Réinitialiser', cancelButtonText: 'Annuler', confirmButtonColor: '#16734f', cancelButtonColor: '#64748b' })
+    if (!answer.isConfirmed) return
+    try {
+      await usersApi.resetPassword(id)
+      await Swal.fire({ title: 'Mot de passe réinitialisé', text: 'Le nouveau mot de passe correspond au matricule du compte.', icon: 'success', confirmButtonText: 'Terminer', confirmButtonColor: '#16734f' })
+    } catch (e) {
+      await Swal.fire({ title: 'Réinitialisation impossible', text: e.response?.data?.error || e.message, icon: 'error', confirmButtonText: 'Fermer', confirmButtonColor: '#16734f' })
+    }
   }
 
   const handleToggle = async (u) => {
@@ -235,7 +252,8 @@ export default function Users() {
   }
 
   const handleUnlock = async (u) => {
-    if (!confirm(`Débloquer le compte de "${u.fullName || u.full_name || u.matricule}" et réinitialiser les tentatives échouées ?`)) return
+    const answer = await Swal.fire({ title: 'Débloquer le compte ?', text: `Les tentatives échouées de ${u.fullName || u.full_name || u.matricule} seront réinitialisées.`, icon: 'question', showCancelButton: true, confirmButtonText: 'Débloquer', cancelButtonText: 'Annuler', confirmButtonColor: '#16734f', cancelButtonColor: '#64748b' })
+    if (!answer.isConfirmed) return
     try {
       await usersApi.unlock(u.id)
       load(); showToast('Compte débloqué avec succès')
@@ -440,7 +458,7 @@ export default function Users() {
                 <p style={{ fontSize: 14 }}>Aucun utilisateur trouvé</p>
               </div>
             ) : (
-              <div className="table-container">
+              <div className="table-container users-paged-list">
                 <div className="table-wrapper">
                   <table className="data-table">
                     <thead>
@@ -455,7 +473,7 @@ export default function Users() {
                       </tr>
                     </thead>
                     <tbody>
-                      {filtered.map(u => {
+                      {filtered.slice(currentPage * pageSize, (currentPage + 1) * pageSize).map(u => {
                         const name      = u.fullName || u.full_name || u.matricule
                         const role      = u.role || 'operator'
                         const isActive  = u.isActive ?? u.is_active ?? true
@@ -489,7 +507,7 @@ export default function Users() {
                             </td>
                             <td style={{ textAlign: 'center' }}><StatusBadge active={isActive} suspended={suspended} failedAttempts={u.failedAttempts ?? 0} /></td>
                             <td style={{ textAlign: 'right' }}>
-                              <div style={{ display: 'flex', gap: 4, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                              <div className="user-row-actions">
                                 <IconBtn onClick={() => openEdit(u)} title="Modifier" color="#15803d" bg="#f0fdf4">{IcoEdit}</IconBtn>
                                 <IconBtn onClick={() => handleReset(u.id, u.matricule)} title="Réinitialiser MDP" color="#0f766e" bg="#ccfbf1">{IcoReset}</IconBtn>
                                 {suspended ? (
@@ -511,6 +529,12 @@ export default function Users() {
                     </tbody>
                   </table>
                 </div>
+                <nav className="users-pagination" aria-label="Pagination des utilisateurs">
+                  <span>{currentPage * pageSize + 1}–{Math.min((currentPage + 1) * pageSize, filtered.length)} sur {filtered.length}</span>
+                  <div><button type="button" disabled={currentPage === 0} onClick={() => setListPage(currentPage - 1)}>Précédent</button>
+                    <strong>{currentPage + 1} / {pageCount}</strong>
+                    <button type="button" disabled={currentPage >= pageCount - 1} onClick={() => setListPage(currentPage + 1)}>Suivant</button></div>
+                </nav>
               </div>
             )}
           </div>

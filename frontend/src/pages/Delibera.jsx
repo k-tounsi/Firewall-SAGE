@@ -1,3 +1,4 @@
+import { notify, confirmAction, promptAction } from '../utils/sweetDialogs.js'
 import { useEffect, useState, useCallback, useRef, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { deliberaApi } from '../api/delibera.api.js'
@@ -566,7 +567,7 @@ function VerifyModal({ record, defCodes, onClose, onDone }) {
 
   const handleSubmit = async () => {
     const recId = safeId(record.id ?? record.ID)
-    if (!recId) { alert('ID enregistrement invalide'); return }
+    if (!recId) { notify('ID enregistrement invalide'); return }
     setSaving(true)
     try {
       const result = await deliberaApi.verifyRecord(recId, {
@@ -574,7 +575,7 @@ function VerifyModal({ record, defCodes, onClose, onDone }) {
         newDefauts,
       })
       onDone(result)
-    } catch (e) { alert(e.message); setSaving(false) }
+    } catch (e) { notify(e.message); setSaving(false) }
   }
 
   return (
@@ -1363,7 +1364,7 @@ export default function Delibera() {
   const handleDelete = async (r) => {
     const id = safeId(r.ID ?? r.id)
     if (!id) return
-    if (!confirm(`Supprimer l'enregistrement barcode "${r.BARCODE||r.barcode}" ?`)) return
+    if (!(await confirmAction(`Supprimer l'enregistrement barcode "${r.BARCODE||r.barcode}" ?`))) return
     try {
       await deliberaApi.deleteRecord(id)
       showToast('Supprimé ✓')

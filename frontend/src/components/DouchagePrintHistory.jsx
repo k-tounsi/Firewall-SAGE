@@ -1,3 +1,4 @@
+import { notify, confirmAction, promptAction } from '../utils/sweetDialogs.js'
 import { useEffect, useRef, useState } from 'react'
 import { douchageApi } from '../api/douchage.api.js'
 import Pagination from './Pagination.jsx'
@@ -63,7 +64,7 @@ export default function DouchagePrintHistory({ canWrite, user, onPrintingChange 
   async function reprint(row) {
     if (inFlight.current) return
     const lotId = view === 'prints' ? row.lotId : row.id
-    if (!window.confirm(`Réimprimer l'étiquette du lot #${lotId} ? Vérifiez qu'aucune impression n'est déjà en attente.`)) return
+    if (!(await confirmAction(`Réimprimer l'étiquette du lot #${lotId} ? Vérifiez qu'aucune impression n'est déjà en attente.`))) return
     inFlight.current = true
     setPrinting(true)
     onPrintingChange?.(true)

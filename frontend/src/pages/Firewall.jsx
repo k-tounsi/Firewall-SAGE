@@ -1,3 +1,4 @@
+import { notify, confirmAction, promptAction } from '../utils/sweetDialogs.js'
 import React, { useEffect, useState, useCallback, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { firewallApi } from '../api/firewall.api.js'
@@ -360,9 +361,9 @@ export default function Firewall() {
       if (data.records?.length > 0) {
         const rec = data.records.find(r => (r.barCode||'').replace(/^'+/,'') === val) || data.records[0]
         if (rec.reprise === 'Not Returned') { setRepriseRecord(rec) }
-        else { alert('Part is already ' + rec.reprise); setBarcodeSearch('') }
-      } else { alert('Barcode does not exist on project: ' + source.toUpperCase()); setBarcodeSearch('') }
-    } catch (e) { alert('Erreur: ' + e.message); setBarcodeSearch('') }
+        else { notify('Part is already ' + rec.reprise); setBarcodeSearch('') }
+      } else { notify('Barcode does not exist on project: ' + source.toUpperCase()); setBarcodeSearch('') }
+    } catch (e) { notify('Erreur: ' + e.message); setBarcodeSearch('') }
   }, [source])
 
   const doBarcodeSearch = useCallback(debounce((b) => runBarcodeSearch(b), 500), [runBarcodeSearch])
@@ -376,7 +377,7 @@ export default function Firewall() {
         await firewallApi.update({ ...repriseRecord, ...d, codeDef: d.codeDef, defStatus: reprise === 'Returned' ? 'FIXED' : d.status || 'NOT FIXED', reprise, recordStatus: reprise === 'Returned' ? 'CLOSED' : 'SCRAP', source })
       }
       setRepriseRecord(null); setBarcodeSearch(''); loadData(); loadReport()
-    } catch (e) { alert(e.message) }
+    } catch (e) { notify(e.message) }
   }
 
   const openAdd  = () => {
@@ -542,8 +543,8 @@ const handleRecPolyLookup = async (idx, val) => {
   }
 
   const handleDelete = async (barCode, codDef) => {
-    if (!confirm(`Supprimer le défaut ${codDef} du barcode ${barCode} ?`)) return
-    try { await firewallApi.delete(barCode, codDef, source); loadData() } catch (e) { alert(e.response?.data?.error || e.message) }
+    if (!(await confirmAction(`Supprimer le défaut ${codDef} du barcode ${barCode} ?`))) return
+    try { await firewallApi.delete(barCode, codDef, source); loadData() } catch (e) { notify(e.response?.data?.error || e.message) }
   }
 
   const verifyCoiffeBarcode = async (barcodeOverride) => {
@@ -730,7 +731,7 @@ const handleRecPolyLookup = async (idx, val) => {
       }
 
       if (mapped.length === 0) {
-        alert('Aucune ligne valide trouvée.\nVérifiez que le fichier contient les colonnes Bar Code et Code Def.')
+        notify('Aucune ligne valide trouvée.\nVérifiez que le fichier contient les colonnes Bar Code et Code Def.')
         e.target.value = ''
         return
       }
@@ -825,7 +826,7 @@ const handleRecPolyLookup = async (idx, val) => {
       const periodLabel = activeDateFilter || 'all_time'
       const today = new Date().toISOString().slice(0, 10)
       exportToExcel(flat, `firewall_${periodLabel}_${today}.xlsx`, 'Firewall', 'firewall')
-    } catch (err) { alert('Erreur export: ' + err.message) }
+    } catch (err) { notify('Erreur export: ' + err.message) }
   }
 
   const displayName    = (s) => s.replace(/^FIREWALL_/i, '')

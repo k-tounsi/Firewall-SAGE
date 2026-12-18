@@ -1,3 +1,4 @@
+import { notify, confirmAction, promptAction } from '../utils/sweetDialogs.js'
 import { useMemo, useState, useEffect, useCallback } from 'react'
 import { NavLink, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext.jsx'
@@ -218,8 +219,8 @@ function NotifBell() {
                             padding: '4px 10px', borderRadius: 6, border: '1px solid #16a34a',
                             background: '#f0fdf4', color: '#16a34a', fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit'
                           }}>✓ Valider</button>
-                          <button onClick={() => {
-                            const c = prompt('Motif du rejet :')
+                          <button onClick={async () => {
+                            const c = (await promptAction('Motif du rejet :'))
                             if (c !== null) handleAction(n.ID, 'rejected', c)
                           }} style={{
                             padding: '4px 10px', borderRadius: 6, border: '1px solid #dc2626',

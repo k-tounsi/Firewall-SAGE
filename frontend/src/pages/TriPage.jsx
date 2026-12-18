@@ -1,3 +1,4 @@
+import { notify, confirmAction, promptAction } from '../utils/sweetDialogs.js'
 import React, { useEffect, useState, useCallback, useRef } from 'react'
 import { triApi } from '../api/tri.api.js'
 import Pagination from '../components/Pagination.jsx'
@@ -140,13 +141,13 @@ export default function TriPage() {
   }
 
   const handleDelete = async (id) => {
-    if (!confirm('Supprimer cette fiche de tri ?')) return
+    if (!(await confirmAction('Supprimer cette fiche de tri ?'))) return
     try {
       await triApi.deleteFiche(id)
       showToast('✓ Fiche supprimée')
       loadFiches()
       loadStats()
-    } catch (e) { alert(e.message) }
+    } catch (e) { notify(e.message) }
   }
 
   const buildPayload = () => ({
@@ -205,7 +206,7 @@ export default function TriPage() {
       a.download = `tri_export_${filterProjet || 'all'}_${date}.xlsx`
       a.click()
       URL.revokeObjectURL(url)
-    } catch (e) { alert('Erreur export: ' + e.message) }
+    } catch (e) { notify('Erreur export: ' + e.message) }
     finally { setExporting(false) }
   }
 
