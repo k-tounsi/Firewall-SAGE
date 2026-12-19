@@ -3,6 +3,7 @@ import http, { unwrap } from '../utils/api.js'
 const base = '/douchage/inventaire-ecopacks'
 export const ecoPackInventoryApi = {
   list: page => http.get(base, { params: { page } }).then(unwrap),
+  resolvePn: pn => http.get(`${base}/resolve-pn`, { params: { pn } }).then(unwrap),
   detail: (id, page = 1) => http.get(`${base}/${id}`, { params: { page } }).then(unwrap),
   scanHistory: params => http.get(`${base}/history/scans`, { params }).then(unwrap),
   create: payload => http.post(base, payload).then(unwrap),

@@ -53,6 +53,11 @@ public class EcoPackInventoryController {
         return ApiResponse.ok(inventoryRepository.scanHistory(search, pn, status, date, page));
     }
 
+    @GetMapping("/resolve-pn")
+    public ApiResponse<String> resolvePn(@RequestParam String pn) {
+        return ApiResponse.ok(service.resolveInventoryPn(pn, true));
+    }
+
     @GetMapping("/{id}")
     public ApiResponse<EcoPackInventoryService.Detail> detail(@PathVariable long id,
                                                               @RequestParam(defaultValue = "1") int page) {

@@ -73,17 +73,8 @@ public class EcoPackInventoryService {
             throw new IllegalArgumentException("Scannez le code S/M du contenant.");
         }
 
-        String pn;
-        try {
-            pn = DouchageRules.pn(pnLabel);
-        } catch (IllegalArgumentException error) {
-            throw new IllegalArgumentException("Code P invalide : scannez P suivi du numéro de référence.");
-        }
+        String pn = resolveInventoryPn(pnLabel, true);
         String champ = DouchageRules.controlChamp(pn);
-        Reference reference = references.byChamp(champ).orElse(null);
-        if (reference == null) {
-            throw new IllegalArgumentException("Référence P inconnue. Vérifiez les références ou ajoutez cette référence avant de démarrer.");
-        }
         String serialCode;
         try {
             serialCode = DouchageRules.serial(serialLabel);
@@ -92,22 +83,6 @@ public class EcoPackInventoryService {
         }
         if (serialCode.isEmpty()) {
             throw new IllegalArgumentException("Le numéro de série S/M ne peut pas être vide.");
-        }
-        var previous = inventories.latestBySerial(serialCode);
-        if (previous.isPresent()) {
-            inventories.lock(previous.get().id());
-            var existing = inventories.find(previous.get().id());
-            if (!"TERMINE".equals(existing.status())) {
-                if (!existing.operator().equals(actor)) {
-                    throw new IllegalArgumentException("Cet EcoPack possède déjà un inventaire ouvert par l’opérateur "
-                            + existing.operator() + ". Cet opérateur doit terminer ou annuler sa vérification avant une nouvelle création.");
-                }
-                if (!champ.equalsIgnoreCase(existing.champ()) || existing.quantity() != quantity) {
-                    throw new IllegalArgumentException("Cet EcoPack a une vérification ouverte avec un autre PN ou une autre quantité.");
-                }
-                if ("INCOMPLET".equals(existing.status())) inventories.setStatus(existing.id(), "EN_COURS");
-                return detail(existing.id(), 1);
-            }
         }
 
         long id = inventories.create("CONNUE", quantity, pn, champ,
@@ -146,11 +121,8 @@ public class EcoPackInventoryService {
         if (serialLabel == null || serialLabel.isBlank()) {
             throw new IllegalArgumentException("Scannez le code S/M du contenant.");
         }
-        String pn = DouchageRules.pn(pnLabel);
+        String pn = resolveInventoryPn(pnLabel, true);
         String champ = DouchageRules.controlChamp(pn);
-        if (references.byChamp(champ).isEmpty()) {
-            throw new IllegalArgumentException("Référence P inconnue. Vérifiez les références ou ajoutez cette référence.");
-        }
         String serialCode;
         try {
             serialCode = DouchageRules.serial(serialLabel);
@@ -233,10 +205,12 @@ public class EcoPackInventoryService {
             throw new IllegalArgumentException("Reprenez un lot incomplet avant de scanner.");
         }
 
-        String piecePn = null;
+        String piecePn = references.inventoryPartNumber(raw, false).map(part -> "P" + part).orElse(null);
         String champ = DouchageRules.controlChamp(raw);
 
-        if (raw.toUpperCase(Locale.ROOT).startsWith("P")
+        if (piecePn != null) {
+            champ = DouchageRules.controlChamp(piecePn);
+        } else if (raw.toUpperCase(Locale.ROOT).startsWith("P")
                 && raw.length() >= 13) {
             Reference candidate = references.byChamp(champ).orElse(null);
             if (candidate != null) piecePn = candidate.pnGalia().toUpperCase(Locale.ROOT);
@@ -280,7 +254,7 @@ public class EcoPackInventoryService {
             indicator = "MELANGE";
         } else if (piecePn != null
                 && lot.pn() != null
-                && !DouchageRules.controlChamp(piecePn).equalsIgnoreCase(DouchageRules.controlChamp(lot.pn()))) {
+                && !piecePn.replaceFirst("(?i)^P", "").equalsIgnoreCase(lot.pn().replaceFirst("(?i)^P", ""))) {
             result = "MELANGE";
             indicator = "MELANGE";
         } else {
@@ -314,6 +288,14 @@ public class EcoPackInventoryService {
         String field = champ.trim().toUpperCase(Locale.ROOT);
         if (fragment.length() < 4) return false;
         return field.equals(fragment) || field.startsWith(fragment) || fragment.startsWith(field) || field.contains(fragment);
+    }
+
+    public String resolveInventoryPn(String value, boolean exact) {
+        var catalogue = references.inventoryPartNumber(value, exact);
+        if (catalogue.isPresent()) return "P" + catalogue.get();
+        String pn = DouchageRules.pn(value);
+        if (references.byChamp(DouchageRules.controlChamp(pn)).isPresent()) return pn;
+        throw new IllegalArgumentException("Référence inconnue dans le catalogue des projets et les références de douchage.");
     }
 
     public Detail changeStatus(long id, boolean resume, String operator) {

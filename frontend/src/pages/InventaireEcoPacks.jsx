@@ -1,6 +1,7 @@
 import { notify, confirmAction, promptAction } from '../utils/sweetDialogs.js'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import Swal from 'sweetalert2'
 import { Link, useBlocker, useLocation, useNavigate } from 'react-router-dom'
 import { ecoPackInventoryApi as api } from '../api/ecopackInventory.api.js'
 import { douchageApi } from '../api/douchage.api.js'
@@ -125,9 +126,52 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
   const setupSerialInput = useRef(null)
   const setupTimer = useRef(null)
   const pnNormalized = useRef(false)
+  const audio = useRef(null)
+  const [audioWarning, setAudioWarning] = useState('')
+  const pnValidation = useRef(0)
+  const validatedPn = useRef('')
   const owner = detail?.lot.operator === user?.matricule
   const canScan = canWrite && owner && (pda || section === 'inventory') && detail?.lot.status === 'EN_COURS'
   const completed = detail?.lot.status === 'TERMINE'
+
+  useEffect(() => {
+    const enable = () => {
+      try {
+        const Audio = window.AudioContext || window.webkitAudioContext
+        if (!Audio) return
+        if (!audio.current) audio.current = new Audio()
+        if (audio.current.state === 'suspended') audio.current.resume().catch(() => {})
+      } catch { /* Visual feedback remains available. */ }
+    }
+    document.addEventListener('pointerdown', enable)
+    document.addEventListener('keydown', enable)
+    return () => {
+      document.removeEventListener('pointerdown', enable)
+      document.removeEventListener('keydown', enable)
+      audio.current?.close().catch(() => {})
+    }
+  }, [])
+
+  function soundScanAlert() {
+    const context = audio.current
+    if (!context || context.state !== 'running') {
+      setAudioWarning('Signal sonore indisponible. Activez le son du navigateur.')
+      return
+    }
+    setAudioWarning('')
+    for (const offset of [0, 0.24]) {
+      const oscillator = context.createOscillator()
+      const gain = context.createGain()
+      oscillator.frequency.value = 850
+      gain.gain.setValueAtTime(0.15, context.currentTime + offset)
+      gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + offset + 0.18)
+      oscillator.connect(gain)
+      gain.connect(context.destination)
+      oscillator.start(context.currentTime + offset)
+      oscillator.stop(context.currentTime + offset + 0.2)
+      oscillator.onended = () => { oscillator.disconnect(); gain.disconnect() }
+    }
+  }
   const canPrepareAnother = detail && (completed || detail.lot.status === 'INCOMPLET'
     || (detail.lot.progress === 0 && cancelledScansLotId === detail.lot.id))
   const hasUnfinishedInventory = detail?.lot.status === 'EN_COURS'
@@ -328,20 +372,50 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
   function changeSetupPn(event) {
     const value = event.target.value.toUpperCase()
     pnNormalized.current = false
+    validatedPn.current = ''
+    pnValidation.current++
     setPnSetup(value)
     window.clearTimeout(setupTimer.current)
-    if (/^P?[A-Z0-9]{12,127}$/i.test(value)) {
+    if (value.trim()) {
       setupTimer.current = window.setTimeout(() => {
         if (document.activeElement !== setupPnInput.current) return
-        const reference = normalizeSetupPn(value)
-        if (reference.length >= 12) setupQuantityInput.current?.focus()
+        validateSetupPn(value)
       }, 350)
     }
   }
 
   function blurSetupPn() {
     window.clearTimeout(setupTimer.current)
-    if (pnSetup.trim().replace(/^P/i, '').length >= 12 && !pnNormalized.current) normalizeSetupPn(pnSetup)
+  }
+
+  async function validateSetupPn(value = pnSetup) {
+    const request = ++pnValidation.current
+    try {
+      const pn = await api.resolvePn(pnNormalized.current ? `P${value}` : value)
+      if (request !== pnValidation.current) return false
+      const reference = pn.replace(/^P/i, '')
+      setPnSetup(reference)
+      pnNormalized.current = true
+      validatedPn.current = `P${reference}`
+      setupQuantityInput.current?.focus()
+      return true
+    } catch (err) {
+      if (request !== pnValidation.current) return false
+      await notify(errorMessage(err))
+      setupPnInput.current?.focus()
+      return false
+    }
+  }
+
+  async function validateSetupQuantity(value = quantity) {
+    const digits = value.trim().replace(/^Q/i, '')
+    if (!/^[0-9]+$/.test(digits) || Number(digits) < 1 || Number(digits) > 2147483647) {
+      await notify('Quantité invalide. Saisissez un entier positif, avec ou sans Q.')
+      setupQuantityInput.current?.focus()
+      return false
+    }
+    setupSerialInput.current?.focus()
+    return true
   }
 
   function changeSetupQuantity(event) {
@@ -349,9 +423,9 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
     setQuantity(value)
     window.clearTimeout(setupTimer.current)
     const digits = value.replace(/^Q/i, '')
-    if (/^[0-9]+$/.test(digits) && Number(digits) > 0) {
+    if (value.trim()) {
       setupTimer.current = window.setTimeout(() => {
-        if (document.activeElement === setupQuantityInput.current) setupSerialInput.current?.focus()
+        if (document.activeElement === setupQuantityInput.current) validateSetupQuantity(value)
       }, 500)
     }
   }
@@ -361,10 +435,8 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
     event.preventDefault()
     window.clearTimeout(setupTimer.current)
     if (next === 'quantity') {
-      if (normalizeSetupPn(pnSetup).length >= 12) setupQuantityInput.current?.focus()
-    } else if (/^Q?[0-9]+$/i.test(quantity) && Number(quantity.replace(/^Q/i, '')) > 0) {
-      setupSerialInput.current?.focus()
-    }
+      validateSetupPn()
+    } else validateSetupQuantity()
   }
 
   function setupPnForApi() {
@@ -379,7 +451,7 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
     setError('')
     setResetNotice('')
     try { await operation() }
-    catch (err) { setError(errorMessage(err)) }
+    catch (err) { setError(errorMessage(err)); if (section === 'inventory') await notify(errorMessage(err)) }
     finally { inFlight.current = false; setBusy(false) }
   }
 
@@ -442,15 +514,15 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
     if (mode === 'CONNUE') {
       amount = Number(String(quantity).replace(/^Q/i, ''))
       if (!Number.isInteger(amount) || amount < 1 || amount > 2147483647) {
-        setError('Saisissez une quantité Q entière et positive.')
+        notify('Quantité invalide. Saisissez une quantité Q entière et positive.')
         return
       }
       if (!pnSetup.trim()) {
-        setError('Scannez le code P de la référence.')
+        notify('PN manquant. Scannez la référence du lot.')
         return
       }
       if (!serialSetup.trim()) {
-        setError('Scannez le code S/M du contenant.')
+        notify('S/M manquant. Scannez le numéro du contenant.')
         return
       }
     }
@@ -556,9 +628,19 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
         const response = await api.scan(detail.lot.id, value)
         setDetail(response.detail)
         if (response.result === 'OK') setCancelledScansLotId(null)
-        setResult(response)
+        const rejected = response.duplicate || response.result === 'MELANGE' || response.result === 'NOK'
+        setResult(rejected ? null : response)
         setScan('')
         attempted.current = null
+        if (rejected) {
+          soundScanAlert()
+          await Swal.fire({
+            icon: 'error', title: response.duplicate ? 'Doublon détecté' : response.result === 'MELANGE' ? 'Mélange de références' : 'Pièce non reconnue',
+            text: response.message, confirmButtonText: 'Compris', confirmButtonColor: '#16734f',
+            allowOutsideClick: false, allowEscapeKey: false, returnFocus: false,
+          })
+          setScan('')
+        }
         await refreshList()
         if (pda && response.detail?.lot?.status === 'TERMINE') {
           setLotAlert({
@@ -795,6 +877,7 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
           <strong>{result.duplicate ? 'DOUBLON' : result.result}</strong>
           <span>{result.message}</span>
         </div>}
+        {audioWarning && <p role="status">{audioWarning}</p>}
       </main>}
 
       {pdaTab === 'history' && <main className="inventory-pda-history">
@@ -1179,6 +1262,7 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
               {result && <div role="status" className={`douchage-result ${result.duplicate ? 'duplicate' : result.result.toLowerCase()}`}>
                 <strong>{result.duplicate ? 'DOUBLON' : result.result}</strong> — {result.message}
               </div>}
+              {audioWarning && <p role="status">{audioWarning}</p>}
             </> : <div className="inventory-preflight">
               <p>Le poste de scan sera prêt dès la création du lot.</p>
               <ol className="inventory-checklist">

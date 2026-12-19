@@ -310,6 +310,25 @@ public class DouchageRepository {
         return List.copyOf(types);
     }
 
+    public Optional<String> inventoryPartNumber(String value, boolean exact) {
+        String code = value.trim().toUpperCase(Locale.ROOT);
+        String withoutPrefix = code.startsWith("P") ? code.substring(1) : code;
+        Set<String> matches = new LinkedHashSet<>();
+        for (String project : quality.getProjectNames()) {
+            String table = QualityRepository.safe(project);
+            for (String column : List.of("PDEF", "FAS_ADIENT_PART_NUMBER")) {
+                String expression = "UPPER(TRIM(CAST(" + column + " AS VARCHAR2(128))))";
+                String condition = exact ? expression + " IN (?,?)" : "(" + expression
+                        + "=SUBSTR(?,1,LENGTH(" + expression + ")) OR " + expression + "=SUBSTR(?,1,LENGTH(" + expression + ")))";
+                matches.addAll(db.queryForList("SELECT DISTINCT " + expression + " FROM SYSTEM.\"" + table
+                        + "\" WHERE " + column + " IS NOT NULL AND " + condition, String.class, code, withoutPrefix));
+            }
+        }
+        return matches.stream().filter(java.util.Objects::nonNull)
+                .map(pn -> pn.startsWith("P") ? pn.substring(1) : pn)
+                .filter(pn -> !pn.isBlank()).max(java.util.Comparator.comparingInt(String::length));
+    }
+
     public long createLot(Reference reference, int quantity, String operator, String project, String line, String version,
                           String contenant) {
         return insert("INSERT INTO SYSTEM.DOUCHAGE_LOTS(REFERENCE_ID,QUANTITE,OPERATEUR,PROJET,LIGNE,VERSION,NUMERO_CONTENANT,STATUT) VALUES (?,?,?,?,?,?,?,?)",
