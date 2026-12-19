@@ -401,6 +401,9 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
       return true
     } catch (err) {
       if (request !== pnValidation.current) return false
+      setPnSetup('')
+      pnNormalized.current = false
+      validatedPn.current = ''
       await notify(errorMessage(err))
       setupPnInput.current?.focus()
       return false
@@ -410,6 +413,7 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
   async function validateSetupQuantity(value = quantity) {
     const digits = value.trim().replace(/^Q/i, '')
     if (!/^[0-9]+$/.test(digits) || Number(digits) < 1 || Number(digits) > 2147483647) {
+      setQuantity('')
       await notify('Quantité invalide. Saisissez un entier positif, avec ou sans Q.')
       setupQuantityInput.current?.focus()
       return false
@@ -787,6 +791,13 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
         <Link className="active" to="/pda/inventaire-ecopacks" aria-current="page">Inventaire</Link>
       </nav>
       {error && <div className="inventory-pda-error" role="alert">{error}</div>}
+      <nav className="douchage-pda-tabs inventory-mobile-tabs" aria-label="Navigation inventaire">
+        <button type="button" className={pdaTab === 'scan' ? 'active' : ''} onClick={() => setPdaTab('scan')}>Inventaire</button>
+        <button type="button" className={pdaTab === 'history' ? 'active' : ''} onClick={() => {
+          if (preventLeave) { notify(leaveMessage); return }
+          setPdaTab('history')
+        }}>Historique</button>
+      </nav>
 
       {pdaTab === 'scan' && <main className="inventory-pda-content">
         <section className="inventory-pda-lot">

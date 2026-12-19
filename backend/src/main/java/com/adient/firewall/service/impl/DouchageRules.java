@@ -18,14 +18,14 @@ public final class DouchageRules {
 
     public static String pn(String value) {
         String pn = value == null ? "" : value.trim().toUpperCase(Locale.ROOT);
-        if (pn.matches("P[A-Z0-9]{12,127}")) return pn;
-        if (pn.matches("[A-Z0-9]{12,127}")) return "P" + pn;
-        throw new IllegalArgumentException("PN GALIA invalide : P suivi d’au moins 12 caractères alphanumériques, ou le code sans P.");
+        if (pn.startsWith("P") && pn.length() >= 9 && pn.length() <= 128) return pn;
+        if (pn.length() >= 8 && pn.length() <= 127) return "P" + pn;
+        throw new IllegalArgumentException("PN GALIA invalide : au moins 8 caractères, avec ou sans préfixe P.");
     }
 
     public static String controlChamp(String value) {
         String code = value == null ? "" : value.trim().toUpperCase(Locale.ROOT);
-        if (code.startsWith("P") && code.length() >= 13) return code.substring(1, 13);
+        if (code.startsWith("P") && code.length() >= 9) return code.substring(1, Math.min(13, code.length()));
         return code.substring(0, Math.min(12, code.length()));
     }
 

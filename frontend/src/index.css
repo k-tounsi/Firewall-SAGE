@@ -763,3 +763,58 @@ input, textarea { font-family: 'Inter', -apple-system, sans-serif; }
   .users-paged-list .data-table td:first-child > div > div:first-child { display: none; }
 }
 .swal2-container { z-index: 2147483647 !important; }
+
+/* Zebra : identité visuelle et commandes tactiles communes */
+.douchage-pda, .inventory-pda-shell, .pda-menu-shell { background:#f2f7f4; color:#193c2a; }
+.douchage-pda-header, .inventory-pda-header, .pda-menu-header { background:linear-gradient(115deg,#103e2d,#177048); color:white; border-bottom:1px solid #2b8056; }
+.pda-app-switcher { background:#e6f2e9; border-color:#bdd9c6; padding:7px; gap:7px; }
+.pda-app-switcher a { border:1px solid #bed8c7; color:#245b3c; background:white; border-radius:9px; font-size:14px; padding:10px 7px; }
+.pda-app-switcher a.active { background:#176b46; border-color:#176b46; color:white; }
+.douchage-pda-tabs, .inventory-mobile-tabs { display:flex; gap:7px; padding:8px; background:#e6f2e9; }
+.douchage-pda-tabs button { flex:1; min-height:44px; border:1px solid #bed8c7; border-radius:9px; background:#fff; color:#245b3c; font-size:14px; font-weight:700; }
+.douchage-pda-tabs button.active { background:#176b46; border-color:#176b46; color:white; }
+.douchage-pda-lot, .douchage-pda-scanner, .inventory-pda-lot, .inventory-pda-scanner { border:1px solid #cce1d2; border-radius:14px; background:white; padding:14px; margin-bottom:12px; box-shadow:0 3px 12px #184b2e0a; }
+.douchage-pda-lot-top, .inventory-pda-lot-top { background:#f0f7f2; border-color:#d4e5d9; border-radius:9px; padding:10px; gap:8px; }
+.douchage-pda-lot-top strong, .inventory-pda-lot-top strong { color:#185537; overflow-wrap:anywhere; }
+.douchage-pda-pn, .inventory-pda-pn { color:#175d39; background:#edf7f0; border-radius:9px; padding:12px; overflow-wrap:anywhere; }
+.douchage-pda-progress, .inventory-pda-progress { display:grid; justify-items:center; gap:8px; padding:16px 8px; background:#f4faf5; border-radius:12px; margin:12px 0; }
+.douchage-pda-progress strong, .inventory-pda-progress strong { color:#176b46; font-size:42px; }
+.douchage-pda progress, .inventory-pda-shell progress { accent-color:#18834d; width:100%; height:10px; }
+.douchage-pda-primary, .inventory-pda-primary { background:#176b46; border:1px solid #176b46; border-radius:9px; color:white; min-height:46px; padding:10px 12px; font-size:16px; font-weight:700; }
+.douchage-pda-secondary, .inventory-pda-secondary { background:#f5faf6; border:1px solid #bed8c7; color:#21583a; border-radius:9px; min-height:44px; padding:9px 12px; font-size:14px; }
+.douchage-pda-scanner input, .inventory-pda-scanner input:not([type=checkbox]), .inventory-pda-large-input { border:1px solid #8eb99d; border-radius:9px; background:#f8fcf9; color:#173e29; min-height:48px; font-size:18px; }
+.douchage-pda input:focus, .inventory-pda-shell input:focus { outline:2px solid #228853; outline-offset:2px; }
+.inventory-pda-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.inventory-pda-actions button { width:100%; margin:0; white-space:normal; }
+.inventory-pda-actions .inventory-pda-primary { grid-column:1/-1; }
+.inventory-pda-setup { border-color:#83b99a; border-radius:14px; }
+.inventory-pda-setup header { background:linear-gradient(115deg,#103e2d,#177048); color:white; }
+.inventory-pda-setup .inventory-pda-primary { background:#176b46; border-color:#176b46; }
+.inventory-pda-mode-choice button.active { border-color:#16804c; background:#e7f5ec; color:#175b38; }
+.inventory-pda-history .table-wrapper { border:1px solid #cce1d2; background:white; border-radius:10px; }
+.inventory-pda-history .data-table td, .inventory-pda-history .data-table th { padding:8px 5px; font-size:12px; overflow-wrap:anywhere; }
+.inventory-pda-history .data-table th { background:#e9f3ec; color:#31573e; }
+.pda-menu-card.douchage, .pda-menu-card.inventory { border:1px solid #b9d9c5; background:linear-gradient(130deg,#edf8f0,#fff); color:#175b38; border-radius:14px; }
+.pda-menu-card strong { color:#175b38; }
+@media(max-width:480px) {
+  .douchage-pda-content, .inventory-pda-content, .inventory-pda-history { padding:10px; }
+  .douchage-pieces-dialog { width:calc(100vw - 16px); max-height:92dvh; }
+  .inventory-pda-header, .douchage-pda-header { padding:10px; min-height:58px; }
+}
+
+/* Numéros et compteurs du douchage et de l’inventaire */
+.douchage-counter, .douchage-counter span,
+.inventory-count-card .inventory-counter, .inventory-count-card .inventory-counter small,
+.douchage-pda-progress strong, .inventory-pda-progress strong {
+  color: #16734f;
+}
+.douchage-step-number,
+.douchage-steps li.active .douchage-step-number,
+.douchage-steps li.complete .douchage-step-number {
+  color: #14563e;
+  background: #d4efdf;
+  border: 1px solid #8fc5a5;
+}
+.douchage-lot-setup label, .inventory-field label {
+  color: #14563e;
+}

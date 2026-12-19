@@ -321,7 +321,7 @@ export default function DouchageSimulator({ onReady }) {
         {Object.keys(labels).map(key => <label key={key}>{labels[key]}
           <input className="form-input" value={values[key]} maxLength={128} disabled={reading || checking}
             onChange={event => update(key, event.target.value)} list={`galia-candidates-${key}`} autoComplete="off" />
-          {controlEnabled && <small>{key === 'pn' ? 'P + 12 à 20 lettres ou chiffres' : key === 'quantity' ? 'Q + 1 à 3 chiffres' : '10 caractères maximum'}</small>}
+          {controlEnabled && <small>{key === 'pn' ? 'P + 8 à 20 caractères' : key === 'quantity' ? 'Q + 1 à 3 chiffres' : '10 caractères maximum'}</small>}
           <datalist id={`galia-candidates-${key}`}>{(candidates[key] || []).map(code => <option key={code} value={code} />)}</datalist>
         </label>)}
         {controlEnabled && types.length > 1 && <label>Correspondance

@@ -48,10 +48,21 @@ export default function DouchageLotSetup({ current, submitting, error, onClose, 
     attemptedContainer.current = ''
   }
 
+  async function rejectInput(field, message) {
+    setLookupError('')
+    setTouched(previous => ({ ...previous, [field]: false }))
+    if (field === 'pn') { setPn(''); attemptedPn.current = ''; setPreparation(null) }
+    if (field === 'quantity') setQuantity('')
+    if (field === 'container') resetContainer()
+    await notify(message)
+    const input = field === 'pn' ? pnInput : field === 'quantity' ? quantityInput : containerInput
+    window.setTimeout(() => input.current?.focus(), 0)
+  }
+
   async function resolve(value = pn) {
     if (inFlight.current || submitting) return
     const invalid = fieldError('pn', value)
-    if (invalid) { touch('pn'); setLookupError(invalid); return }
+    if (invalid) { await rejectInput('pn', invalid); return }
     attemptedPn.current = value.trim()
     inFlight.current = true
     setResolving(true)
@@ -68,10 +79,7 @@ export default function DouchageLotSetup({ current, submitting, error, onClose, 
       setQuantity('')
     } catch (error) {
       const message = error.response?.data?.error || error.message
-      if (message === 'PN GALIA introuvable dans le catalogue Projets.') {
-        notify("Cette référence n'existe pas dans Projets → Projets références. Ajoutez-la avant de continuer.")
-      }
-      setLookupError(message)
+      await rejectInput('pn', message)
     } finally {
       inFlight.current = false
       setResolving(false)
@@ -81,7 +89,7 @@ export default function DouchageLotSetup({ current, submitting, error, onClose, 
   async function resolveContainer() {
     if (inFlight.current || submitting) return
     const invalid = fieldError('container', containerScan)
-    if (invalid) { touch('container'); setLookupError(invalid); return }
+    if (invalid) { await rejectInput('container', invalid); return }
     if (!preparation || !type || !validQuantity) {
       setLookupError('Validez P, le type et la quantité Q avant de scanner le contenant S/M.')
       return
@@ -109,8 +117,7 @@ export default function DouchageLotSetup({ current, submitting, error, onClose, 
       setContainerLookup(result)
     } catch (error) {
       const message = error.response?.data?.error || error.message
-      if (message?.includes('déjà terminé')) notify(message)
-      else setLookupError(message)
+      await rejectInput('container', message)
     } finally {
       inFlight.current = false
       setResolving(false)
@@ -126,17 +133,24 @@ export default function DouchageLotSetup({ current, submitting, error, onClose, 
 
   useEffect(() => {
     const value = pn.trim()
-    if (busy || preparation || fieldError('pn', value) || !/^P?[A-Z0-9]{12,21}$/i.test(value) || attemptedPn.current === value) return
+    if (busy || preparation || !value || attemptedPn.current === value) return
     const timer = window.setTimeout(() => resolve(value), 350)
     return () => window.clearTimeout(timer)
   }, [pn, preparation, busy])
 
   useEffect(() => {
     const value = containerScan.trim()
-    if (busy || !preparation || !type || !validQuantity || containerLookup || !value || fieldError('container', value) || attemptedContainer.current === value) return
+    if (busy || !preparation || !type || !validQuantity || containerLookup || !value || attemptedContainer.current === value) return
     const timer = window.setTimeout(() => resolveContainer(), 350)
     return () => window.clearTimeout(timer)
   }, [containerScan, containerLookup, preparation, type, validQuantity, busy])
+
+  useEffect(() => {
+    if (busy || !quantity.trim() || validQuantity) return
+    const timer = window.setTimeout(() => rejectInput('quantity', fieldError('quantity', quantity)
+      || 'Quantité invalide. Saisissez un entier positif avec ou sans Q.'), 500)
+    return () => window.clearTimeout(timer)
+  }, [quantity, validQuantity, busy])
 
   useEffect(() => {
     if (busy || !preparation || !type || !validQuantity || !containerLookup

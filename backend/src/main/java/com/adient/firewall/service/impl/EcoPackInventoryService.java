@@ -211,10 +211,10 @@ public class EcoPackInventoryService {
         if (piecePn != null) {
             champ = DouchageRules.controlChamp(piecePn);
         } else if (raw.toUpperCase(Locale.ROOT).startsWith("P")
-                && raw.length() >= 13) {
+                && raw.length() >= 9) {
             Reference candidate = references.byChamp(champ).orElse(null);
             if (candidate != null) piecePn = candidate.pnGalia().toUpperCase(Locale.ROOT);
-        } else if (raw.length() >= 12) {
+        } else if (raw.length() >= 8) {
             Reference candidate = references.byChamp(champ).orElse(null);
             if (candidate != null) {
                 piecePn = candidate.pnGalia().toUpperCase(Locale.ROOT);

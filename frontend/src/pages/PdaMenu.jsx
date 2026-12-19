@@ -5,6 +5,7 @@ import './PdaMenu.css'
 export default function PdaMenu() {
   const { user, can, logout } = useAuth()
   const canDouchage = can('douchage', 'read')
+  const canInventory = canDouchage || ['operator', 'operateur'].includes(String(user?.role || '').toLowerCase())
 
   return (
     <main className="pda-menu-shell">
@@ -18,15 +19,15 @@ export default function PdaMenu() {
       <section className="pda-menu-content" aria-label="Choisir une application Zebra">
         <h1>Choisir une application</h1>
         <p>Chaque parcours conserve ses propres lots et son historique.</p>
-        {canDouchage ? (
+        {canInventory ? (
           <div className="pda-menu-actions">
-            <Link className="pda-menu-card douchage" to="/controle-douchage/pda">
+            {canDouchage && <Link className="pda-menu-card douchage" to="/controle-douchage/pda">
               <strong>Contrôle de douchage</strong>
               <span>Préparer P → Q → S/M, scanner les pièces et gérer les lots.</span>
-            </Link>
+            </Link>}
             <Link className="pda-menu-card inventory" to="/pda/inventaire-ecopacks">
               <strong>Inventaire</strong>
-              <span>Quantité connue ou scan en rafale, doublons et mélanges acceptés.</span>
+              <span>Quantité connue ou scan en rafale. Contrôle des pièces et historique des vérifications.</span>
             </Link>
           </div>
         ) : (

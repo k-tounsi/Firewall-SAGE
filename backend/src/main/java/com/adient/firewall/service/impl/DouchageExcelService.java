@@ -76,7 +76,7 @@ public class DouchageExcelService {
                     warnings.add(name + " : " + invalidSheet.getMessage());
                     continue;
                 }
-                String champ = pn.substring(1, 13);
+                String champ = DouchageRules.controlChamp(pn);
                 if (!seen.add(champ)) { duplicates++; continue; }
                 var existing = repo.byChamp(champ);
                 if (existing.isPresent()) {

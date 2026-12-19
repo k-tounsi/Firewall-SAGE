@@ -108,7 +108,7 @@ export default function DouchageLotSetupPda({ current, references, submitting, e
     resetContainer()
     setResume(null)
     clearTimeout(pnTimer.current)
-    if (/^(?:P[A-Z0-9]{12,127}|[A-Z0-9]{12,127})$/i.test(value.trim())) {
+    if (/^(?:P[A-Z0-9]{8,127}|[A-Z0-9]{8,127})$/i.test(value.trim())) {
       pnTimer.current = window.setTimeout(() => resolvePn(value), 300)
     }
   }

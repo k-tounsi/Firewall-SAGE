@@ -13,7 +13,7 @@ export function galiaInputError(field, value) {
   if (!code) return ''
   if (field === 'pn') {
     const digits = code.startsWith('P') ? code.slice(1) : code
-    return /^[A-Z0-9]{12,20}$/.test(digits) ? '' : 'PN GALIA : 12 à 20 lettres ou chiffres, avec ou sans P.'
+    return digits.length >= 8 && digits.length <= 20 ? '' : 'PN GALIA : 8 à 20 caractères, avec ou sans P.'
   }
   if (field === 'quantity') {
     const digits = code.replace(/^Q/, '')

@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { douchageApi } from '../api/douchage.api.js'
 import { useAuth } from '../contexts/AuthContext.jsx'
-import DouchageLotSetupPda from '../components/DouchageLotSetupPda.jsx'
+import DouchageLotSetup from '../components/DouchageLotSetup.jsx'
+import DouchageGuide from '../components/DouchageGuide.jsx'
 import DouchageNokAlert from '../components/DouchageNokAlert.jsx'
 import DouchageIncompleteAlert from '../components/DouchageIncompleteAlert.jsx'
 import DouchageResumeLotAlert from '../components/DouchageResumeLotAlert.jsx'
 import DouchageValidation from '../components/DouchageValidation.jsx'
+import DouchageScannedPieces from '../components/DouchageScannedPieces.jsx'
 import './ControleDouchagePda.css'
 
 const displayDate = value => value
@@ -20,6 +22,8 @@ export default function ControleDouchagePda() {
   const [references, setReferences] = useState([])
   const [lot, setLot] = useState(null)
   const [showSetup, setShowSetup] = useState(false)
+  const [showGuide, setShowGuide] = useState(false)
+  const [showPieces, setShowPieces] = useState(false)
   const [scan, setScan] = useState('')
   const [result, setResult] = useState(null)
   const [nokAlert, setNokAlert] = useState(null)
@@ -205,6 +209,8 @@ export default function ControleDouchagePda() {
                   <progress max={lot.quantite} value={lot.avancement} />
                 </div>
                 <button type="button" className="douchage-pda-secondary"
+                  onClick={() => setShowPieces(true)}>Afficher les pièces douchées</button>
+                <button type="button" className="douchage-pda-secondary"
                   disabled={busy || !canWrite}
                   onClick={() => setShowSetup(true)}>Changer / reprendre</button>
                 {lot.avancement < lot.quantite && (
@@ -283,9 +289,11 @@ export default function ControleDouchagePda() {
       )}
 
       {showSetup && canWrite && tab === 'scan' && (
-        <DouchageLotSetupPda current={lot} references={activeReferences} submitting={busy} error={error}
-          onClose={() => setShowSetup(false)} onConfirm={startLot} />
+        <DouchageLotSetup current={lot} submitting={busy} error={error}
+          onClose={() => setShowSetup(false)} onConfirm={startLot} onHelp={() => setShowGuide(true)} />
       )}
+      {showGuide && <DouchageGuide onClose={() => setShowGuide(false)} />}
+      {showPieces && lot && <DouchageScannedPieces lot={lot} onClose={() => setShowPieces(false)} />}
       {nokAlert && <DouchageNokAlert alert={nokAlert} onAcknowledge={() => {
         setNokAlert(null)
         setScan('')

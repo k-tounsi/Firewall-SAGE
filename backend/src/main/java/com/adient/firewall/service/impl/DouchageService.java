@@ -22,7 +22,7 @@ public class DouchageService {
 
     public Reference save(Long id, ReferenceRequest request) {
         String pn = DouchageRules.pn(request.pnGalia());
-        String champ = pn.substring(1, 13);
+        String champ = DouchageRules.controlChamp(pn);
         if (request.quantite() < 1) throw new IllegalArgumentException("La quantité doit être positive.");
         repo.byChamp(champ).ifPresent(existing -> {
             if (id == null || existing.id() != id) throw new IllegalArgumentException("Ce champ de travail existe déjà.");
@@ -45,14 +45,15 @@ public class DouchageService {
     private static boolean pnMatchesReference(String pn, Reference reference) {
         if (reference == null) return false;
         if (reference.pnGalia().equalsIgnoreCase(pn)) return true;
+        if (DouchageRules.controlChamp(pn).equalsIgnoreCase(reference.champTravail())) return true;
         if (pn.startsWith("P") && pn.length() >= 13
                 && reference.pnGalia().length() >= 12
-                && reference.pnGalia().substring(0, 12).equalsIgnoreCase(pn.substring(1, 13))) {
+                && reference.pnGalia().substring(0, 12).equalsIgnoreCase(DouchageRules.controlChamp(pn))) {
             return true;
         }
         String champ = reference.champTravail();
         if (champ == null) return false;
-        if (pn.length() >= 13 && pn.substring(1, 13).equalsIgnoreCase(champ)) return true;
+        if (pn.length() >= 13 && DouchageRules.controlChamp(pn).equalsIgnoreCase(champ)) return true;
         return reference.pnGalia().length() >= 12
                 && reference.pnGalia().substring(0, 12).equalsIgnoreCase(champ);
     }
@@ -60,12 +61,8 @@ public class DouchageService {
     private static boolean pnMatchesPnGalia(String lotPn, String scannedPn) {
         if (lotPn == null || scannedPn == null) return false;
         if (lotPn.equalsIgnoreCase(scannedPn)) return true;
-        String lotChamp = lotPn.startsWith("P") && lotPn.length() >= 13
-                ? lotPn.substring(1, 13)
-                : lotPn.length() >= 12 ? lotPn.substring(0, 12) : lotPn;
-        String scanChamp = scannedPn.startsWith("P") && scannedPn.length() >= 13
-                ? scannedPn.substring(1, 13)
-                : scannedPn.length() >= 12 ? scannedPn.substring(0, 12) : scannedPn;
+        String lotChamp = DouchageRules.controlChamp(lotPn);
+        String scanChamp = DouchageRules.controlChamp(scannedPn);
         return lotChamp.equalsIgnoreCase(scanChamp);
     }
 
@@ -74,7 +71,7 @@ public class DouchageService {
         String actor = DouchageRules.operator(operator);
         var types = repo.catalogueTypes(pn);
         if (types.isEmpty()) throw new IllegalArgumentException("PN GALIA introuvable dans le catalogue Projets.");
-        var reference = repo.byChamp(pn.substring(1, 13));
+        var reference = repo.byChamp(DouchageRules.controlChamp(pn));
         var resumes = new ArrayList<LotView>();
         if (reference.isPresent()) {
             for (Lot lot : repo.unfinishedLots(reference.get().id(), actor)) {
@@ -196,7 +193,7 @@ public class DouchageService {
             throw new IllegalArgumentException("Le type choisi ne correspond pas au PN GALIA dans le catalogue.");
         }
         String actor = DouchageRules.operator(operator);
-        Reference selected = repo.byChamp(preparation.pnGalia().substring(1, 13))
+        Reference selected = repo.byChamp(DouchageRules.controlChamp(preparation.pnGalia()))
                 .orElseGet(() -> save(null, new ReferenceRequest(preparation.pnGalia(), request.quantite())));
         long referenceId = selected.id();
         Reference ref = repo.reference(referenceId, true);
@@ -401,7 +398,7 @@ public class DouchageService {
             throw new IllegalArgumentException("Le type choisi ne correspond pas au PN GALIA dans le catalogue.");
         }
         Lot before = repo.lot(id);
-        Reference target = repo.byChamp(pn.substring(1, 13))
+        Reference target = repo.byChamp(DouchageRules.controlChamp(pn))
                 .orElseGet(() -> save(null, new ReferenceRequest(pn, normalized.quantite())));
         if (!target.active()) {
             throw new IllegalArgumentException("Référence archivée ou incompatible avec ce PN.");
