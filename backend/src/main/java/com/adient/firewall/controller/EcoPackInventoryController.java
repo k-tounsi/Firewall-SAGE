@@ -23,6 +23,13 @@ public class EcoPackInventoryController {
     private final EcoPackInventoryService service;
     private final EcoPackPrintService printService;
     private final EcoPackInventoryRepository inventoryRepository;
+
+    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+    public ResponseEntity<ApiResponse<Void>> accessDenied(org.springframework.security.access.AccessDeniedException error) {
+        String message = error.getMessage();
+        if (message == null || message.equals("Access Denied")) message = "Cette action d’administration nécessite un rôle administrateur.";
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(ApiResponse.error(message));
+    }
     public record CreateRequest(Integer quantity, String mode, String pn, String serial, String poste) {}
     public record ModeRequest(String mode, Integer quantity, String pn, String serial, String poste) {}
     public record ScanRequest(String label, boolean confirmDuplicate) {

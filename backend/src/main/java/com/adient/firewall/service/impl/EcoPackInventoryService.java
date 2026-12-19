@@ -99,7 +99,8 @@ public class EcoPackInventoryService {
             var existing = inventories.find(previous.get().id());
             if (!"TERMINE".equals(existing.status())) {
                 if (!existing.operator().equals(actor)) {
-                    throw new AccessDeniedException("Cet EcoPack est déjà en cours de vérification par un autre opérateur.");
+                    throw new IllegalArgumentException("Cet EcoPack possède déjà un inventaire ouvert par l’opérateur "
+                            + existing.operator() + ". Cet opérateur doit terminer ou annuler sa vérification avant une nouvelle création.");
                 }
                 if (!champ.equalsIgnoreCase(existing.champ()) || existing.quantity() != quantity) {
                     throw new IllegalArgumentException("Cet EcoPack a une vérification ouverte avec un autre PN ou une autre quantité.");
