@@ -23,6 +23,24 @@ class DeliberaMultiScanTest {
     private final DeliberaRepository repo = mock(DeliberaRepository.class);
     private final DeliberaController controller = new DeliberaController(repo, quality, mock(IDefautCouturiereService.class));
 
+    @Test
+    void rescannedNokPieceAcceptsAdditionalDefects() throws Exception {
+        when(repo.lockRecordStatus(12L)).thenReturn("NOT_RETURNED");
+        var first = Map.<String, Object>of("ID", 1L, "CODE_DEFAUT", "D01", "VERIFIE", 0);
+        var second = Map.<String, Object>of("ID", 2L, "CODE_DEFAUT", "D02", "VERIFIE", 0);
+        when(repo.findDefautsByRecordId(12L)).thenReturn(List.of(first), List.of(first, second));
+        when(repo.findRecordById(12L)).thenReturn(Map.of("ID", 12L, "STATUT_REPRISE", "NOT_RETURNED"));
+        doThrow(new IllegalStateException("Cette pièce est déjà non retournée."))
+                .when(repo).updateRecordStatut(12L, "NOT_RETURNED");
+        var mvc = MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(new GlobalExceptionHandler()).build();
+        mvc.perform(put("/api/delibera/records/12/verify").contentType("application/json")
+                .content("{\"defautsVerifies\":[{\"id\":1,\"verifie\":false}],\"newDefauts\":[{\"codeDefaut\":\"D02\",\"descDefaut\":\"Nouveau défaut\"}]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.statut").value("NOT_RETURNED"));
+        verify(repo).insertRecordDefaut(12L, "D02", "Nouveau défaut", "VERIFY");
+        verify(repo, never()).updateRecordStatut(12L, "NOT_RETURNED");
+    }
+
         @BeforeEach
         void simulateLocks() {
                 doNothing().when(quality).lockDeliberaScans();

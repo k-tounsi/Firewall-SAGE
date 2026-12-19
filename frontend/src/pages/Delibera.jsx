@@ -575,7 +575,7 @@ function VerifyModal({ record, defCodes, onClose, onDone }) {
         newDefauts,
       })
       onDone(result)
-    } catch (e) { notify(e.message); setSaving(false) }
+    } catch (e) { notify(e.response?.data?.error || e.message); setSaving(false) }
   }
 
   return (

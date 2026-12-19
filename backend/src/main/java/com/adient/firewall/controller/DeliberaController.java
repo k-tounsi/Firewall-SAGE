@@ -644,7 +644,7 @@ public class DeliberaController {
 
         String newStatut = allVerified ? "RETURNED" : "NOT_RETURNED";
         if (allVerified) repo.returnToOk(id, new DeliberaReturnRequest(null, List.of()), currentUser());
-        else repo.updateRecordStatut(id, newStatut);
+        // The record is already NOT_RETURNED while unresolved defects remain.
 
         Map<String, Object> result = new LinkedHashMap<>(repo.findRecordById(id));
         result.put("defauts", mapDefauts(repo.findDefautsByRecordId(id)));
