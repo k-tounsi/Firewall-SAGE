@@ -79,6 +79,8 @@ public class PermissionInterceptor implements HandlerInterceptor {
 
         String path   = request.getRequestURI();
         String method = request.getMethod();
+        if ("operator".equals(role) && (path.equals("/api/douchage/inventaire-ecopacks")
+                || path.startsWith("/api/douchage/inventaire-ecopacks/"))) return true;
 
         // GET /api/projects and /api/projects/{name}/refs are read-only display operations
         // used by all pages for filter dropdowns — allow all authenticated users.

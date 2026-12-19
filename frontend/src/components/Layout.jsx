@@ -315,7 +315,7 @@ export default function Layout({ children }) {
   })()
 
   const navItem = (to, label, icon, module, showReadBadge = false) => {
-    if (!can(module, 'read')) return null
+    if (!can(module, 'read') && !(to === '/inventaire-ecopacks' && ['operator', 'operateur'].includes(String(user?.role || '').toLowerCase()))) return null
     return (
       <NavLink key={to} to={to} className={({ isActive }) => 'nav-item' + (isActive ? ' active' : '')}>
         {icon}
@@ -390,7 +390,7 @@ export default function Layout({ children }) {
               <svg viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/></svg>
             ), 'csl', true)}
 
-            {can('douchage', 'read') && <NavGroup label={t('douchage')} parentTo="/controle-douchage" parentReadOnly={!can('douchage', 'write') && t('read_only')} childRoutes={['/controle-douchage', '/inventaire-ecopacks']} icon={(
+            {(can('douchage', 'read') || ['operator', 'operateur'].includes(String(user?.role || '').toLowerCase())) && <NavGroup label={t('douchage')} parentTo="/controle-douchage" parentReadOnly={!can('douchage', 'write') && t('read_only')} childRoutes={['/controle-douchage', '/inventaire-ecopacks']} icon={(
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4v16M7 4v16M11 4v8M15 4v8M18 4v8M21 4v8"/><path d="m11 18 3 3 7-7"/></svg>
             )}>
               {navItem('/controle-douchage', 'Douchage', null, 'douchage')}

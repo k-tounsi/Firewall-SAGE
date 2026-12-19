@@ -87,9 +87,12 @@ function PermissionsRoute({ children }) {
 }
 
 function DouchageRoute({ children }) {
-  const { token, can } = useAuth()
+  const { token, can, user } = useAuth()
+  const location = useLocation()
+  const operatorInventory = ['operator', 'operateur'].includes(String(user?.role || '').toLowerCase())
+    && (location.pathname === '/inventaire-ecopacks' || new URLSearchParams(location.search).get('view') === 'inventory')
   if (!token) return <Navigate to="/login" replace />
-  if (!can('douchage', 'read')) return <Navigate to="/home" replace />
+  if (!operatorInventory && !can('douchage', 'read')) return <Navigate to="/home" replace />
   return <Layout>{children}</Layout>
 }
 
