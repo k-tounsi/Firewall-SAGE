@@ -272,16 +272,14 @@ public class EcoPackInventoryService {
                 lot.melange(), lot.duplicateCount(), lot.melangeRefs());
         String indicator = null;
         String result;
-        if (duplicate) {
-            result = "DOUBLON";
-        } else if (lot.champ() != null
+        if (lot.champ() != null
                 && champ != null
                 && !champ.equalsIgnoreCase(lot.champ())) {
             result = "MELANGE";
             indicator = "MELANGE";
         } else if (piecePn != null
                 && lot.pn() != null
-                && !piecePn.equalsIgnoreCase(lot.pn())) {
+                && !DouchageRules.controlChamp(piecePn).equalsIgnoreCase(DouchageRules.controlChamp(lot.pn()))) {
             result = "MELANGE";
             indicator = "MELANGE";
         } else {
@@ -292,8 +290,7 @@ public class EcoPackInventoryService {
                 "Mélange refusé : la référence de cette pièce diffère du PN de l’EcoPack.",
                 lot.melange(), lot.duplicateCount(), lot.melangeRefs());
         java.time.LocalDate date = DouchageRules.datePiece(raw);
-        inventories.insert(id, piecePn == null ? lot.pn() : piecePn,
-                raw, duplicate ? "OK" : result, date, actor, indicator);
+        inventories.insert(id, piecePn, raw, result, date, actor, indicator);
         inventories.recalculateIndicators(id);
 
         EcoPackInventoryRepository.Inventory updated = inventories.find(id);
@@ -305,18 +302,8 @@ public class EcoPackInventoryService {
         }
 
         Detail detail = detail(id, 1);
-        String message;
-        if (duplicate) {
-            message = "Doublon détecté : la pièce est acceptée et comptée.";
-        } else if ("MELANGE".equals(result)) {
-            message = "Mélange de références accepté et compté.";
-        } else if ("OK".equals(result)) {
-            message = "Pièce conforme acceptée et comptée.";
-        } else {
-            message = "Pièce acceptée et comptée.";
-        }
-        return new ScanResult(detail, duplicate, duplicate ? "DOUBLON" : result,
-                message, detail.lot().melange(), detail.lot().duplicateCount(),
+        return new ScanResult(detail, false, result,
+                "Pièce conforme acceptée et comptée.", detail.lot().melange(), detail.lot().duplicateCount(),
                 detail.lot().melangeRefs());
     }
 

@@ -63,4 +63,20 @@ class EcoPackInventoryServiceTest {
         verify(inventories).discardEmpty(7);
         verify(inventories, never()).setStatus(anyLong(), anyString());
     }
+
+    @Test
+    void samePartNumberWithOptionalPrefixIsAcceptedWithPieceSuffix() {
+        String part = "112584383K01";
+        String label = part + "03S337013111226";
+        for (String lotPart : java.util.List.of(part, "P" + part)) {
+            for (String cataloguePart : java.util.List.of(part, "P" + part)) {
+                var inventory = new EcoPackInventoryRepository.Inventory(7, 50, lotPart, part,
+                        "123", "EN_COURS", LocalDateTime.now(), 0);
+                when(inventories.find(7)).thenReturn(inventory);
+                when(references.byChamp(part)).thenReturn(Optional.of(new Reference(1, cataloguePart, part, 50, true)));
+                assertEquals("OK", service.scan(7, label, "123").result());
+                assertEquals("OK", service.scan(7, "P" + label, "123").result());
+            }
+        }
+    }
 }
