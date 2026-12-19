@@ -818,3 +818,23 @@ input, textarea { font-family: 'Inter', -apple-system, sans-serif; }
 .douchage-lot-setup label, .inventory-field label {
   color: #14563e;
 }
+
+.pda-setup-overlay { padding: 8px; }
+.delibera-setup.pda-simple-setup { width: min(100%, 480px); max-height: calc(100dvh - 16px); border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; }
+.delibera-setup.pda-simple-setup > header { padding: 12px; gap: 8px; min-height: 58px; flex-shrink: 0; }
+.pda-simple-setup > header .setup-header-icon, .pda-simple-setup > header p, .pda-simple-setup > header span { display: none; }
+.delibera-setup.pda-simple-setup > header h3 { font-size: 20px; margin: 0; }
+.delibera-setup.pda-simple-setup > header button { width: 40px; height: 40px; min-height: 40px; }
+.delibera-setup.pda-simple-setup .douchage-live-guidance { padding: 10px 12px; gap: 8px; flex-shrink: 0; }
+.pda-simple-setup .setup-guide-icon { display: none; }
+.delibera-setup.pda-simple-setup .setup-guide-text .douchage-next-action { font-size: 15px; line-height: 1.35; margin: 4px 0 0; }
+.pda-simple-setup .douchage-live-guidance > button { display: none; }
+.delibera-setup.pda-simple-setup .delibera-setup__fields { padding: 12px; gap: 8px; overflow-y: auto; min-height: 0; flex: 1; }
+.pda-simple-setup .delibera-setup__fields > label { font-size: 16px; line-height: 1.3; margin-top: 8px; }
+.pda-simple-setup .delibera-setup__fields > p { font-size: 12px; line-height: 1.4; margin: 2px 0; }
+.delibera-setup.pda-simple-setup .setup-input-wrap input { font-size: 18px; min-height: 46px; padding: 8px; }
+.pda-simple-setup .setup-input-wrap > svg { width: 22px; height: 22px; }
+.pda-simple-setup .douchage-detected-type { display: grid; grid-template-columns: 1fr; gap: 3px; padding: 8px; }
+.pda-simple-setup .setup-reference-summary { position: static; font-size: 13px; padding: 7px; }
+.delibera-setup.pda-simple-setup > footer { display: grid; grid-template-columns: 1fr 1.6fr; padding: 10px; gap: 8px; flex-shrink: 0; }
+.delibera-setup.pda-simple-setup > footer button { padding: 8px; min-height: 44px; font-size: 14px; white-space: normal; }

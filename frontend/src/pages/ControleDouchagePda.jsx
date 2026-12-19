@@ -289,7 +289,7 @@ export default function ControleDouchagePda() {
       )}
 
       {showSetup && canWrite && tab === 'scan' && (
-        <DouchageLotSetup current={lot} submitting={busy} error={error}
+        <DouchageLotSetup pda current={lot} submitting={busy} error={error}
           onClose={() => setShowSetup(false)} onConfirm={startLot} onHelp={() => setShowGuide(true)} />
       )}
       {showGuide && <DouchageGuide onClose={() => setShowGuide(false)} />}

@@ -6,7 +6,7 @@ import DouchageUiIcon from './DouchageUiIcon.jsx'
 import { galiaInputError, isGaliaControlEnabled } from '../utils/galiaInputRules.js'
 import DouchageResumeChoice from './DouchageResumeChoice.jsx'
 
-export default function DouchageLotSetup({ current, submitting, error, onClose, onConfirm, onHelp }) {
+export default function DouchageLotSetup({ current, submitting, error, onClose, onConfirm, onHelp, pda = false }) {
   const [pn, setPn] = useState(current?.pnGalia || '')
   const [preparation, setPreparation] = useState(null)
   const [typeIndex, setTypeIndex] = useState('')
@@ -235,14 +235,14 @@ export default function DouchageLotSetup({ current, submitting, error, onClose, 
   }
 
   return createPortal(
-    <div className="delibera-setup-overlay">
-    <form ref={dialog} className="delibera-setup douchage-lot-setup" role="dialog" aria-modal="true"
+    <div className={`delibera-setup-overlay${pda ? ' pda-setup-overlay' : ''}`}>
+    <form ref={dialog} className={`delibera-setup douchage-lot-setup${pda ? ' pda-simple-setup' : ''}`} role="dialog" aria-modal="true"
       aria-labelledby="douchage-setup-title" onSubmit={confirm} onKeyDown={handleKeyDown}>
       <header>
         <div className="setup-header-icon"><DouchageUiIcon name="box" /></div>
         <div>
           <span>PRÉPARATION DU LOT</span>
-          <h3 id="douchage-setup-title">Préparer le lot de douchage</h3>
+          <h3 id="douchage-setup-title">{pda ? 'Préparer le lot' : 'Préparer le lot de douchage'}</h3>
           <p>Scannez P… puis Q… puis S/M (S…) pour chaque nouveau carton. Un lot repris conserve sa quantité.</p>
         </div>
         <button type="button" aria-label="Fermer la préparation" disabled={busy} onClick={onClose}>×</button>
@@ -269,7 +269,7 @@ export default function DouchageLotSetup({ current, submitting, error, onClose, 
             pnInput.current?.select()
           }}>Modifier le PN</button>
         </div>}
-        {stage === 'P' && <>
+        {stage === 'P' && !pda && <>
         <div className="setup-galia-reference" aria-label="Rappel des zones de l’étiquette GALIA">
           <div className="setup-label-example" aria-hidden="true">
             <strong>GALIA</strong><div className="setup-label-bars" />
@@ -350,7 +350,7 @@ export default function DouchageLotSetup({ current, submitting, error, onClose, 
       </div>
       <footer>
         <button type="button" disabled={busy} onClick={onClose}>Annuler</button>
-        <button ref={confirmButton} type="submit" disabled={busy || !type || !validQuantity || !containerLookup}>Valider et commencer le scan</button>
+        <button ref={confirmButton} type="submit" disabled={busy || !type || !validQuantity || !containerLookup}>{pda ? 'Commencer le scan' : 'Valider et commencer le scan'}</button>
       </footer>
     </form>
     {resumePrompt && <DouchageResumeChoice lots={resumePrompt}
