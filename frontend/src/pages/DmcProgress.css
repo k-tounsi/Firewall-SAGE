@@ -27,6 +27,10 @@
 .dmc-production-page .dmc-progress-card { border: 0; background: #faf9f7; border-radius: 0; padding: 20px; color: #17221d; }
 .dmc-production-heading h1 { margin: 0 0 5px; font-size: clamp(24px, 2.5vw, 30px); line-height: 1.2; }
 .dmc-production-heading p { display: flex; align-items: center; gap: 9px; margin: 0 0 18px; font-size: 12px; }
+.dmc-production-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.dmc-fullscreen-button { flex: 0 0 auto; padding: 9px 14px; border: 1px solid #adcabb; border-radius: 9px; color: #155c39; background: #edf6ef; font-size: 13px; font-weight: 700; cursor: pointer; }
+.dmc-fullscreen-button:hover { background: #dceee1; }
+.dmc-production-page:fullscreen { overflow: auto; padding: 20px; background: #f7f8f6; }
 .dmc-live-dot { width: 9px; height: 9px; border-radius: 50%; background: #42945c; }
 .dmc-meta-divider { width: 1px; height: 14px; margin: 0 7px; background: #deded9; }
 .dmc-production-stats { display: grid; grid-template-columns: 1.8fr .92fr 1.38fr; gap: 10px; margin-bottom: 16px; }
@@ -48,6 +52,12 @@
 .dmc-production-filters label { display: flex; align-items: center; font-size: 12px; font-weight: 700; }
 .dmc-production-filters label > span { padding: 7px 12px; border-radius: 6px 0 0 6px; background: #e9eee9; color: #24543b; }
 .dmc-production-filters input, .dmc-production-filters select { min-height: 29px; padding: 4px 10px; border: 1px solid #d8ddd8; border-radius: 0 6px 6px 0; background: #fff; font: inherit; font-weight: 400; }
+.dmc-current-hour-toggle { display: inline-flex; align-items: center; gap: 9px; align-self: center; min-height: 42px; padding: 8px 13px; border: 1px solid #b9c9bf; border-radius: 999px; background: #f4f7f4; color: #315443; font-size: 13px; font-weight: 700; cursor: pointer; transition: background .15s, color .15s, box-shadow .15s; }
+.dmc-current-hour-toggle:hover { box-shadow: 0 3px 12px rgb(20 83 45 / 15%); }
+.dmc-current-hour-toggle.active { border-color: #165c39; background: #165c39; color: #fff; }
+.dmc-current-hour-toggle__dot { width: 9px; height: 9px; border-radius: 50%; background: #a4ada6; }
+.dmc-current-hour-toggle.active .dmc-current-hour-toggle__dot { background: #5ee28a; box-shadow: 0 0 0 4px rgb(94 226 138 / 20%); }
+.dmc-current-hour-toggle strong { padding: 3px 7px; border-radius: 99px; background: rgb(0 0 0 / 8%); font-size: 11px; }
 .dmc-production-table-wrap { border: 1px solid #dcdedb; border-radius: 7px; }
 .dmc-production-table { border-collapse: collapse; }
 .dmc-production-table th { background: #f1f2ef; box-shadow: none; color: #3d4a44; }

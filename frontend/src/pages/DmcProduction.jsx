@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import http, { unwrap } from '../utils/api.js'
 import { erpApi } from '../api/erp.api.js'
 import { comparisonForDmcRow, comparisonKey, deliberaErpGap, groupDmcRows, lineFamilyKey, projectKey } from '../utils/dmcComparison.js'
@@ -6,13 +6,12 @@ import './DmcProgress.css'
 
 const APPLICATION_PROJECTS = ['ALFA965', 'AUDI', 'CR3', 'J4U', 'P6', 'P674', 'P7', 'PANDA139', 'SK316_7', 'SK336']
 
-const shiftHours = hour => hour >= 6 && hour < 14 ? [6, 7, 8, 9, 10, 11, 12, 13]
-  : hour >= 14 && hour < 22 ? [14, 15, 16, 17, 18, 19, 20, 21]
-    : [22, 23, 0, 1, 2, 3, 4, 5]
-
+const shiftLabel = hour => hour < 6 || hour >= 22 ? 'C' : hour < 14 ? 'A' : 'B'
+const SHIFT_HOURS = { A: [6, 7, 8, 9, 10, 11, 12, 13], B: [14, 15, 16, 17, 18, 19, 20, 21], C: [22, 23, 0, 1, 2, 3, 4, 5] }
 const tunisHour = () => Number(new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Africa/Tunis', hour: '2-digit', hourCycle: 'h23',
 }).format(new Date()))
+const currentShift = () => shiftLabel(tunisHour())
 
 const tunisDate = () => {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -25,6 +24,13 @@ const tunisDate = () => {
 const compareValue = (row, field) => row ? Number(row[field] || 0).toLocaleString('fr-FR') : '—'
 
 export default function DmcProduction() {
+  const pageRef = useRef(null)
+  const [isFullscreen, setIsFullscreen] = useState(false)
+  useEffect(() => {
+    const update = () => setIsFullscreen(document.fullscreenElement === pageRef.current)
+    document.addEventListener('fullscreenchange', update)
+    return () => document.removeEventListener('fullscreenchange', update)
+  }, [])
   const [date, setDate] = useState(tunisDate)
   const [today, setToday] = useState(tunisDate)
   const [data, setData] = useState(null)
@@ -35,7 +41,9 @@ export default function DmcProduction() {
   const [project, setProject] = useState('')
   const [line, setLine] = useState('')
   const [hour, setHour] = useState('')
-  const [currentHour, setCurrentHour] = useState(tunisHour)
+  const [shift, setShift] = useState(currentShift)
+  const [currentHourOnly, setCurrentHourOnly] = useState(false)
+  const [nowHour, setNowHour] = useState(tunisHour)
   useEffect(() => {
     let active = true
     let pending = false
@@ -47,19 +55,8 @@ export default function DmcProduction() {
       pending = true
       try {
         const response = await http.get('/dmc/production', { params: { date }, timeout: 55000 }).then(unwrap)
-        let previousDateValue = null
-        if (currentHour < 6) {
-          const previousDate = new Date(`${date}T12:00:00Z`)
-          previousDate.setUTCDate(previousDate.getUTCDate() - 1)
-          previousDateValue = previousDate.toISOString().slice(0, 10)
-          const previous = await http.get('/dmc/production', { params: { date: previousDateValue }, timeout: 55000 }).then(unwrap)
-          response.production = [
-            ...(Array.isArray(previous.production) ? previous.production.filter(row => Number(row.hourly) >= 22) : []),
-            ...(Array.isArray(response.production) ? response.production : []),
-          ]
-        }
         if (active) { setData(response); setError('') }
-        const days = [...(previousDateValue ? [previousDateValue] : []), date]
+        const days = [date]
         const [oracleResult, erpResult] = await Promise.allSettled([
           Promise.all(days.map(day => http.get('/dmc/comparison', { params: { date: day }, timeout: 55000 }).then(unwrap))),
           Promise.all(days.map(day => erpApi.getHourlyQualityProduction(day))),
@@ -68,8 +65,6 @@ export default function DmcProduction() {
           const byKey = new Map()
           reports.forEach((report, index) => {
             for (const row of getRows(report)) {
-              if (previousDateValue && index === 0 && Number(row.heure) < 22) continue
-              if (previousDateValue && index === 1 && Number(row.heure) >= 22) continue
               const key = comparisonKey(row.projet, row.ligne, row.heure)
               const entry = byKey.get(key) || { projet: row.projet, ligne: row.ligne, heure: Number(row.heure), ...Object.fromEntries(fields.map(field => [field, 0])) }
               for (const field of fields) entry[field] += Number(row[field] || 0)
@@ -93,27 +88,28 @@ export default function DmcProduction() {
     refresh()
     const timer = window.setInterval(refresh, 10000)
     return () => { active = false; window.clearInterval(timer) }
-  }, [date, currentHour < 6])
+  }, [date])
   useEffect(() => {
-    const timer = window.setInterval(() => { setCurrentHour(tunisHour()); setToday(tunisDate()) }, 60000)
+    const timer = window.setInterval(() => { setToday(tunisDate()); setNowHour(tunisHour()) }, 60000)
     return () => window.clearInterval(timer)
   }, [])
   const all = Array.isArray(data?.production) ? data.production : []
   const configuredTargets = Array.isArray(data?.targets) ? data.targets : []
   const projectOptions = APPLICATION_PROJECTS
-  const hours = shiftHours(currentHour)
+  const visibleShift = currentHourOnly ? shiftLabel(nowHour) : shift
+  const hours = SHIFT_HOURS[visibleShift]
   const shiftRows = groupDmcRows(all.filter(row => hours.includes(Number(row.hourly))))
   const projectRows = shiftRows.filter(row => !project || projectKey(row.prj) === projectKey(project))
   const lineOptions = [...new Set([
     ...all.filter(row => !project || projectKey(row.prj) === projectKey(project)).map(row => projectKey(row.prj) === 'P74' ? row.lig : lineFamilyKey(row.lig)),
     ...configuredTargets.filter(row => !project || projectKey(row.project) === projectKey(project)).map(row => projectKey(row.project) === 'P74' ? row.line : lineFamilyKey(row.line)),
   ].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'))
-  const selectedHour = hour && hours.includes(Number(hour)) ? hour : ''
+  const selectedHour = currentHourOnly ? String(nowHour) : hour && hours.includes(Number(hour)) ? hour : ''
   const rows = projectRows.filter(row => (!line || row.lig === line) && (!selectedHour || Number(row.hourly) === Number(selectedHour)))
   const production = rows.reduce((sum, row) => sum + Number(row.prod || 0), 0)
   const target = rows.reduce((sum, row) => sum + Number(row.target || 0), 0)
-  return <section className="dash-content dmc-production-page"><div className="dmc-progress-card">
-    <header className="dmc-production-heading"><h1>DMC — Production en temps réel</h1><p><span className="dmc-live-dot" />Source DMC</p></header>
+  return <section ref={pageRef} className="dash-content dmc-production-page"><div className="dmc-progress-card">
+    <header className="dmc-production-heading"><div><h1>DMC — Production en temps réel</h1><p><span className="dmc-live-dot" />Source DMC</p></div><button type="button" className="dmc-fullscreen-button" onClick={() => isFullscreen ? document.exitFullscreen() : pageRef.current?.requestFullscreen()}>{isFullscreen ? '↙ Quitter le plein écran' : '⛶ Plein écran'}</button></header>
     <div className="dmc-production-stats">
       <div className="dmc-stat dmc-stat-primary"><span className="dmc-stat-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round"><path d="m24 5 17 9-17 9L7 14l17-9Z"/><path d="m7 22 17 9 17-9M7 30l17 9 17-9"/></svg></span><div><span>Pièces produites</span><strong>{production.toLocaleString('fr-FR')}</strong></div></div>
       <div className="dmc-stat"><span className="dmc-stat-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="2.5"><circle cx="24" cy="24" r="13"/><circle cx="24" cy="24" r="5" fill="currentColor"/><path d="M24 2v9M24 37v9M2 24h9M37 24h9"/></svg></span><div><span>Target</span><strong>{target.toLocaleString('fr-FR')}</strong></div></div>
@@ -124,8 +120,12 @@ export default function DmcProduction() {
         {projectOptions.map(value => <option key={value}>{value}</option>)}</select></label>
       <label><span>Ligne</span><select value={line} onChange={event => setLine(event.target.value)}><option value="">Toutes les lignes</option>
         {lineOptions.map(value => <option key={value}>{value}</option>)}</select></label>
-      <label><span>Horaire</span><select value={selectedHour} onChange={event => setHour(event.target.value)}><option value="">Tout le shift actuel</option>
-        {hours.map(value => <option key={value} value={value}>{String(value).padStart(2, '0')}h–{String((value + 1) % 24).padStart(2, '0')}h</option>)}</select></label></div>
+      <label><span>Shift</span><select value={visibleShift} disabled={currentHourOnly} onChange={event => { setShift(event.target.value); setHour('') }}>
+        <option value="A">Shift A · 06h–14h</option><option value="B">Shift B · 14h–22h</option><option value="C">Shift C · 22h–06h</option>
+      </select></label>
+      <label><span>Heure</span><select value={selectedHour} disabled={currentHourOnly} onChange={event => setHour(event.target.value)}><option value="">Toutes les heures du shift</option>
+        {hours.map(value => <option key={value} value={value}>{String(value).padStart(2, '0')}h–{String((value + 1) % 24).padStart(2, '0')}h</option>)}</select></label>
+      <button type="button" className={`dmc-current-hour-toggle${currentHourOnly ? ' active' : ''}`} aria-pressed={currentHourOnly} onClick={() => { setNowHour(tunisHour()); setCurrentHourOnly(value => !value) }}><span className="dmc-current-hour-toggle__dot" />Heure courante <strong>{currentHourOnly ? 'ON' : 'OFF'}</strong></button></div>
     {error && <p role="alert">{error}</p>}
     {comparisonError && <p role="status" className="dmc-comparison-note">{comparisonError}</p>}
     {!data ? <p role="status">Chargement DMC…</p> : <>

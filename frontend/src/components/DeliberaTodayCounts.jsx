@@ -19,21 +19,27 @@ export default function DeliberaTodayCounts({ projet, ligne, version }) {
     if (!projet || ligne === null || version === null) return
     let active = true
     let pending = false
+    let refreshQueued = false
     setCounts(null)
     setError(false)
     async function refresh() {
-      if (pending) return
+      if (pending) { refreshQueued = true; return }
       pending = true
       try {
         const result = await deliberaApi.getTodayScanCounts({ projet, ligne, version })
         if (active) { setCounts(result); setError(false) }
       } catch {
         if (active) setError(true)
-      } finally { pending = false }
+      } finally {
+        pending = false
+        if (active && refreshQueued) { refreshQueued = false; refresh() }
+      }
     }
     refresh()
     const timer = window.setInterval(refresh, 10000)
-    return () => { active = false; window.clearInterval(timer) }
+    const onRecordChanged = () => refresh()
+    window.addEventListener('delibera-record-changed', onRecordChanged)
+    return () => { active = false; window.clearInterval(timer); window.removeEventListener('delibera-record-changed', onRecordChanged) }
   }, [projet, ligne, version])
 
   if (!projet || ligne === null || version === null) return null

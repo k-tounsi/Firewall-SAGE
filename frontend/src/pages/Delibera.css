@@ -642,6 +642,8 @@
 .delibera-current-dmc__table { width: 100%; border-collapse: collapse; table-layout: fixed; text-align: center; }
 .delibera-current-dmc__table th { padding: 11px 5px; color: #3b5549; background: #f1f6f2; font-size: 11px; text-transform: uppercase; }
 .delibera-current-dmc__table td { padding: 12px 5px; border-bottom: 1px solid #e5ebe7; color: #172821; font-size: 14px; overflow-wrap: anywhere; }
+.delibera-current-dmc__table th:last-child { color: #5b21b6; background: #eae4fa; }
+.delibera-current-dmc__table .dmc-source-gap { color: #5b21b6; background: #f0ebfc; }
 .delibera-current-dmc__production { color: #115e39 !important; background: #e7f4ea; font-weight: 800; }
 .delibera-current-dmc__gap { display: inline-block; min-width: 42px; padding: 4px 7px; border-radius: 12px; font-weight: 800; }
 .delibera-current-dmc__gap--positive { color: #166534; background: #dcf5df; }

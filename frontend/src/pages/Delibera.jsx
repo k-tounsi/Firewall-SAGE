@@ -1951,6 +1951,7 @@ export default function Delibera() {
             setReturnRecord(null)
             showToast('Coiffe passée de NOK à OK ✓')
             loadRecords(); loadKpis()
+            window.dispatchEvent(new Event('delibera-record-changed'))
             setTimeout(() => (scanPage === 'coiffe-ok' ? okBarcodeRef : barcodeRef).current?.focus(), 100)
           }} />
       )}
