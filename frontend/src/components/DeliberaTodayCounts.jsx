@@ -49,8 +49,8 @@ export default function DeliberaTodayCounts({ projet, ligne, version }) {
     </div>
     {error && !counts ? <span className="delibera-today-counts__error">Compteurs indisponibles</span> : <>
       <div className="delibera-today-counts__cards" aria-live="polite">
-        <div className="delibera-today-counts__ok"><span className="delibera-today-counts__icon" aria-hidden="true">✓</span><span>Coiffes OK</span><strong>{counts ? ok.toLocaleString('fr-FR') : '…'}</strong></div>
-        <div className="delibera-today-counts__nok"><span className="delibera-today-counts__icon" aria-hidden="true">×</span><span>Coiffes non OK</span><strong>{counts ? nok.toLocaleString('fr-FR') : '…'}</strong></div>
+        <div className="delibera-today-counts__ok"><span className="delibera-today-counts__icon" aria-hidden="true">✓</span><span>OK</span><strong>{counts ? ok.toLocaleString('fr-FR') : '…'}</strong></div>
+        <div className="delibera-today-counts__nok"><span className="delibera-today-counts__icon" aria-hidden="true">×</span><span>NOK</span><strong>{counts ? nok.toLocaleString('fr-FR') : '…'}</strong></div>
       </div>
       <div className="delibera-today-counts__conformity"><span>Conformité</span><div className="delibera-today-counts__track"><span style={{ width: `${conformity || 0}%` }} /></div><strong>{conformity === null ? '—' : `${conformity} %`}</strong><small>· {counts ? total.toLocaleString('fr-FR') : '…'} scan{total > 1 ? 's' : ''}</small></div>
     </>}
