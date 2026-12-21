@@ -52,7 +52,7 @@ export function AuthProvider({ children }) {
       const current = localStorage.getItem('fw_token')
       if (!current) { expireSession(); return }
       const expiry = jwtExpiry(current)
-      if (!expiry) return
+      if (!expiry) { expireSession(); return }
       const remaining = expiry - Date.now()
       if (remaining <= 0) { expireSession(); return }
       timer = window.setTimeout(checkExpiry, Math.min(remaining, 2147483647))
@@ -78,8 +78,10 @@ export function AuthProvider({ children }) {
       setPermissions(null)
       return
     }
-    http.get('/auth/my-permissions')
+    let active = true
+    const refreshPermissions = () => http.get('/auth/my-permissions')
       .then(res => {
+        if (!active) return
         const perms = res.data?.data || {}
         setPermissions(perms)
         localStorage.setItem('fw_permissions', JSON.stringify(perms))
@@ -88,6 +90,14 @@ export function AuthProvider({ children }) {
         console.error('[permissions] could not load:', err.message)
         // Keep whatever is cached in localStorage
       })
+    refreshPermissions()
+    const timer = window.setInterval(refreshPermissions, 60000)
+    window.addEventListener('focus', refreshPermissions)
+    return () => {
+      active = false
+      window.clearInterval(timer)
+      window.removeEventListener('focus', refreshPermissions)
+    }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token])
 

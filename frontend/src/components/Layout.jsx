@@ -378,6 +378,10 @@ export default function Layout({ children }) {
           <div className="nav-group">
             <span className="nav-group-title">{t('nav_principal')}</span>
 
+            {navItem('/home', t('overview'), (
+              <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+            ), 'overview')}
+
             {navItem('/delibera', t('delibera'), (
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M4.93 4.93a10 10 0 0 0 0 14.14"/></svg>
             ), 'delibera', true)}
@@ -397,10 +401,6 @@ export default function Layout({ children }) {
               {navItem('/inventaire-ecopacks', 'Inventaire', null, 'douchage')}
             </NavGroup>}
 
-
-            {navItem('/home', t('overview'), (
-              <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
-            ), 'overview')}
 
             {navItem('/delibera-forms', t('delibera_forms'), (
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>

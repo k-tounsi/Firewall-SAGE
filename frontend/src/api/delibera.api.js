@@ -10,6 +10,8 @@ export const deliberaApi = {
     http.get('/delibera/dashboard/overview' + buildQuery(params)).then(unwrap),
   getHourlyDashboard: (date) =>
     http.get('/delibera/dashboard/hourly' + buildQuery({ date })).then(unwrap),
+  getLatestHourlyDate: () =>
+    http.get('/delibera/dashboard/hourly/latest-date').then(unwrap),
   saveHourlyTarget: (target) =>
     http.put('/delibera/dashboard/hourly/target', target).then(unwrap),
 

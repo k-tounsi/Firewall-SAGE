@@ -55,7 +55,11 @@ public class DeliberaController {
             trend.put(day, count);
             total += count;
         }
-        return ResponseEntity.ok(ApiResponse.ok(Map.of("total", total, "trend", trend)));
+        Map<String, Long> byProject = new LinkedHashMap<>();
+        for (Map<String, Object> row : repo.countRecordsByProject(projet, dateFrom, dateTo)) {
+            byProject.put(String.valueOf(row.get("PROJET")), ((Number) row.get("CNT")).longValue());
+        }
+        return ResponseEntity.ok(ApiResponse.ok(Map.of("total", total, "trend", trend, "byProject", byProject)));
     }
 
     @GetMapping("/dashboard/hourly")
@@ -84,6 +88,11 @@ public class DeliberaController {
             result.put("TARGET", target.get("TARGET"));
         }
         return ResponseEntity.ok(ApiResponse.ok(Map.of("date", dateValue, "rows", rowsByKey.values())));
+    }
+
+    @GetMapping("/dashboard/hourly/latest-date")
+    public ResponseEntity<ApiResponse<String>> getLatestHourlyDate() {
+        return ResponseEntity.ok(ApiResponse.ok(repo.getLatestHourlyDate()));
     }
 
     @PutMapping("/dashboard/hourly/target")

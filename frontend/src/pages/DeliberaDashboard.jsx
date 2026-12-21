@@ -60,6 +60,7 @@ export default function DeliberaDashboard() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [updatedAt, setUpdatedAt] = useState(null)
+  const [latestDate, setLatestDate] = useState(null)
   const [fullScreen, setFullScreen] = useState(Boolean(document.fullscreenElement))
 
   const loadRows = useCallback(async () => {
@@ -78,6 +79,7 @@ export default function DeliberaDashboard() {
   useEffect(() => {
     setLoading(true)
     loadRows()
+    deliberaApi.getLatestHourlyDate().then(setLatestDate).catch(() => {})
     const timer = window.setInterval(loadRows, 30000)
     return () => window.clearInterval(timer)
   }, [loadRows])
@@ -222,6 +224,10 @@ export default function DeliberaDashboard() {
       </div>
 
       {error && <div className="delibera-tv__error" role="alert">{error}</div>}
+      {!loading && rows.length === 0 && latestDate && latestDate !== date && <div className="delibera-tv__error" role="status">
+        Aucun scan ni target Délibéra pour cette date. Dernières données disponibles le {new Date(`${latestDate}T12:00:00Z`).toLocaleDateString('fr-FR')}.
+        {' '}<button type="button" onClick={() => setDate(latestDate)}>Voir cette date</button>
+      </div>}
 
       <div className="delibera-tv__layout">
         <section className="delibera-tv__table-wrap" aria-label="Production Délibéra par heure">

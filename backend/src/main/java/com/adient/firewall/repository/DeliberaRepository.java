@@ -548,6 +548,18 @@ public class DeliberaRepository {
         return db.queryForList(sql.toString(), params.toArray());
     }
 
+    public List<Map<String, Object>> countRecordsByProject(String projet, String dateFrom, String dateTo) {
+        StringBuilder sql = new StringBuilder(
+            "SELECT UPPER(TRIM(PROJET)) AS PROJET, COUNT(*) AS CNT " +
+            "FROM SYSTEM.DELIBERA_RECORDS WHERE PROJET IS NOT NULL ");
+        List<Object> params = new ArrayList<>();
+        if (projet != null && !projet.isBlank()) { sql.append("AND UPPER(TRIM(PROJET))=UPPER(?) "); params.add(projet); }
+        if (dateFrom != null && !dateFrom.isBlank()) { sql.append("AND CREATED_AT>=TO_DATE(?,'YYYY-MM-DD') "); params.add(dateFrom); }
+        if (dateTo != null && !dateTo.isBlank()) { sql.append("AND CREATED_AT<TO_DATE(?,'YYYY-MM-DD')+1 "); params.add(dateTo); }
+        sql.append("GROUP BY UPPER(TRIM(PROJET)) ORDER BY CNT DESC");
+        return db.queryForList(sql.toString(), params.toArray());
+    }
+
     public List<Map<String, Object>> getHourlyOkNok(String date) {
         return db.queryForList(
             "SELECT UPPER(TRIM(PROJET)) AS PROJET, " +
@@ -559,6 +571,14 @@ public class DeliberaRepository {
             "WHERE CREATED_AT>=TO_DATE(?,'YYYY-MM-DD') AND CREATED_AT<TO_DATE(?,'YYYY-MM-DD')+1 " +
             "GROUP BY UPPER(TRIM(PROJET)), NVL(NULLIF(UPPER(TRIM(LIGNE)),''),'SANS LIGNE'), EXTRACT(HOUR FROM CREATED_AT)",
             date, date);
+    }
+
+    public String getLatestHourlyDate() {
+        return db.queryForObject(
+            "SELECT TO_CHAR(MAX(JOUR),'YYYY-MM-DD') FROM (" +
+            "SELECT MAX(TRUNC(CREATED_AT)) AS JOUR FROM SYSTEM.DELIBERA_RECORDS " +
+            "UNION ALL SELECT MAX(TARGET_DATE) AS JOUR FROM SYSTEM.DELIBERA_HOURLY_TARGETS)",
+            String.class);
     }
 
     public List<Map<String, Object>> getHourlyTargets(String date) {

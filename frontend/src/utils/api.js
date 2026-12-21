@@ -10,7 +10,7 @@ export function jwtExpiry(token) {
   try {
     const encoded = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
     const payload = JSON.parse(atob(encoded))
-    return payload.exp ? payload.exp * 1000 : null // ms
+    return Number.isFinite(payload.exp) && payload.exp > 0 ? payload.exp * 1000 : null
   } catch { return null }
 }
 
@@ -53,7 +53,7 @@ http.interceptors.request.use((config) => {
   const token = localStorage.getItem('fw_token')
   if (token) {
     const expiry = jwtExpiry(token)
-    if (expiry && expiry <= Date.now()) {
+    if (!expiry || expiry <= Date.now()) {
       expireSession()
       return Promise.reject(new Error('Session expirée. Veuillez vous reconnecter.'))
     }

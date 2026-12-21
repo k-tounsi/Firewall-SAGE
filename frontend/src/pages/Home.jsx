@@ -6,8 +6,8 @@ import { deliberaApi } from '../api/delibera.api.js'
 import { lookupApi } from '../api/lookup.api.js'
 import { projectsApi } from '../api/projects.api.js'
 import Reports from './Reports.jsx'
+import DmcProduction from './DmcProduction.jsx'
 import ProductionTempsReel from './ProductionTempsReel.jsx'
-import DmcProgress from './DmcProgress.jsx'
 import DeliberaDashboard from './DeliberaDashboard.jsx'
 import './Home.css'
 
@@ -41,7 +41,9 @@ export default function Home() {
   const [searchParams, setSearchParams] = useSearchParams()
   const today = fmt(new Date())
   const [filters, setFilters] = useState({ date1: today, date2: today, projet: '', coddef: '', superviseur: '' })
+  const [appliedFilters, setAppliedFilters] = useState({ date1: today, date2: today, projet: '', coddef: '', superviseur: '' })
   const [data, setData]       = useState(null)
+  const [comparisonData, setComparisonData] = useState(null)
   const [deliberaOverview, setDeliberaOverview] = useState({ total: 0, trend: {} })
   const [loading, setLoading] = useState(false)
   const [loadError, setLoadError] = useState('')
@@ -76,17 +78,21 @@ export default function Home() {
   const loadData = useCallback((f = filters) => {
     setLoading(true)
     setLoadError('')
+    const dashboardRequest = dashboardApi.filtered(f)
     Promise.all([
-      dashboardApi.filtered(f),
+      dashboardRequest,
+      f.coddef || f.superviseur ? dashboardApi.filtered({ ...f, coddef: '', superviseur: '' }) : dashboardRequest,
       deliberaApi.getDashboardOverview({
         projet: f.projet,
         dateFrom: f.date1,
         dateTo: f.date2,
       }),
     ])
-      .then(([dashboard, delibera]) => {
+      .then(([dashboard, commonDashboard, delibera]) => {
         setData(dashboard)
+        setComparisonData(commonDashboard)
         setDeliberaOverview(delibera)
+        setAppliedFilters(f)
       })
       .catch(error => setLoadError(error.message || 'Impossible de charger les données du dashboard.'))
       .finally(() => setLoading(false))
@@ -122,7 +128,7 @@ export default function Home() {
   const byRef       = data?.byRef      || {}
   const bySV        = data?.bySV       || {}
   const byPoste     = data?.byPoste    || {}
-  const trend       = data?.trend      || {}
+  const trend       = comparisonData?.trend || {}
   const byDelibera  = data?.byDelibera || {}
   const deliberaTrend = deliberaOverview.trend || {}
 
@@ -195,10 +201,22 @@ export default function Home() {
     setSearchParams(tab === 'dashboard' ? {} : { tab })
   }
 
-  const totals = data?.totals || {}
+  const totals = comparisonData?.totals || {}
   const fwVal  = totals.fw  || 0
   const cslVal = totals.csl || 0
   const deliberaVal = deliberaOverview.total || 0
+  let comparisonProjects = Object.entries(comparisonData?.byProject || {}).map(([name, values]) => ({
+    name, fw: Number(values.fw || 0), csl: Number(values.csl || 0),
+    delibera: Number(deliberaOverview.byProject?.[name] || 0),
+  }))
+  for (const [name, value] of Object.entries(deliberaOverview.byProject || {})) {
+    if (!comparisonProjects.some(item => item.name === name)) comparisonProjects.push({ name, fw: 0, csl: 0, delibera: Number(value || 0) })
+  }
+  comparisonProjects = comparisonProjects.filter(item => item.fw || item.csl || item.delibera)
+  comparisonProjects.sort((a, b) => Math.max(b.fw, b.csl, b.delibera) - Math.max(a.fw, a.csl, a.delibera))
+  const priorityProjects = [...comparisonProjects].filter(item => item.fw !== item.csl)
+    .sort((a, b) => Math.abs(b.fw - b.csl) - Math.abs(a.fw - a.csl)).slice(0, 3)
+  const maxProjectVolume = Math.max(1, ...comparisonProjects.map(item => Math.max(item.fw, item.csl, item.delibera)))
   const dateLabel = new Date().toLocaleDateString('fr-FR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
 
   return (
@@ -241,7 +259,7 @@ export default function Home() {
       </nav>
 
       {homeTab === 'production' && <ProductionTempsReel />}
-      {homeTab === 'dmc' && <DmcProgress />}
+      {homeTab === 'dmc' && <DmcProduction />}
       {homeTab === 'rapports' && <Reports />}
       {homeTab === 'delibera' && <DeliberaDashboard />}
 
@@ -292,39 +310,67 @@ export default function Home() {
       </div>
 
       {/* KPI Strip */}
+      <div className="dash-comparison-heading">
+        <div><h3>Comparer les trois flux</h3><p>Même projet et même période pour Firewall, CSL et Délibéra. Les volumes comptent des événements de systèmes distincts : un écart n’est pas un taux de défaut ni de conversion.</p></div>
+        <span className="dash-comparison-period">{appliedFilters.date1} → {appliedFilters.date2}</span>
+      </div>
       <div className="dash-kpi-strip">
         <div className="dash-kpi-pill">
           <span className="dash-kpi-pill-dot fw"></span>
           <div>
             <div className={`dash-kpi-pill-val${loading ? ' loading' : ''}`}>{loading ? '–' : fwVal.toLocaleString('fr-FR')}</div>
-            <div className="dash-kpi-pill-lbl">Firewall</div>
+            <div className="dash-kpi-pill-lbl">Firewall · codes uniques</div>
           </div>
         </div>
         <div className="dash-kpi-pill">
           <span className="dash-kpi-pill-dot csl"></span>
           <div>
             <div className={`dash-kpi-pill-val${loading ? ' loading' : ''}`}>{loading ? '–' : cslVal.toLocaleString('fr-FR')}</div>
-            <div className="dash-kpi-pill-lbl">CSL</div>
+            <div className="dash-kpi-pill-lbl">CSL · codes uniques</div>
           </div>
         </div>
         <div className="dash-kpi-pill">
           <span className="dash-kpi-pill-dot delibera"></span>
           <div>
             <div className={`dash-kpi-pill-val${loading ? ' loading' : ''}`}>{loading ? '–' : deliberaVal.toLocaleString('fr-FR')}</div>
-            <div className="dash-kpi-pill-lbl">Délibéra</div>
+            <div className="dash-kpi-pill-lbl">Délibéra · enregistrements</div>
           </div>
         </div>
         <div className="dash-kpi-pill">
           <span className="dash-kpi-pill-dot total"></span>
           <div>
-            <div className={`dash-kpi-pill-val${loading ? ' loading' : ''}`}>{loading ? '–' : (fwVal + cslVal + deliberaVal).toLocaleString('fr-FR')}</div>
-            <div className="dash-kpi-pill-lbl">Total scans</div>
+            <div className={`dash-kpi-pill-val${loading ? ' loading' : ''}`}>{loading ? '–' : (fwVal || cslVal) ? `${fwVal >= cslVal ? '+' : '−'}${Math.abs(fwVal - cslVal).toLocaleString('fr-FR')}` : '—'}</div>
+            <div className="dash-kpi-pill-lbl">Écart de volume FW − CSL</div>
           </div>
         </div>
       </div>
 
       {/* Charts */}
       <div className="dash-content">
+        <div className="dash-comparison-grid">
+          <div className="dash-chart-card dash-project-comparison">
+            <div className="dash-chart-title">Volumes par projet</div>
+            <div className="dash-chart-sub">Repérez les projets dont les volumes diffèrent entre les trois systèmes.</div>
+            <div className="dash-project-legend"><span className="fw">Firewall</span><span className="csl">CSL</span><span className="delibera">Délibéra</span></div>
+            {comparisonProjects.length === 0 ? <p className="dash-comparison-empty">Aucune donnée pour cette période.</p> :
+              <div className="dash-project-list">{comparisonProjects.slice(0, 8).map(item => <div className="dash-project-row" key={item.name}>
+                <strong title={item.name}>{item.name}</strong><div className="dash-project-bars">
+                  {['fw', 'csl', 'delibera'].map(source => <div className="dash-project-bar" key={source} title={`${source === 'fw' ? 'Firewall' : source === 'csl' ? 'CSL' : 'Délibéra'} : ${item[source].toLocaleString('fr-FR')}`}><span className={source} style={{ width: `${item[source] / maxProjectVolume * 100}%` }} /></div>)}
+                </div><span className="dash-project-counts">{item.fw.toLocaleString('fr-FR')} / {item.csl.toLocaleString('fr-FR')} / {item.delibera.toLocaleString('fr-FR')}</span>
+              </div>)}</div>}
+          </div>
+          <div className="dash-chart-card dash-decision-card">
+            <div className="dash-chart-title">Points à vérifier</div>
+            <div className="dash-chart-sub">Priorités indicatives d’après les écarts de volume.</div>
+            {comparisonProjects.length === 0 ? <p className="dash-comparison-empty">Choisissez une période avec des données.</p> : priorityProjects.length === 0 ? <p className="dash-comparison-empty">Aucun écart de volume Firewall / CSL sur cette période.</p> :
+              <ol>{priorityProjects.map(item => <li key={item.name}>
+                <strong>{item.name}</strong><span>Firewall {item.fw.toLocaleString('fr-FR')} · CSL {item.csl.toLocaleString('fr-FR')} · Délibéra {item.delibera.toLocaleString('fr-FR')}</span>
+                <em>Écart FW / CSL : {Math.abs(item.fw - item.csl).toLocaleString('fr-FR')}</em>
+              </li>)}</ol>}
+            <p className="dash-decision-note">Vérifier les horaires, lignes et règles de saisie avant de conclure sur un écart.</p>
+          </div>
+        </div>
+        {(appliedFilters.coddef || appliedFilters.superviseur) && <p className="dash-detail-scope">Les filtres Code DEF et Superviseur s’appliquent aux graphiques détaillés ci-dessous. La comparaison ci-dessus utilise uniquement le projet et les dates.</p>}
         {/* Row 1: Par Code Défaut | Par Ref */}
         <div className="dash-charts-2col">
           <div className="dash-chart-card">

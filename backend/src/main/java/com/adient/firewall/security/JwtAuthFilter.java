@@ -31,6 +31,13 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         String header = req.getHeader("Authorization");
         if (header != null && header.startsWith("Bearer ")) {
             String token = header.substring(7);
+            if (!jwtUtil.isValid(token)) {
+                SecurityContextHolder.clearContext();
+                res.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                res.setContentType("application/json;charset=UTF-8");
+                res.getWriter().write("{\"success\":false,\"error\":\"Session expirée ou token invalide. Reconnectez-vous.\"}");
+                return;
+            }
             if (jwtUtil.isValid(token)) {
                 Claims claims = jwtUtil.parse(token);
                 String role = RoleNames.normalize((String) claims.get("role")).toUpperCase(Locale.ROOT);
