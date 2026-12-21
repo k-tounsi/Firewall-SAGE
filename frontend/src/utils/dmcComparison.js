@@ -3,7 +3,7 @@ const projectAliases = {
   '965': 'ALFA965', A33: 'AUDI', P6: 'P64', P7: 'P74',
   PANDA139: '139', SK316_7: 'VW', SK336: 'SKD',
 }
-const projectKey = value => {
+export const projectKey = value => {
   const name = normalized(value)
   return projectAliases[name] || name
 }
@@ -19,6 +19,30 @@ export function lineKey(value) {
   return text
 }
 
+export function lineFamilyKey(value) {
+  return lineKey(value).replace(/^(SP|CP|SA|CA)\d+.*$/, '$1')
+}
+
+export function groupDmcRows(rows) {
+  const grouped = new Map()
+  for (const row of rows) {
+    if (projectKey(row.prj) === 'P74') {
+      grouped.set(Symbol(), row)
+      continue
+    }
+    const line = lineFamilyKey(row.lig)
+    const key = `${projectKey(row.prj)}|${line}|${Number(row.hourly)}|${normalized(row.eq)}`
+    const existing = grouped.get(key)
+    if (existing) {
+      existing.prod += Number(row.prod || 0)
+      existing.target += Number(row.target || 0)
+    } else {
+      grouped.set(key, { ...row, lig: line, prod: Number(row.prod || 0), target: Number(row.target || 0) })
+    }
+  }
+  return [...grouped.values()]
+}
+
 export function comparisonKey(project, line, hour) {
   return `${normalized(project)}|${normalized(line)}|${Number(hour)}`
 }
@@ -32,17 +56,21 @@ export function comparisonForDmcRow(row, dmcRows, sourceRows) {
   if (!sourceRows) return null
   const project = projectKey(row.prj)
   const hour = Number(row.hourly)
-  const wanted = lineKey(row.lig)
-  const family = wanted.match(/^(SP|CP|SA|CA)/)?.[1]
+  const isP74 = project === 'P74'
+  const wanted = isP74 ? lineKey(row.lig) : lineFamilyKey(row.lig)
+  const family = isP74 ? wanted.match(/^(SP|CP|SA|CA)/)?.[1] : null
   const specific = family && wanted !== family
-  const claimedVariants = new Set(dmcRows
-    .filter(item => normalized(item.prj) === normalized(row.prj) && Number(item.hourly) === hour)
-    .map(item => lineKey(item.lig)).filter(key => family && key.startsWith(family) && key !== family))
+  const claimedVariants = isP74 && family ? new Set(dmcRows
+    .filter(item => projectKey(item.prj) === project && Number(item.hourly) === hour)
+    .map(item => lineKey(item.lig)).filter(key => key.startsWith(family) && key !== family)) : null
   const matches = sourceRows.filter(item => {
     if (projectKey(item.projet) !== project || Number(item.heure) !== hour) return false
-    const sourceKey = lineKey(item.ligne)
-    if (specific || !family) return sourceKey === wanted
-    return sourceKey.startsWith(family) && !claimedVariants.has(sourceKey)
+    if (isP74) {
+      const sourceKey = lineKey(item.ligne)
+      if (specific || !family) return sourceKey === wanted
+      return sourceKey.startsWith(family) && !claimedVariants.has(sourceKey)
+    }
+    return lineFamilyKey(item.ligne) === wanted
   })
   if (!matches.length) return null
   return matches.reduce((total, item) => ({

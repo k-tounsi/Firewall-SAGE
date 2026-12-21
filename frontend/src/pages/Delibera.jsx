@@ -9,6 +9,7 @@ import { reportClientExport } from '../utils/businessActivity.js'
 import Pagination from '../components/Pagination.jsx'
 import DeliberaScanSetup from '../components/DeliberaScanSetup.jsx'
 import DeliberaTodayCounts from '../components/DeliberaTodayCounts.jsx'
+import DeliberaCurrentDmc from '../components/DeliberaCurrentDmc.jsx'
 import DeliberaMultiScanner from '../components/DeliberaMultiScanner.jsx'
 import VersionPhoto from '../components/VersionPhoto.jsx'
 import DeliberaReturnModal from '../components/DeliberaReturnModal.jsx'
@@ -1532,6 +1533,8 @@ export default function Delibera() {
           </section>
         </>
       )}
+
+      {scanPage !== 'history' && <DeliberaCurrentDmc scanType={scanType} />}
 
       {scanPage === 'history' && <>
       {/* ══ FILTRES ══════════════════════════════════════════════════════════ */}

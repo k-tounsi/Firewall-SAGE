@@ -111,11 +111,10 @@
 .dmc-production-table th:nth-child(3) { width: 11%; }
 .dmc-production-table th:nth-child(4) { width: 7%; }
 .dmc-production-table th:nth-child(5) { width: 9%; }
-.dmc-production-table th:nth-child(6) { width: 9%; }
+.dmc-production-table th:nth-child(6) { width: 12%; }
 .dmc-production-table th:nth-child(7) { width: 9%; }
-.dmc-production-table th:nth-child(8) { width: 9%; }
-.dmc-production-table th:nth-child(9) { width: 11%; }
-.dmc-production-table th:nth-child(10) { width: 17%; }
+.dmc-production-table th:nth-child(8) { width: 14%; }
+.dmc-production-table th:nth-child(9) { width: 20%; }
 .dmc-production-table th:last-child { color: #5b21b6; background: #eae4fa; }
 .dmc-production-table .dmc-source-gap { color: #5b21b6; background: #f0ebfc; font-variant-numeric: tabular-nums; }
 .dmc-source-gap strong { display: inline-block; min-width: 45px; padding: 2px 7px; border-radius: 16px; background: #e0d5fa; font-size: 13px; }

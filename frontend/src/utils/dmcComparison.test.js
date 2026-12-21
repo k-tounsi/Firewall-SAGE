@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { comparisonForDmcRow, deliberaErpGap, lineKey } from './dmcComparison.js'
+import { comparisonForDmcRow, deliberaErpGap, groupDmcRows, lineFamilyKey, lineKey } from './dmcComparison.js'
 
 test('reconnaît les familles et variantes de lignes qualité', () => {
   assert.equal(lineKey('RSB50%+20% /SP50+20'), 'SP50')
@@ -25,17 +25,39 @@ test('regroupe les scans SP sur la ligne DMC SP sans prendre un autre projet ou 
   assert.equal(comparisonForDmcRow(dmc[0], dmc, source).firewall, 10)
 })
 
-test('préserve les variantes DMC séparées et évite le double comptage dans SP', () => {
+test('regroupe les variantes DMC de la même famille et compte les scans une fois', () => {
   const dmc = [
-    { prj: 'P74', lig: 'SP', hourly: 8 },
-    { prj: 'P74', lig: 'SP40', hourly: 8 },
+    { prj: 'CR3', lig: 'SP', hourly: 8, prod: 2, target: 4 },
+    { prj: 'CR3', lig: 'SP40', hourly: 8, prod: 3, target: 5 },
   ]
   const source = [
-    { projet: 'P74', ligne: 'RSB40/SP', heure: 8, csl: 5 },
-    { projet: 'P74', ligne: 'SP50', heure: 8, csl: 3 },
+    { projet: 'CR3', ligne: 'RSB40/SP', heure: 8, csl: 5 },
+    { projet: 'CR3', ligne: 'SP50', heure: 8, csl: 3 },
   ]
+  const grouped = groupDmcRows(dmc)
+  assert.deepEqual(grouped.map(({ lig, prod, target }) => ({ lig, prod, target })), [{ lig: 'SP', prod: 5, target: 9 }])
+  assert.equal(comparisonForDmcRow(grouped[0], grouped, source).csl, 8)
+})
+
+test('laisse les lignes et les valeurs P74 telles que dans DMC', () => {
+  const dmc = [
+    { prj: 'P74', lig: 'SP', hourly: 8, prod: 2, target: 4 },
+    { prj: 'P74', lig: 'SP40', hourly: 8, prod: 3, target: 5 },
+  ]
+  const source = [
+    { projet: 'P7', ligne: 'RSB40/SP', heure: 8, csl: 5 },
+    { projet: 'P7', ligne: 'SP50', heure: 8, csl: 3 },
+  ]
+  assert.deepEqual(groupDmcRows(dmc), dmc)
   assert.equal(comparisonForDmcRow(dmc[0], dmc, source).csl, 3)
   assert.equal(comparisonForDmcRow(dmc[1], dmc, source).csl, 5)
+})
+
+test('ramène tous les préfixes de ligne à leur famille DMC', () => {
+  for (const [family, aliases] of Object.entries({
+    SA: ['SA20', 'FSB20', 'DAV20'], CA: ['CA20', 'FSC20', 'CAV20'],
+    SP: ['SP20', 'RSB20', 'DAR20'], CP: ['CP20', 'RSC20', 'CAR20'],
+  })) for (const alias of aliases) assert.equal(lineFamilyKey(alias), family, alias)
 })
 
 test('associe les projets DMC aux noms de cette application pour toutes les sources', () => {

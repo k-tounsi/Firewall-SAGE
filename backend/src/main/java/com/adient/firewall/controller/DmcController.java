@@ -74,7 +74,7 @@ public class DmcController {
     }
 
     @GetMapping("/production")
-    @PreAuthorize("@permSvc.hasAccess(authentication.details['role'], 'overview', 'read')")
+    @PreAuthorize("@permSvc.hasAccess(authentication.details['role'], 'overview', 'read') || @permSvc.hasAccess(authentication.details['role'], 'delibera', 'read')")
     public ApiResponse<Map<String, Object>> production(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         try {

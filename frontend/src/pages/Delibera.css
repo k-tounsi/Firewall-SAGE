@@ -630,6 +630,24 @@
 .delibera-today-counts__conformity small { font-size: 12px; }
 .delibera-today-counts__error { display: block; margin-top: 16px; color: #b91c1c; font-size: 12px; }
 .delibera-fast-scan__photo .delibera-today-counts { margin-top: 12px; }
+.delibera-current-dmc { margin: 22px 24px 30px; padding: 20px; border: 1px solid #bfd6ca; border-radius: 16px; background: #fff; box-shadow: 0 8px 22px rgb(12 56 38 / 6%); }
+.delibera-current-dmc__header { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid #dce9e1; padding-bottom: 14px; }
+.delibera-current-dmc__eyebrow { color: #28704d; font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.delibera-current-dmc__header h3 { margin: 4px 0 0; color: #142b21; font-size: 19px; }
+.delibera-current-dmc__slot { flex: 0 0 auto; padding: 7px 12px; border-radius: 20px; color: #135c39; background: #e5f4e9; font-weight: 800; }
+.delibera-current-dmc__selection { margin: 12px 0; color: #395b4a; font-size: 13px; font-weight: 700; }
+.delibera-current-dmc__message { margin: 16px 0 0; color: #64748b; font-size: 14px; }
+.delibera-current-dmc__message--error { color: #a6272e; }
+.delibera-current-dmc__table-wrap { width: 100%; overflow-x: auto; }
+.delibera-current-dmc__table { width: 100%; border-collapse: collapse; table-layout: fixed; text-align: center; }
+.delibera-current-dmc__table th { padding: 11px 5px; color: #3b5549; background: #f1f6f2; font-size: 11px; text-transform: uppercase; }
+.delibera-current-dmc__table td { padding: 12px 5px; border-bottom: 1px solid #e5ebe7; color: #172821; font-size: 14px; overflow-wrap: anywhere; }
+.delibera-current-dmc__production { color: #115e39 !important; background: #e7f4ea; font-weight: 800; }
+.delibera-current-dmc__gap { display: inline-block; min-width: 42px; padding: 4px 7px; border-radius: 12px; font-weight: 800; }
+.delibera-current-dmc__gap--positive { color: #166534; background: #dcf5df; }
+.delibera-current-dmc__gap--negative { color: #b91c1c; background: #fde5e5; }
+.delibera-current-dmc__gap--zero { color: #475569; background: #e9edf0; }
+@media (max-width: 650px) { .delibera-current-dmc { margin: 16px 12px; padding: 15px; } .delibera-current-dmc__table, .delibera-current-dmc__table tbody { display: block; } .delibera-current-dmc__table thead { display: none; } .delibera-current-dmc__table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 10px 0; border: 1px solid #e5ebe7; border-radius: 10px; overflow: hidden; } .delibera-current-dmc__table td { display: grid; gap: 3px; min-height: 48px; } .delibera-current-dmc__table td::before { content: attr(data-label); color: #64748b; font-size: 10px; font-weight: 700; text-transform: uppercase; } }
 @media (max-width: 1100px) { .delibera-today-counts { padding: 14px; } .delibera-today-counts__cards > div { grid-template-columns: auto 1fr; } .delibera-today-counts__cards strong { grid-column: 2; } .delibera-today-counts__conformity { flex-wrap: wrap; } }
 @media (max-width: 500px) { .delibera-today-counts__header { flex-wrap: wrap; } .delibera-today-counts__time { margin-left: 0; } .delibera-today-counts__cards { grid-template-columns: 1fr; } }
 .delibera-scan-type { margin: 16px 24px; border: 1px solid #ddd6fe; border-radius: 12px; background: #faf5ff; color: #5b21b6; flex-wrap: wrap; }
