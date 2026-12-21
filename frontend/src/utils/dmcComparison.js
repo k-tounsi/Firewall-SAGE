@@ -1,7 +1,11 @@
 const normalized = value => String(value || '').trim().toUpperCase().replace(/\s+/g, '')
+const projectAliases = {
+  '965': 'ALFA965', A33: 'AUDI', P6: 'P64', P7: 'P74',
+  PANDA139: '139', SK316_7: 'VW', SK336: 'SKD',
+}
 const projectKey = value => {
   const name = normalized(value)
-  return name === 'SK316_7' ? 'VW' : name
+  return projectAliases[name] || name
 }
 
 export function lineKey(value) {
@@ -19,6 +23,11 @@ export function comparisonKey(project, line, hour) {
   return `${normalized(project)}|${normalized(line)}|${Number(hour)}`
 }
 
+export function deliberaErpGap(delibera, erp) {
+  if (!delibera || !erp) return null
+  return Number(delibera.delibera || 0) - Number(erp.produitConforme || 0)
+}
+
 export function comparisonForDmcRow(row, dmcRows, sourceRows) {
   if (!sourceRows) return null
   const project = projectKey(row.prj)
@@ -27,7 +36,7 @@ export function comparisonForDmcRow(row, dmcRows, sourceRows) {
   const family = wanted.match(/^(SP|CP|SA|CA)/)?.[1]
   const specific = family && wanted !== family
   const claimedVariants = new Set(dmcRows
-    .filter(item => projectKey(item.prj) === project && Number(item.hourly) === hour)
+    .filter(item => normalized(item.prj) === normalized(row.prj) && Number(item.hourly) === hour)
     .map(item => lineKey(item.lig)).filter(key => family && key.startsWith(family) && key !== family))
   const matches = sourceRows.filter(item => {
     if (projectKey(item.projet) !== project || Number(item.heure) !== hour) return false

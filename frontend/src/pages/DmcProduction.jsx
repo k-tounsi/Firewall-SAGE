@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import http, { unwrap } from '../utils/api.js'
 import { erpApi } from '../api/erp.api.js'
-import { comparisonForDmcRow, comparisonKey } from '../utils/dmcComparison.js'
+import { comparisonForDmcRow, comparisonKey, deliberaErpGap } from '../utils/dmcComparison.js'
 import './DmcProgress.css'
 
 const shiftHours = hour => hour >= 6 && hour < 14 ? [6, 7, 8, 9, 10, 11, 12, 13]
@@ -97,9 +97,15 @@ export default function DmcProduction() {
     return () => window.clearInterval(timer)
   }, [])
   const all = Array.isArray(data?.production) ? data.production : []
+  const configuredTargets = Array.isArray(data?.targets) ? data.targets : []
+  const projectOptions = [...new Set([...all.map(row => row.prj), ...configuredTargets.map(row => row.project)].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'))
   const hours = shiftHours(currentHour)
   const shiftRows = all.filter(row => hours.includes(Number(row.hourly)))
   const projectRows = shiftRows.filter(row => !project || row.prj === project)
+  const lineOptions = [...new Set([
+    ...all.filter(row => !project || row.prj === project).map(row => row.lig),
+    ...configuredTargets.filter(row => !project || row.project === project).map(row => row.line),
+  ].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'))
   const selectedHour = hour && hours.includes(Number(hour)) ? hour : ''
   const rows = projectRows.filter(row => (!line || row.lig === line) && (!selectedHour || Number(row.hourly) === Number(selectedHour)))
   const production = rows.reduce((sum, row) => sum + Number(row.prod || 0), 0)
@@ -113,25 +119,26 @@ export default function DmcProduction() {
     </div>
     <div className="dmc-production-filters"><label><span>Date</span><input type="date" value={date} max={today} onChange={event => { if (event.target.value && event.target.value <= today) setDate(event.target.value) }} /></label>
       <label><span>Projet</span><select value={project} onChange={event => { setProject(event.target.value); setLine('') }}><option value="">Tous les projets</option>
-        {[...new Set(shiftRows.map(row => row.prj))].sort().map(value => <option key={value}>{value}</option>)}</select></label>
+        {projectOptions.map(value => <option key={value}>{value}</option>)}</select></label>
       <label><span>Ligne</span><select value={line} onChange={event => setLine(event.target.value)}><option value="">Toutes les lignes</option>
-        {[...new Set(projectRows.map(row => row.lig))].sort().map(value => <option key={value}>{value}</option>)}</select></label>
+        {lineOptions.map(value => <option key={value}>{value}</option>)}</select></label>
       <label><span>Horaire</span><select value={selectedHour} onChange={event => setHour(event.target.value)}><option value="">Tout le shift actuel</option>
         {hours.map(value => <option key={value} value={value}>{String(value).padStart(2, '0')}h–{String((value + 1) % 24).padStart(2, '0')}h</option>)}</select></label></div>
     {error && <p role="alert">{error}</p>}
     {comparisonError && <p role="status" className="dmc-comparison-note">{comparisonError}</p>}
     {!data ? <p role="status">Chargement DMC…</p> : <>
-      <p className="dmc-comparison-note">Comparaison par projet et heure. Les variantes Firewall, CSL, Délibéra et ERP sont regroupées dans leur ligne DMC (SP, SA, CA, CP) ; les lignes spécifiques comme SP40 restent séparées. « — » indique une correspondance absente ou une source indisponible.</p>
-      <div className="table-wrapper dmc-production-table-wrap"><table className="data-table dmc-production-table"><thead><tr>{['Heure', 'Projet', 'Ligne', 'Équipe', 'Target', 'DMC', 'Écart', 'ERP', 'Délibéra', 'Firewall', 'CSL', 'Causes'].map(label => <th key={label}>{label}</th>)}</tr></thead>
+      <p className="dmc-comparison-note">Comparaison par projet, ligne et heure selon les correspondances DMC / application. « — » indique une correspondance absente ou une source indisponible. Délibéra − ERP est calculé seulement lorsque les deux valeurs sont disponibles.</p>
+      <div className="table-wrapper dmc-production-table-wrap"><table className="data-table dmc-production-table"><thead><tr>{['Heure', 'Projet', 'Ligne', 'Équipe', 'Target', 'DMC', 'Écart', 'ERP', 'Délibéra', 'Délibéra − ERP'].map(label => <th key={label}>{label}</th>)}</tr></thead>
         <tbody>{rows.map((row, index) => {
           const erpMatched = comparisonForDmcRow(row, shiftRows, erpComparison)
           const matched = comparisonForDmcRow(row, shiftRows, comparison)
-          const causeText = (row.causes || []).map(cause => [cause.cause, cause.comment].filter(Boolean).join(' — ')).join(', ') || '—'
           const difference = Number(row.prod || 0) - Number(row.target || 0)
+          const scanGap = deliberaErpGap(matched, erpMatched)
           return <tr key={index}><td data-label="Heure">{row.hourly}h</td><td data-label="Projet">{row.prj}</td><td data-label="Ligne">{row.lig}</td><td data-label="Équipe">{row.eq}</td><td data-label="Target">{row.target}</td><td data-label="DMC" className="dmc-production-value">{row.prod}</td>
             <td data-label="Écart"><span className={`dmc-difference ${difference > 0 ? 'positive' : difference < 0 ? 'negative' : 'neutral'}`}>{difference > 0 ? '+' : ''}{difference}</span></td>
-            <td data-label="ERP">{compareValue(erpMatched, 'produitConforme')}</td><td data-label="Délibéra">{compareValue(matched, 'delibera')}</td><td data-label="Firewall">{compareValue(matched, 'firewall')}</td><td data-label="CSL">{compareValue(matched, 'csl')}</td><td data-label="Causes" className="dmc-cause-cell" title={causeText}>{causeText}</td></tr>
-        })}{!rows.length && <tr className="dmc-empty-row"><td colSpan={12}>Aucune donnée pour cette sélection.</td></tr>}</tbody></table></div>
+            <td data-label="ERP">{compareValue(erpMatched, 'produitConforme')}</td><td data-label="Délibéra">{compareValue(matched, 'delibera')}</td>
+            <td data-label="Délibéra − ERP" className="dmc-source-gap"><strong>{scanGap === null ? '—' : `${scanGap > 0 ? '+' : ''}${scanGap.toLocaleString('fr-FR')}`}</strong></td></tr>
+        })}{!rows.length && <tr className="dmc-empty-row"><td colSpan={10}>Aucune donnée pour cette sélection.</td></tr>}</tbody></table></div>
       <details className="dmc-production-targets"><summary>Targets configurés dans DMC</summary><div className="table-wrapper"><table className="data-table"><thead><tr><th>Projet</th><th>Ligne</th><th>Équipe</th><th>Date d’effet</th><th>Target initial</th></tr></thead>
         <tbody>{(Array.isArray(data.targets) ? data.targets : []).filter(row => !project || row.project === project).map(row =>
           <tr key={row.id}><td>{row.project}</td><td>{row.line}</td><td>{row.shift}</td><td>{row.effectiveDate}</td><td>{row.initialTarget}</td></tr>)}</tbody></table></div></details>

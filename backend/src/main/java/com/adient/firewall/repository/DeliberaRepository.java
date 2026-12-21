@@ -492,6 +492,17 @@ public class DeliberaRepository {
         return cnt != null ? cnt : 0;
     }
 
+    public Map<String, Object> countTodayByScanType(String projet, String ligne, String version, String date) {
+        return db.queryForMap(
+            "SELECT SUM(CASE WHEN STATUT_REPRISE='RETURNED' THEN 1 ELSE 0 END) AS OK, " +
+            "SUM(CASE WHEN STATUT_REPRISE IN ('NOT_RETURNED','SCRAP') THEN 1 ELSE 0 END) AS NOK " +
+            "FROM SYSTEM.DELIBERA_RECORDS WHERE UPPER(TRIM(PROJET))=UPPER(TRIM(?)) " +
+            "AND NVL(UPPER(TRIM(LIGNE)),'SANS LIGNE')=NVL(UPPER(TRIM(?)),'SANS LIGNE') " +
+            "AND NVL(UPPER(TRIM(VERSION)),'SANS VERSION')=NVL(UPPER(TRIM(?)),'SANS VERSION') " +
+            "AND CREATED_AT>=TO_DATE(?,'YYYY-MM-DD') AND CREATED_AT<TO_DATE(?,'YYYY-MM-DD')+1",
+            projet, ligne, version, date, date);
+    }
+
     private void appendDeliberaFilters(StringBuilder sql, List<Object> params,
                                         String projet, String statut, String dateFrom, String dateTo,
                                         String refDetail, String shift, String createdBy) {

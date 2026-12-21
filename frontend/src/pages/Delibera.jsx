@@ -1,4 +1,4 @@
-import { notify, confirmAction, promptAction } from '../utils/sweetDialogs.js'
+import { notify, notifyTimedSuccess, confirmAction, promptAction } from '../utils/sweetDialogs.js'
 import { useEffect, useState, useCallback, useRef, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { deliberaApi } from '../api/delibera.api.js'
@@ -8,6 +8,7 @@ import { parseExcelFile } from '../utils/helpers.js'
 import { reportClientExport } from '../utils/businessActivity.js'
 import Pagination from '../components/Pagination.jsx'
 import DeliberaScanSetup from '../components/DeliberaScanSetup.jsx'
+import DeliberaTodayCounts from '../components/DeliberaTodayCounts.jsx'
 import DeliberaMultiScanner from '../components/DeliberaMultiScanner.jsx'
 import VersionPhoto from '../components/VersionPhoto.jsx'
 import DeliberaReturnModal from '../components/DeliberaReturnModal.jsx'
@@ -56,71 +57,6 @@ function StatusBadge({ statut }) {
       border:`1px solid ${ok ? '#86efac' : scrap ? '#cbd5e1' : '#fca5a5'}` }}>
       {ok ? t('delibera_status_ret') : scrap ? 'Scrap' : t('delibera_status_nonret')}
     </span>
-  )
-}
-
-function ScanRecordsTable({ title, records, total, loading, error, status }) {
-  const isOk = status === 'RETURNED'
-  return (
-    <section className={`delibera-scan-records delibera-scan-records--${isOk ? 'ok' : 'nok'}`}>
-      <div className="delibera-scan-records__heading">
-        <h4>{title}</h4>
-        {!loading && !error && <span>{total} pièce(s) au total</span>}
-      </div>
-      {error ? (
-        <p className="delibera-scan-records__message delibera-scan-records__message--error">{error}</p>
-      ) : loading ? (
-        <div className="delibera-scan-records__message">Chargement des enregistrements…</div>
-      ) : records.length === 0 ? (
-        <div className="delibera-scan-records__message">Aucune pièce {isOk ? 'OK' : 'NOK'} enregistrée.</div>
-      ) : (
-        <div className="delibera-scan-records__scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Date / heure</th>
-                <th>Code-barres</th>
-                <th>Référence</th>
-                <th>Projet / ligne</th>
-                <th>{isOk ? 'Statut' : 'Défaut(s)'}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {records.map((record, index) => {
-                const barcode = record.BARCODE || record.barcode || '—'
-                const defects = record.defauts || []
-                return (
-                  <tr key={record.ID || record.id || `${barcode}-${index}`}>
-                    <td>{(record.CREATED_AT || record.createdAt || '').replace('T', ' ').slice(0, 16) || '—'}</td>
-                    <td><code>{barcode}</code>
-                      {[record.SCAN_CODE_2, record.SCAN_CODE_3].map((code, i) => code &&
-                        <div key={i}><small>Code {i + 2} : </small><code>{code}</code></div>)}
-                    </td>
-                    <td>{record.REFERENCE || record.reference || '—'}</td>
-                    <td>
-                      {[record.PROJET || record.projet, record.LIGNE || record.ligne].filter(Boolean).join(' / ') || '—'}
-                    </td>
-                    <td>
-                      {isOk ? (
-                        <span className="delibera-scan-records__badge delibera-scan-records__badge--ok">OK</span>
-                      ) : defects.length > 0 ? (
-                        <div className="delibera-scan-records__defects">
-                          {defects.map((defect, defectIndex) => (
-                            <span key={defect.id || defect.codeDefaut || defectIndex}>
-                              {defect.codeDefaut || defect.descDefaut || 'Défaut'}
-                            </span>
-                          ))}
-                        </div>
-                      ) : '—'}
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </section>
   )
 }
 
@@ -807,10 +743,6 @@ export default function Delibera() {
   const [okScanning, setOkScanning] = useState(false)
   const okBarcodeRef = useRef(null)
   const okScanningRef = useRef(false)
-  const [scanRecords, setScanRecords] = useState({ ok: [], nok: [] })
-  const [scanRecordsTotal, setScanRecordsTotal] = useState({ ok: 0, nok: 0 })
-  const [scanRecordsLoading, setScanRecordsLoading] = useState(false)
-  const [scanRecordsError, setScanRecordsError] = useState('')
   const [scanPage, setScanPage] = useState('coiffe-ok')
   const [scanType, setScanType] = useState(null)
   const [showScanSetup, setShowScanSetup] = useState(true)
@@ -863,30 +795,6 @@ export default function Delibera() {
       .catch(e => console.error(e))
       .finally(() => setLoading(false))
   }, [page, filterProjet, filterStatut, filterRefDetail, filterShift, filterUser, buildDateParams])
-
-  const loadScanRecords = useCallback(async () => {
-    setScanRecordsLoading(true)
-    setScanRecordsError('')
-    try {
-      const [okResult, nokResult] = await Promise.all([
-        deliberaApi.getRecords({ statut: 'RETURNED', page: 1, limit: 10 }),
-        deliberaApi.getRecords({ statut: 'NOT_RETURNED', page: 1, limit: 10 }),
-      ])
-      setScanRecords({
-        ok: okResult?.records || [],
-        nok: nokResult?.records || [],
-      })
-      setScanRecordsTotal({
-        ok: okResult?.pagination?.totalRecords || 0,
-        nok: nokResult?.pagination?.totalRecords || 0,
-      })
-    } catch (error) {
-      console.error('Failed to load recent Délibéra scan records', error)
-      setScanRecordsError('Impossible de charger le tableau des pièces enregistrées.')
-    } finally {
-      setScanRecordsLoading(false)
-    }
-  }, [])
 
   const loadKpis = useCallback(() => {
     const dp   = buildDateParams()
@@ -943,7 +851,6 @@ export default function Delibera() {
 
   useEffect(() => { loadRecords() }, [loadRecords])
   useEffect(() => { loadKpis() }, [loadKpis])
-  useEffect(() => { loadScanRecords() }, [loadScanRecords])
 
   useEffect(() => {
     const proj = filterProjet || undefined
@@ -1000,10 +907,9 @@ export default function Delibera() {
           checkpointResults: savedResults,
         })
         setCheckpointReview(null)
-        showToast('Pièce OK enregistrée avec les checkpoints ✓')
+        notifyTimedSuccess('Pièce OK enregistrée ✓')
         loadRecords()
         loadKpis()
-        loadScanRecords()
         window.setTimeout(() => okBarcodeRef.current?.focus(), 100)
       } else if (mode === 'nok-new') {
         pendingNokPieceRef.current = piece
@@ -1133,10 +1039,9 @@ export default function Delibera() {
         statutReprise: 'RETURNED',
         defauts: [],
       })
-      showToast('Pièce OK enregistrée ✓')
+      notifyTimedSuccess('Pièce OK enregistrée ✓')
       loadRecords()
       loadKpis()
-      loadScanRecords()
     } catch (error) {
       showToast(error?.response?.data?.error || error.message || "Erreur lors de l'enregistrement de la pièce OK", 'error')
     } finally {
@@ -1385,7 +1290,6 @@ export default function Delibera() {
       await deliberaApi.patchStatus(id, newSt)
       showToast(newSt === 'RETURNED' ? 'Marquée retournée ✓' : 'Marquée non retournée')
       loadRecords(); loadKpis()
-      loadScanRecords()
     } catch (e) { showToast(e.message || 'Erreur', 'error') }
   }
 
@@ -1402,7 +1306,6 @@ export default function Delibera() {
     setScanModal(null)
     showToast('Enregistré ✓')
     loadRecords(); loadKpis()
-    loadScanRecords()
     setTimeout(() => barcodeRef.current?.focus(), 100)
   }
 
@@ -1411,7 +1314,6 @@ export default function Delibera() {
     const returned = result?.statut === 'RETURNED' || result?.statutReprise === 'RETURNED'
     showToast(returned ? 'Pièce retournée ✓' : 'Défauts restants', returned ? 'success' : 'warning')
     loadRecords(); loadKpis()
-    loadScanRecords()
     setTimeout(() => barcodeRef.current?.focus(), 100)
   }
 
@@ -1596,16 +1498,9 @@ export default function Delibera() {
             )}
             {scanType && <aside className="delibera-fast-scan__photo" aria-label="Modèle de la pièce à contrôler">
               <VersionPhoto project={scanType.projet} line={scanType.ligne} version={scanType.version} />
+              <DeliberaTodayCounts projet={scanType.projet} ligne={scanType.ligne} version={scanType.version} />
             </aside>}
           </section>
-          <ScanRecordsTable
-            title="Dernières coiffes OK"
-            records={scanRecords.ok}
-            total={scanRecordsTotal.ok}
-            loading={scanRecordsLoading}
-            error={scanRecordsError}
-            status="RETURNED"
-          />
         </>
       )}
 
@@ -1632,16 +1527,9 @@ export default function Delibera() {
             )}
             {scanType && <aside className="delibera-fast-scan__photo" aria-label="Modèle de la pièce à contrôler">
               <VersionPhoto project={scanType.projet} line={scanType.ligne} version={scanType.version} />
+              <DeliberaTodayCounts projet={scanType.projet} ligne={scanType.ligne} version={scanType.version} />
             </aside>}
           </section>
-          <ScanRecordsTable
-            title="Dernières coiffes NOK"
-            records={scanRecords.nok}
-            total={scanRecordsTotal.nok}
-            loading={scanRecordsLoading}
-            error={scanRecordsError}
-            status="NOT_RETURNED"
-          />
         </>
       )}
 
@@ -1989,7 +1877,7 @@ export default function Delibera() {
           await deliberaApi.patchStatus(safeId(scrapRecord.ID ?? scrapRecord.id), 'SCRAP', reason)
           setScrapRecord(null)
           showToast('Pièce mise au rebut')
-          loadRecords(); loadKpis(); loadScanRecords()
+          loadRecords(); loadKpis()
         }} />}
       {scanModal && (
         <ScanModal
@@ -2027,8 +1915,8 @@ export default function Delibera() {
             pendingNokPieceRef.current = null
             setPendingNokPiece(null)
             setPendingNokCheckpointResults([])
-            showToast('Pièce NOK enregistrée ✓')
-            loadRecords(); loadKpis(); loadScanRecords()
+            notifyTimedSuccess('Pièce NOK enregistrée ✓')
+            loadRecords(); loadKpis()
             setTimeout(() => barcodeRef.current?.focus(), 100)
           }}
           onClose={() => {
@@ -2059,7 +1947,7 @@ export default function Delibera() {
           onDone={() => {
             setReturnRecord(null)
             showToast('Coiffe passée de NOK à OK ✓')
-            loadRecords(); loadKpis(); loadScanRecords()
+            loadRecords(); loadKpis()
             setTimeout(() => (scanPage === 'coiffe-ok' ? okBarcodeRef : barcodeRef).current?.focus(), 100)
           }} />
       )}

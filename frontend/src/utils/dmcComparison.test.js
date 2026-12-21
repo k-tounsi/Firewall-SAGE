@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { comparisonForDmcRow, lineKey } from './dmcComparison.js'
+import { comparisonForDmcRow, deliberaErpGap, lineKey } from './dmcComparison.js'
 
 test('reconnaît les familles et variantes de lignes qualité', () => {
   assert.equal(lineKey('RSB50%+20% /SP50+20'), 'SP50')
@@ -38,7 +38,7 @@ test('préserve les variantes DMC séparées et évite le double comptage dans S
   assert.equal(comparisonForDmcRow(dmc[1], dmc, source).csl, 5)
 })
 
-test('associe VW dans DMC à SK316_7 pour toutes les sources', () => {
+test('associe les projets DMC aux noms de cette application pour toutes les sources', () => {
   const row = { prj: 'VW', lig: 'SP', hourly: 8 }
   const source = [
     { projet: 'SK316_7', ligne: 'RSB40/SP', heure: 8, produitConforme: 7, delibera: 9, firewall: 12, csl: 5 },
@@ -46,6 +46,11 @@ test('associe VW dans DMC à SK316_7 pour toutes les sources', () => {
   ]
   for (const [field, expected] of Object.entries({ produitConforme: 7, delibera: 9, firewall: 12, csl: 5 })) {
     assert.equal(comparisonForDmcRow(row, [row], source)[field], expected)
+  }
+  assert.equal(comparisonForDmcRow({ ...row, prj: 'SKD' }, [row], source).firewall, 99)
+  for (const [dmcProject, appProject] of Object.entries({ ALFA965: '965', AUDI: 'A33', P64: 'P6', P74: 'P7', '139': 'PANDA139' })) {
+    const dmcRow = { prj: dmcProject, lig: 'SP', hourly: 8 }
+    assert.equal(comparisonForDmcRow(dmcRow, [dmcRow], [{ projet: appProject, ligne: 'RSB', heure: 8, delibera: 1 }]).delibera, 1)
   }
 })
 
@@ -62,4 +67,11 @@ test('additionne les alias SA, CA, SP et CP dans les lignes DMC correspondantes'
     { projet: 'CR3', ligne: 'CAR', heure: 8, firewall: 9 },
   ]
   assert.deepEqual(dmc.map(row => comparisonForDmcRow(row, dmc, source).firewall), [5, 9, 13, 17])
+})
+
+test('calcule Délibéra moins ERP seulement avec les deux valeurs disponibles', () => {
+  assert.equal(deliberaErpGap({ delibera: 12 }, { produitConforme: 8 }), 4)
+  assert.equal(deliberaErpGap({ delibera: 5 }, { produitConforme: 8 }), -3)
+  assert.equal(deliberaErpGap({ delibera: 0 }, { produitConforme: 0 }), 0)
+  assert.equal(deliberaErpGap(null, { produitConforme: 8 }), null)
 })

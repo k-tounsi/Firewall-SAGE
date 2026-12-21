@@ -7,7 +7,6 @@ import { lookupApi } from '../api/lookup.api.js'
 import { projectsApi } from '../api/projects.api.js'
 import Reports from './Reports.jsx'
 import DmcProduction from './DmcProduction.jsx'
-import ProductionTempsReel from './ProductionTempsReel.jsx'
 import DeliberaDashboard from './DeliberaDashboard.jsx'
 import './Home.css'
 
@@ -187,14 +186,17 @@ export default function Home() {
 
   const [homeTab, setHomeTab] = useState(() => {
     const tab = new URLSearchParams(window.location.search).get('tab')
-    return ['dashboard', 'production', 'dmc', 'rapports', 'delibera'].includes(tab) ? tab : 'dashboard'
+    return ['dashboard', 'dmc', 'rapports', 'delibera'].includes(tab) ? tab : 'dashboard'
   })
 
   useEffect(() => {
     const tab = searchParams.get('tab')
-    if (tab && ['dashboard', 'production', 'dmc', 'rapports', 'delibera'].includes(tab)) setHomeTab(tab)
-    else if (!tab) setHomeTab('dashboard')
-  }, [searchParams])
+    if (tab && ['dashboard', 'dmc', 'rapports', 'delibera'].includes(tab)) setHomeTab(tab)
+    else {
+      setHomeTab('dashboard')
+      if (tab) setSearchParams({}, { replace: true })
+    }
+  }, [searchParams, setSearchParams])
 
   const changeHomeTab = (tab) => {
     setHomeTab(tab)
@@ -241,7 +243,6 @@ export default function Home() {
       <nav className="global-dashboard-tabs" aria-label="Vues du dashboard">
         {[
           { key: 'dashboard', label: 'Vue générale' },
-          { key: 'production', label: 'Production temps réel' },
           { key: 'dmc', label: 'DMC temps réel' },
           { key: 'rapports', label: 'Rapports BI' },
           { key: 'delibera', label: 'Délibéra horaire' },
@@ -258,7 +259,6 @@ export default function Home() {
         ))}
       </nav>
 
-      {homeTab === 'production' && <ProductionTempsReel />}
       {homeTab === 'dmc' && <DmcProduction />}
       {homeTab === 'rapports' && <Reports />}
       {homeTab === 'delibera' && <DeliberaDashboard />}

@@ -407,6 +407,18 @@ public class DeliberaController {
 
     // ─── Records ─────────────────────────────────────────────────────────────
 
+    @GetMapping("/records/today-counts")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getTodayScanCounts(
+            @RequestParam String projet, @RequestParam String ligne, @RequestParam String version) {
+        if (projet.isBlank()) throw new IllegalArgumentException("Projet requis");
+        String today = LocalDate.now(TUNIS).toString();
+        Map<String, Object> counts = repo.countTodayByScanType(projet, ligne, version, today);
+        return ResponseEntity.ok(ApiResponse.ok(Map.of(
+                "date", today,
+                "ok", toLong(counts.get("OK")),
+                "nok", toLong(counts.get("NOK")))));
+    }
+
     @GetMapping("/records/users")
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> listUsers(
             @RequestParam(required = false) String projet) {

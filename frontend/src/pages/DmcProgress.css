@@ -106,19 +106,19 @@
 .dmc-production-table { width: 100%; table-layout: fixed; }
 .dmc-production-table th, .dmc-production-table td { padding: 5px 3px; font-size: 12px; white-space: normal; overflow-wrap: anywhere; }
 .dmc-production-table th { font-size: 10px; letter-spacing: 0; }
-.dmc-production-table th:nth-child(1) { width: 6%; }
-.dmc-production-table th:nth-child(2) { width: 9%; }
-.dmc-production-table th:nth-child(3) { width: 9%; }
-.dmc-production-table th:nth-child(4) { width: 6%; }
-.dmc-production-table th:nth-child(5) { width: 7%; }
-.dmc-production-table th:nth-child(6) { width: 8%; }
-.dmc-production-table th:nth-child(7) { width: 7%; }
-.dmc-production-table th:nth-child(8) { width: 8%; }
-.dmc-production-table th:nth-child(9) { width: 9%; }
-.dmc-production-table th:nth-child(10) { width: 9%; }
-.dmc-production-table th:nth-child(11) { width: 6%; }
-.dmc-production-table th:nth-child(12) { width: 16%; }
-.dmc-cause-cell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap !important; }
+.dmc-production-table th:nth-child(1) { width: 7%; }
+.dmc-production-table th:nth-child(2) { width: 11%; }
+.dmc-production-table th:nth-child(3) { width: 11%; }
+.dmc-production-table th:nth-child(4) { width: 7%; }
+.dmc-production-table th:nth-child(5) { width: 9%; }
+.dmc-production-table th:nth-child(6) { width: 9%; }
+.dmc-production-table th:nth-child(7) { width: 9%; }
+.dmc-production-table th:nth-child(8) { width: 9%; }
+.dmc-production-table th:nth-child(9) { width: 11%; }
+.dmc-production-table th:nth-child(10) { width: 17%; }
+.dmc-production-table th:last-child { color: #5b21b6; background: #eae4fa; }
+.dmc-production-table .dmc-source-gap { color: #5b21b6; background: #f0ebfc; font-variant-numeric: tabular-nums; }
+.dmc-source-gap strong { display: inline-block; min-width: 45px; padding: 2px 7px; border-radius: 16px; background: #e0d5fa; font-size: 13px; }
 @media (max-width: 1050px) {
   .dmc-production-table-wrap { max-height: none; border: 0; background: transparent; }
   .dmc-production-table, .dmc-production-table tbody, .dmc-production-table tr, .dmc-production-table td { display: block; }
