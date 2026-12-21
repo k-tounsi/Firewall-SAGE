@@ -4,6 +4,8 @@ import { erpApi } from '../api/erp.api.js'
 import { comparisonForDmcRow, comparisonKey, deliberaErpGap, groupDmcRows, lineFamilyKey, projectKey } from '../utils/dmcComparison.js'
 import './DmcProgress.css'
 
+const APPLICATION_PROJECTS = ['ALFA965', 'AUDI', 'CR3', 'J4U', 'P6', 'P674', 'P7', 'PANDA139', 'SK316_7', 'SK336']
+
 const shiftHours = hour => hour >= 6 && hour < 14 ? [6, 7, 8, 9, 10, 11, 12, 13]
   : hour >= 14 && hour < 22 ? [14, 15, 16, 17, 18, 19, 20, 21]
     : [22, 23, 0, 1, 2, 3, 4, 5]
@@ -77,10 +79,10 @@ export default function DmcProduction() {
           return [...byKey.values()]
         }
         if (active) {
-          setComparison(oracleResult.status === 'fulfilled' ? mergeReports(oracleResult.value, report => Array.isArray(report) ? report : [], ['delibera', 'firewall', 'csl']) : null)
+          setComparison(oracleResult.status === 'fulfilled' ? mergeReports(oracleResult.value, report => Array.isArray(report) ? report : [], ['delibera']) : null)
           setErpComparison(erpResult.status === 'fulfilled' ? mergeReports(erpResult.value, report => report?.lignes || [], ['produitConforme']) : null)
           setComparisonError([
-            ...(oracleResult.status === 'rejected' ? ['Délibéra / Firewall / CSL indisponibles'] : []),
+            ...(oracleResult.status === 'rejected' ? ['Délibéra indisponible'] : []),
             ...(erpResult.status === 'rejected' ? ['ERP indisponible'] : []),
           ].join(' · '))
         }
@@ -98,13 +100,13 @@ export default function DmcProduction() {
   }, [])
   const all = Array.isArray(data?.production) ? data.production : []
   const configuredTargets = Array.isArray(data?.targets) ? data.targets : []
-  const projectOptions = [...new Set([...all.map(row => row.prj), ...configuredTargets.map(row => row.project)].filter(Boolean).map(projectKey))].sort((a, b) => a.localeCompare(b, 'fr'))
+  const projectOptions = APPLICATION_PROJECTS
   const hours = shiftHours(currentHour)
   const shiftRows = groupDmcRows(all.filter(row => hours.includes(Number(row.hourly))))
-  const projectRows = shiftRows.filter(row => !project || projectKey(row.prj) === project)
+  const projectRows = shiftRows.filter(row => !project || projectKey(row.prj) === projectKey(project))
   const lineOptions = [...new Set([
-    ...all.filter(row => !project || projectKey(row.prj) === project).map(row => projectKey(row.prj) === 'P74' ? row.lig : lineFamilyKey(row.lig)),
-    ...configuredTargets.filter(row => !project || projectKey(row.project) === project).map(row => projectKey(row.project) === 'P74' ? row.line : lineFamilyKey(row.line)),
+    ...all.filter(row => !project || projectKey(row.prj) === projectKey(project)).map(row => projectKey(row.prj) === 'P74' ? row.lig : lineFamilyKey(row.lig)),
+    ...configuredTargets.filter(row => !project || projectKey(row.project) === projectKey(project)).map(row => projectKey(row.project) === 'P74' ? row.line : lineFamilyKey(row.line)),
   ].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'))
   const selectedHour = hour && hours.includes(Number(hour)) ? hour : ''
   const rows = projectRows.filter(row => (!line || row.lig === line) && (!selectedHour || Number(row.hourly) === Number(selectedHour)))
@@ -140,7 +142,7 @@ export default function DmcProduction() {
             <td data-label="Délibéra − ERP" className="dmc-source-gap"><strong>{scanGap === null ? '—' : `${scanGap > 0 ? '+' : ''}${scanGap.toLocaleString('fr-FR')}`}</strong></td></tr>
         })}{!rows.length && <tr className="dmc-empty-row"><td colSpan={9}>Aucune donnée pour cette sélection.</td></tr>}</tbody></table></div>
       <details className="dmc-production-targets"><summary>Targets configurés dans DMC</summary><div className="table-wrapper"><table className="data-table"><thead><tr><th>Projet</th><th>Ligne</th><th>Équipe</th><th>Date d’effet</th><th>Target initial</th></tr></thead>
-        <tbody>{(Array.isArray(data.targets) ? data.targets : []).filter(row => !project || projectKey(row.project) === project).map(row =>
+        <tbody>{(Array.isArray(data.targets) ? data.targets : []).filter(row => !project || projectKey(row.project) === projectKey(project)).map(row =>
           <tr key={row.id}><td>{row.project}</td><td>{row.line}</td><td>{row.shift}</td><td>{row.effectiveDate}</td><td>{row.initialTarget}</td></tr>)}</tbody></table></div></details>
     </>}
   </div></section>

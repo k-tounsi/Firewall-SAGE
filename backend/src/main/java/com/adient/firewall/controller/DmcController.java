@@ -40,14 +40,6 @@ public class DmcController {
         Map<String, Map<String, Object>> byKey = new LinkedHashMap<>();
         String day = date.toString();
         addCounts(byKey, deliberaRepository.countScansParHeureGlobal(day), null, "delibera");
-        for (String table : qualityRepository.getFirewallTables()) {
-            String project = table.substring("FIREWALL_".length());
-            addCounts(byKey, qualityRepository.countScansParHeure(table, day), project, "firewall");
-        }
-        for (String table : qualityRepository.getCslTables()) {
-            String project = table.substring("CSL_".length());
-            addCounts(byKey, qualityRepository.countScansParHeure(table, day), project, "csl");
-        }
         return ApiResponse.ok(new ArrayList<>(byKey.values()));
     }
 
