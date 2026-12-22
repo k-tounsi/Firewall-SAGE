@@ -93,3 +93,20 @@ export function totalDeliberaForDmcRows(rows, dmcRows, sourceRows) {
     return sum + Number(comparisonForDmcRow(row, dmcRows, sourceRows)?.delibera || 0)
   }, 0)
 }
+
+export function withUnmatchedDeliberaRows(dmcRows, sourceRows) {
+  if (!sourceRows) return dmcRows
+  const missing = new Map()
+  for (const source of sourceRows) {
+    if (dmcRows.some(row => comparisonForDmcRow(row, dmcRows, [source]))) continue
+    const project = projectKey(source.projet)
+    const line = project === 'P74' ? lineKey(source.ligne) : lineFamilyKey(source.ligne)
+    const hour = Number(source.heure)
+    if (!project || !line || !Number.isInteger(hour) || hour < 0 || hour > 23) continue
+    const key = `${project}|${line}|${hour}`
+    if (!missing.has(key)) missing.set(key, {
+      prj: source.projet, lig: line, hourly: hour, eq: '—', target: 0, prod: 0, sourceOnly: true,
+    })
+  }
+  return [...dmcRows, ...missing.values()]
+}

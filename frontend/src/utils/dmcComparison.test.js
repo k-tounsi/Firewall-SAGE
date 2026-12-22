@@ -1,6 +1,21 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { comparisonForDmcRow, deliberaErpGap, groupDmcRows, lineFamilyKey, lineKey, totalDeliberaForDmcRows } from './dmcComparison.js'
+import { comparisonForDmcRow, deliberaErpGap, groupDmcRows, lineFamilyKey, lineKey, totalDeliberaForDmcRows, withUnmatchedDeliberaRows } from './dmcComparison.js'
+
+test('affiche les scans OK sans ligne GAMMA correspondante', () => {
+  const dmc = [{ prj: 'VW', lig: 'SP', hourly: 8, eq: 'A', prod: 4, target: 5 }]
+  const scans = [
+    { projet: 'SK316_7', ligne: 'RSB20', heure: 8, delibera: 2 },
+    { projet: 'SK316_7', ligne: 'RSC20', heure: 8, delibera: 3 },
+    { projet: 'P7', ligne: 'SP40', heure: 8, delibera: 1 },
+  ]
+  const rows = withUnmatchedDeliberaRows(dmc, scans)
+  assert.equal(rows.length, 3)
+  assert.deepEqual(rows.slice(1).map(row => [row.prj, row.lig, row.sourceOnly]), [
+    ['SK316_7', 'CP', true], ['P7', 'SP40', true],
+  ])
+  assert.equal(totalDeliberaForDmcRows(rows, rows, scans), 6)
+})
 
 test('total Délibéra suit les lignes visibles sans doubler les équipes', () => {
   const rows = [

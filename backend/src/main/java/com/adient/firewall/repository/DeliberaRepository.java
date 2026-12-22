@@ -649,15 +649,15 @@ public class DeliberaRepository {
     public List<Map<String, Object>> countScansParHeureGlobal(String date) {
         String sql =
             "SELECT r.PROJET AS PROJET, NVL(TRIM(r.LIGNE),'SANS LIGNE') AS LIGNE, " +
-            "EXTRACT(HOUR FROM r.CREATED_AT) AS HEURE, COUNT(*) AS CNT " +
+            "EXTRACT(HOUR FROM NVL(r.RETURNED_AT,r.CREATED_AT)) AS HEURE, COUNT(*) AS CNT " +
             "FROM SYSTEM.DELIBERA_RECORDS r " +
-            "WHERE r.CREATED_AT >= TO_DATE(?, 'YYYY-MM-DD') " +
-            "AND r.CREATED_AT < TO_DATE(?, 'YYYY-MM-DD') + 1 " +
-            "AND r.STATUT_REPRISE = 'RETURNED' " +
-            "AND r.RETURNED_AT IS NULL " +
-            "AND NOT EXISTS (SELECT 1 FROM SYSTEM.DELIBERA_RECORD_DEFAUTS d WHERE d.RECORD_ID = r.ID) " +
-            "GROUP BY r.PROJET, NVL(TRIM(r.LIGNE),'SANS LIGNE'), EXTRACT(HOUR FROM r.CREATED_AT)";
-        return db.queryForList(sql, date, date);
+            "WHERE r.STATUT_REPRISE = 'RETURNED' " +
+            "AND ((r.RETURNED_AT IS NULL AND r.CREATED_AT >= TO_DATE(?, 'YYYY-MM-DD') " +
+            "AND r.CREATED_AT < TO_DATE(?, 'YYYY-MM-DD') + 1) " +
+            "OR (r.RETURNED_AT >= TO_DATE(?, 'YYYY-MM-DD') " +
+            "AND r.RETURNED_AT < TO_DATE(?, 'YYYY-MM-DD') + 1)) " +
+            "GROUP BY r.PROJET, NVL(TRIM(r.LIGNE),'SANS LIGNE'), EXTRACT(HOUR FROM NVL(r.RETURNED_AT,r.CREATED_AT))";
+        return db.queryForList(sql, date, date, date, date);
     }
 
     // ─── Agrégations historiques (module Statistiques & Rapport) ──────────────
