@@ -49,13 +49,8 @@ export default function DeliberaCurrentDmc({ scanType }) {
 
   const hour = state.hour
   return <section className="delibera-current-dmc" aria-label="Production DMC du créneau actuel">
-    <div className="delibera-current-dmc__header">
-      <div><span className="delibera-current-dmc__eyebrow">Source DMC · créneau actuel</span><h3>Production de la ligne choisie</h3></div>
-      <span className="delibera-current-dmc__slot">{hour}h–{(hour + 1) % 24}h</span>
-    </div>
     {!scanType?.projet || !scanType?.ligne ? <p className="delibera-current-dmc__message">Choisissez le projet et la ligne pour afficher leur production DMC.</p>
       : <>
-        <p className="delibera-current-dmc__selection">{scanType.projet} / {scanType.ligne}</p>
         {state.error && <p className="delibera-current-dmc__message delibera-current-dmc__message--error">Données DMC ou Délibéra indisponibles. Nouvelle tentative dans 10 secondes.</p>}
         {state.rows === null ? <p className="delibera-current-dmc__message">Chargement des données DMC…</p>
           : state.rows.length === 0 ? <p className="delibera-current-dmc__message">Aucune ligne DMC pour ce projet, cette ligne et ce créneau.</p>

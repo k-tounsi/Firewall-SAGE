@@ -1482,7 +1482,9 @@ export default function Delibera() {
 
       {scanPage === 'coiffe-ok' && (
         <>
-          <section className={`delibera-fast-scan delibera-fast-scan--ok${scanType ? ' delibera-fast-scan--with-photo' : ''}`} aria-label="Scan Coiffe OK">
+          <section className={`delibera-fast-scan delibera-fast-scan--bootstrap delibera-fast-scan--ok${scanType ? ' delibera-fast-scan--with-photo' : ''}`} aria-label="Scan Coiffe OK">
+            <div className="row g-2 g-xl-3 delibera-fast-scan__row">
+              <div className="col-12 col-lg-7 delibera-fast-scan__entry">
             <div className="delibera-fast-scan__heading">
               <span className="delibera-fast-scan__icon" aria-hidden="true">✓</span>
               <div>
@@ -1497,17 +1499,22 @@ export default function Delibera() {
             ) : (
               <p className="delibera-fast-scan__readonly">Votre profil ne permet pas d’enregistrer des scans.</p>
             )}
-            {scanType && <aside className="delibera-fast-scan__photo" aria-label="Modèle de la pièce à contrôler">
+              </div>
+            {scanType && <aside className="col-12 col-lg-5 delibera-fast-scan__photo" aria-label="Modèle de la pièce à contrôler">
               <VersionPhoto project={scanType.projet} line={scanType.ligne} version={scanType.version} />
               <DeliberaTodayCounts projet={scanType.projet} ligne={scanType.ligne} version={scanType.version} />
             </aside>}
+            </div>
+            <DeliberaCurrentDmc scanType={scanType} />
           </section>
         </>
       )}
 
       {scanPage === 'nok' && (
         <>
-          <section className={`delibera-fast-scan delibera-fast-scan--nok${scanType ? ' delibera-fast-scan--with-photo' : ''}`} aria-label="Scan pièce NOK">
+          <section className={`delibera-fast-scan delibera-fast-scan--bootstrap delibera-fast-scan--nok${scanType ? ' delibera-fast-scan--with-photo' : ''}`} aria-label="Scan pièce NOK">
+            <div className="row g-2 g-xl-3 delibera-fast-scan__row">
+              <div className="col-12 col-lg-7 delibera-fast-scan__entry">
             <div className="delibera-fast-scan__heading">
               <span className="delibera-fast-scan__icon" aria-hidden="true">!</span>
               <div>
@@ -1526,15 +1533,16 @@ export default function Delibera() {
             ) : (
               <p className="delibera-fast-scan__readonly">Votre profil ne permet pas d’enregistrer des scans.</p>
             )}
-            {scanType && <aside className="delibera-fast-scan__photo" aria-label="Modèle de la pièce à contrôler">
+              </div>
+            {scanType && <aside className="col-12 col-lg-5 delibera-fast-scan__photo" aria-label="Modèle de la pièce à contrôler">
               <VersionPhoto project={scanType.projet} line={scanType.ligne} version={scanType.version} />
               <DeliberaTodayCounts projet={scanType.projet} ligne={scanType.ligne} version={scanType.version} />
             </aside>}
+            </div>
+            <DeliberaCurrentDmc scanType={scanType} />
           </section>
         </>
       )}
-
-      {scanPage !== 'history' && <DeliberaCurrentDmc scanType={scanType} />}
 
       {scanPage === 'history' && <>
       {/* ══ FILTRES ══════════════════════════════════════════════════════════ */}

@@ -72,11 +72,10 @@ http.interceptors.response.use(
       expireSession()
     }
     if (status === 403) {
-      // Surface the backend error message so callers can display it
       const msg = err.response?.data?.error
         || err.response?.data?.message
         || 'Accès refusé — permissions insuffisantes'
-      return Promise.reject(new Error(msg))
+      err.message = msg
     }
     return Promise.reject(err)
   }

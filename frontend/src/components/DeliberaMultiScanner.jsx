@@ -110,7 +110,6 @@ export default function DeliberaMultiScanner({ project, version, mode, disabled,
         rule.length == null ? 'Longueur libre' : `${rule.length} caractères`}
         {rule.prefix && ` · Début : ${rule.prefix}`}{rule.suffix && ` · Fin : ${rule.suffix}`}</small>
     </div>)}
-    {rules && <p role="status">{submitting ? 'Vérification et enregistrement…' : !pdef ? 'En attente du code principal.' :
-      `${confirmed.filter(Boolean).length} / ${rules.length} code(s) validé(s) — tous les champs sont obligatoires.`}</p>}
+    {rules && (submitting || pdef) && <p role="status">{submitting ? 'Vérification et enregistrement…' : `${confirmed.filter(Boolean).length} / ${rules.length} code(s) validé(s) — tous les champs sont obligatoires.`}</p>}
   </div>
 }

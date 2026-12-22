@@ -507,6 +507,11 @@ public class DouchageRepository {
         db.update("UPDATE SYSTEM.DOUCHAGE_LOTS SET STATUT='EN_COURS' WHERE ID=? AND NVL(STATUT,'EN_COURS')<> 'TERMINE'", lotId);
     }
 
+    public void transferIncompleteLot(long lotId, String operator) {
+        int updated = db.update("UPDATE SYSTEM.DOUCHAGE_LOTS SET OPERATEUR=? WHERE ID=? AND STATUT='INCOMPLET'", operator, lotId);
+        if (updated != 1) throw new IllegalStateException("Le lot n'est plus disponible pour une reprise. Rechargez le contenant.");
+    }
+
     public void markIncomplete(long lotId) {
         db.update("UPDATE SYSTEM.DOUCHAGE_LOTS SET STATUT='INCOMPLET' WHERE ID=? AND NVL(STATUT,'EN_COURS')<> 'TERMINE'", lotId);
     }

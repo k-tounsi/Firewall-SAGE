@@ -46,7 +46,7 @@ export async function validateGalia(values, api) {
       return { status: 'INCOMPLET', issues: ['Votre session a expiré.', 'Déconnectez-vous, reconnectez-vous, puis recommencez la vérification.'] }
     }
     if (status === 403) {
-      return { status: 'INCOMPLET', issues: ['Votre session n’a pas accès à la vérification Douchage.', 'Reconnectez-vous avec un compte autorisé ou demandez l’accès au module Douchage.'] }
+      return { status: 'INCOMPLET', issues: [error.response?.data?.error || error.message || 'Accès refusé à la vérification Douchage.'] }
     }
     if (status >= 400 && status < 500 && status !== 429) {
       return { status: 'NOK', issues: [error.response?.data?.error || 'Les données GALIA sont refusées.', 'Vérifiez les codes, puis la correspondance dans Projets → Références.'] }

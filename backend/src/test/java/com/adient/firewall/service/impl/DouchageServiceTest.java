@@ -181,6 +181,35 @@ class DouchageServiceTest {
     }
 
     @Test
+    void anotherOperatorCanContinueOnlyAfterLotIsMarkedIncomplete() {
+        var repo = mock(DouchageRepository.class);
+        var service = new DouchageService(repo);
+        var reference = new Reference(1, "P112584523R02", "112584523R02", 35, true);
+        var previous = new Lot(2, 1, reference.pnGalia(), reference.champTravail(), 35,
+                "operator-a", "AUDI", "S35", "R02", "S260163051");
+        var transferred = new Lot(2, 1, reference.pnGalia(), reference.champTravail(), 35,
+                "operator-b", "AUDI", "S35", "R02", "S260163051");
+        when(repo.catalogueTypes(reference.pnGalia())).thenReturn(java.util.List.of(new LotType("AUDI", "S35", "R02")));
+        when(repo.byChamp(reference.champTravail())).thenReturn(Optional.of(reference));
+        when(repo.reference(1, true)).thenReturn(reference);
+        when(repo.byContenant("S260163051")).thenReturn(Optional.of(previous));
+        when(repo.progress(2)).thenReturn(12L);
+        when(repo.status(2)).thenReturn("EN_COURS");
+        assertThrows(AccessDeniedException.class, () -> service.resolveContenant("S260163051", reference.pnGalia(), "operator-b"));
+        when(repo.status(2)).thenReturn("INCOMPLET");
+        assertEquals(12, service.resolveContenant("S260163051", reference.pnGalia(), "operator-b").lotAReprendre().avancement());
+        when(repo.lot(2)).thenReturn(previous, transferred);
+        var resumed = service.start(new LotRequest(reference.pnGalia(), 35, "AUDI", "S35", "R02", 2L, "S260163051"), "operator-b");
+        assertEquals(12, resumed.avancement());
+        assertEquals("operator-b", resumed.operateur());
+        verify(repo).transferIncompleteLot(2, "operator-b");
+        verify(repo).resumeLot(2);
+        when(repo.status(2)).thenReturn("EN_COURS");
+        assertThrows(AccessDeniedException.class, () -> service.scan(
+                new ScanRequest(2, "112584523R0201S040910210726"), "operator-a"));
+    }
+
+    @Test
     void detectsAllCatalogueTypesWithoutGuessingAndCreatesReferenceAtConfirmation() {
         var repo = mock(DouchageRepository.class);
         var service = new DouchageService(repo);
@@ -335,6 +364,7 @@ class DouchageServiceTest {
         when(repo.status(12)).thenReturn("INCOMPLET");
         assertEquals(50, service.resume(12, "operator").avancement());
         verify(repo).resumeLot(12);
+        when(repo.status(12)).thenReturn("EN_COURS");
         assertThrows(AccessDeniedException.class, () -> service.resume(12, "different"));
     }
 

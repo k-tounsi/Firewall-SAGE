@@ -5,8 +5,10 @@ import { douchageApi } from '../api/douchage.api.js'
 import DouchageUiIcon from './DouchageUiIcon.jsx'
 import { galiaInputError, isGaliaControlEnabled } from '../utils/galiaInputRules.js'
 import DouchageResumeChoice from './DouchageResumeChoice.jsx'
+import { useAuth } from '../contexts/AuthContext.jsx'
 
 export default function DouchageLotSetup({ current, submitting, error, onClose, onConfirm, onHelp, pda = false }) {
+  const { user } = useAuth()
   const [pn, setPn] = useState(current?.pnGalia || '')
   const [preparation, setPreparation] = useState(null)
   const [typeIndex, setTypeIndex] = useState('')
@@ -354,6 +356,7 @@ export default function DouchageLotSetup({ current, submitting, error, onClose, 
       </footer>
     </form>
     {resumePrompt && <DouchageResumeChoice lots={resumePrompt}
+      canRestart={resumePrompt[0]?.operateur === user?.matricule}
       onChoose={openExistingLot}
       onRestart={restartLot}
       onNew={() => {

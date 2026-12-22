@@ -43,7 +43,8 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ApiResponse<Void>> handleAccessDenied(AccessDeniedException ex) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                .body(ApiResponse.error("Accès non autorisé pour ce rôle"));
+                .body(ApiResponse.error(ex.getMessage() == null || ex.getMessage().isBlank()
+                        ? "Accès non autorisé pour ce rôle" : ex.getMessage()));
     }
 
     /** 403 – time-based access restriction */

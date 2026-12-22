@@ -82,7 +82,7 @@
 }
 
 .delibera-fast-scan--with-photo {
-  grid-template-columns: minmax(0, 1fr) minmax(220px, .55fr);
+  grid-template-columns: minmax(0, 1.6fr) minmax(360px, .95fr);
   gap: 20px 28px;
 }
 
@@ -612,11 +612,11 @@
 .delibera-today-counts__title strong { color: #131e35; font-size: clamp(14px, 1.35vw, 20px); font-weight: 850; }
 .delibera-today-counts__time { flex: 0 0 auto; margin-left: auto; padding: 5px 9px; border: 1px solid #abeac4; border-radius: 99px; color: #138047; background: #effdf5; font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .delibera-today-counts__cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
-.delibera-today-counts__cards > div { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 8px; min-width: 0; min-height: 100px; padding: 16px 12px 22px; border: 1px solid; border-radius: 18px; box-sizing: border-box; }
+.delibera-today-counts__cards > div { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 6px; min-width: 0; min-height: 100px; padding: 16px 10px 22px; border: 1px solid; border-radius: 18px; box-sizing: border-box; }
 .delibera-today-counts__cards > div::after { content: ''; position: absolute; right: 12px; bottom: 11px; left: 12px; height: 5px; border-radius: 5px; background: currentColor; }
-.delibera-today-counts__cards span:not(.delibera-today-counts__icon) { font-size: clamp(12px, 1.1vw, 17px); font-weight: 800; line-height: 1.1; }
-.delibera-today-counts__cards strong { justify-self: end; font-size: clamp(24px, 2.5vw, 40px); line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.delibera-today-counts__icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: #fff; font-size: 24px; line-height: 1; font-weight: 800; }
+.delibera-today-counts__cards span:not(.delibera-today-counts__icon) { font-size: clamp(12px, 1vw, 16px); font-weight: 800; line-height: 1.1; white-space: nowrap; }
+.delibera-today-counts__cards strong { justify-self: end; font-size: clamp(24px, 2.2vw, 36px); line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.delibera-today-counts__icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: #fff; font-size: 22px; line-height: 1; font-weight: 800; }
 .delibera-today-counts__ok { color: #176338; border-color: #aeecc8 !important; background: #edfcf3; }
 .delibera-today-counts__ok .delibera-today-counts__icon { background: #15a84b; }
 .delibera-today-counts__ok::after { color: #15a84b; }
@@ -631,6 +631,7 @@
 .delibera-today-counts__error { display: block; margin-top: 16px; color: #b91c1c; font-size: 12px; }
 .delibera-fast-scan__photo .delibera-today-counts { margin-top: 12px; }
 .delibera-current-dmc { margin: 22px 24px 30px; padding: 20px; border: 1px solid #bfd6ca; border-radius: 16px; background: #fff; box-shadow: 0 8px 22px rgb(12 56 38 / 6%); }
+.delibera-fast-scan > .delibera-current-dmc { grid-column: 1 / -1; grid-row: 3; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; }
 .delibera-current-dmc__header { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid #dce9e1; padding-bottom: 14px; }
 .delibera-current-dmc__eyebrow { color: #28704d; font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
 .delibera-current-dmc__header h3 { margin: 4px 0 0; color: #142b21; font-size: 19px; }
@@ -650,10 +651,61 @@
 .delibera-current-dmc__gap--negative { color: #b91c1c; background: #fde5e5; }
 .delibera-current-dmc__gap--zero { color: #475569; background: #e9edf0; }
 @media (max-width: 650px) { .delibera-current-dmc { margin: 16px 12px; padding: 15px; } .delibera-current-dmc__table, .delibera-current-dmc__table tbody { display: block; } .delibera-current-dmc__table thead { display: none; } .delibera-current-dmc__table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 10px 0; border: 1px solid #e5ebe7; border-radius: 10px; overflow: hidden; } .delibera-current-dmc__table td { display: grid; gap: 3px; min-height: 48px; } .delibera-current-dmc__table td::before { content: attr(data-label); color: #64748b; font-size: 10px; font-weight: 700; text-transform: uppercase; } }
-@media (max-width: 1100px) { .delibera-today-counts { padding: 14px; } .delibera-today-counts__cards > div { grid-template-columns: auto 1fr; } .delibera-today-counts__cards strong { grid-column: 2; } .delibera-today-counts__conformity { flex-wrap: wrap; } }
+@media (max-width: 1100px) { .delibera-today-counts { padding: 14px; } .delibera-today-counts__conformity { flex-wrap: wrap; } }
+@media (max-width: 980px) { .delibera-fast-scan--with-photo { grid-template-columns: minmax(0, 1fr); } .delibera-fast-scan--with-photo > .delibera-fast-scan__heading { grid-column: 1; grid-row: 1; } .delibera-fast-scan--with-photo > .delibera-multi-scanner, .delibera-fast-scan--with-photo > .delibera-fast-scan__readonly { grid-column: 1; grid-row: 2; } .delibera-fast-scan--with-photo > .delibera-fast-scan__photo { grid-column: 1; grid-row: 3; } .delibera-fast-scan--with-photo > .delibera-current-dmc { grid-row: 4; } }
 @media (max-width: 500px) { .delibera-today-counts__header { flex-wrap: wrap; } .delibera-today-counts__time { margin-left: 0; } .delibera-today-counts__cards { grid-template-columns: 1fr; } }
 .delibera-scan-type { margin: 16px 24px; border: 1px solid #ddd6fe; border-radius: 12px; background: #faf5ff; color: #5b21b6; flex-wrap: wrap; }
 .delibera-scan-type button:disabled { opacity: .5; cursor: not-allowed; }
+.delibera-fast-scan--bootstrap { display: block; min-height: 0; padding: 16px 24px 20px; }
+.delibera-fast-scan--bootstrap .delibera-fast-scan__row { align-items: start; }
+.delibera-fast-scan--bootstrap .delibera-fast-scan__entry,
+.delibera-fast-scan--bootstrap .delibera-fast-scan__photo { min-width: 0; }
+.delibera-fast-scan--bootstrap .delibera-fast-scan__entry { display: grid; align-content: start; gap: 12px; }
+.delibera-fast-scan--bootstrap .delibera-fast-scan__photo { grid-column: auto; grid-row: auto; }
+.delibera-fast-scan--bootstrap > .delibera-current-dmc { margin-top: 12px; padding-top: 10px; border-top: 1px solid #e2e8f0; }
+.delibera-fast-scan--bootstrap .delibera-multi-scanner { gap: 9px; }
+.delibera-fast-scan--bootstrap .delibera-multi-scanner > p { margin: 0; }
+.delibera-fast-scan--bootstrap .delibera-scan-field { gap: 5px; }
+.delibera-fast-scan--bootstrap .delibera-fast-scan__input-wrap input { min-height: 56px; padding-block: 10px; font-size: 19px; }
+.delibera-fast-scan--bootstrap .delibera-fast-scan__photo .version-photo { padding: 8px 12px; }
+.delibera-fast-scan--bootstrap .delibera-fast-scan__photo .version-photo figcaption { margin-bottom: 2px; font-size: 13px; }
+.delibera-fast-scan--bootstrap .delibera-fast-scan__photo .version-photo p { margin: 2px 0; padding: 4px 0; font-size: 12px; }
+.delibera-fast-scan--bootstrap .delibera-fast-scan__photo .version-photo img { height: auto; max-height: 110px; }
+.delibera-fast-scan--bootstrap .delibera-fast-scan__photo .delibera-today-counts { margin-top: 8px; }
+.delibera-fast-scan--bootstrap .delibera-today-counts { padding: 10px 12px; border-radius: 16px; }
+.delibera-fast-scan--bootstrap .delibera-today-counts__header { gap: 8px; padding-bottom: 8px; }
+.delibera-fast-scan--bootstrap .delibera-today-counts__calendar { width: 34px; height: 34px; border-radius: 9px; }
+.delibera-fast-scan--bootstrap .delibera-today-counts__calendar svg { width: 21px; height: 21px; }
+.delibera-fast-scan--bootstrap .delibera-today-counts__title strong { font-size: 14px; }
+.delibera-fast-scan--bootstrap .delibera-today-counts__cards { gap: 8px; margin-top: 8px; }
+.delibera-fast-scan--bootstrap .delibera-today-counts__cards > div { min-height: 66px; padding: 7px 8px 13px; border-radius: 12px; }
+.delibera-fast-scan--bootstrap .delibera-today-counts__cards > div::after { right: 8px; bottom: 6px; left: 8px; height: 3px; }
+.delibera-fast-scan--bootstrap .delibera-today-counts__cards strong { font-size: clamp(22px, 2vw, 30px); }
+.delibera-fast-scan--bootstrap .delibera-today-counts__icon { width: 26px; height: 26px; font-size: 18px; }
+.delibera-fast-scan--bootstrap .delibera-today-counts__conformity { margin-top: 8px; font-size: 12px; }
+@media (max-width: 991.98px) { .delibera-fast-scan--bootstrap .delibera-fast-scan__photo { margin-top: 8px; } }
+@media (min-width: 981px) and (max-height: 1050px) {
+  .delibera-scan-type { margin-block: 12px; padding: 12px 18px; }
+  .delibera-fast-scan--with-photo:not(.delibera-fast-scan--bootstrap) { min-height: 0; padding: 14px 24px; gap: 8px 24px; align-items: start; }
+  .delibera-fast-scan--with-photo > .delibera-fast-scan__heading { align-self: start; }
+  .delibera-fast-scan__heading p { margin-top: 3px; line-height: 1.35; }
+  .delibera-fast-scan__photo .version-photo { padding: 8px 12px; }
+  .delibera-fast-scan__photo .version-photo figcaption { margin-bottom: 2px; font-size: 13px; }
+  .delibera-fast-scan__photo .version-photo p { margin: 2px 0; padding: 4px 0; font-size: 12px; }
+  .delibera-fast-scan__photo .version-photo img { height: auto; max-height: 110px; }
+  .delibera-fast-scan__photo .delibera-today-counts { margin-top: 8px; }
+  .delibera-today-counts { padding: 10px 12px; border-radius: 16px; }
+  .delibera-today-counts__header { gap: 8px; padding-bottom: 8px; }
+  .delibera-today-counts__calendar { width: 34px; height: 34px; border-radius: 9px; }
+  .delibera-today-counts__calendar svg { width: 21px; height: 21px; }
+  .delibera-today-counts__title strong { font-size: 14px; }
+  .delibera-today-counts__cards { gap: 8px; margin-top: 8px; }
+  .delibera-today-counts__cards > div { min-height: 66px; padding: 7px 8px 13px; border-radius: 12px; }
+  .delibera-today-counts__cards > div::after { right: 8px; bottom: 6px; left: 8px; height: 3px; }
+  .delibera-today-counts__cards strong { font-size: clamp(22px, 2vw, 30px); }
+  .delibera-today-counts__icon { width: 26px; height: 26px; font-size: 18px; }
+  .delibera-today-counts__conformity { margin-top: 8px; font-size: 12px; }
+}
 .delibera-setup textarea { width: 100%; box-sizing: border-box; resize: vertical; min-height: 100px; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; }
 .delibera-setup fieldset { min-width: 0; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; }
 .delibera-setup .delibera-return-defect { display: flex; gap: 10px; align-items: center; padding: 10px 0; font-size: 14px; font-weight: 400; }

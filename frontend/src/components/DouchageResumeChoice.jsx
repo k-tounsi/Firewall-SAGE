@@ -25,7 +25,7 @@ function ContainerIllustration() {
   </svg>
 }
 
-export default function DouchageResumeChoice({ lots, onChoose, onNew, onRestart }) {
+export default function DouchageResumeChoice({ lots, onChoose, onNew, onRestart, canRestart = true }) {
   const dialog = useRef(null)
   const [choice, setChoice] = useState(null)
   const backButton = useRef(null)
@@ -43,7 +43,7 @@ export default function DouchageResumeChoice({ lots, onChoose, onNew, onRestart 
     <dialog ref={dialog} className="douchage-lot-choice" aria-labelledby="lot-choice-title"
       onCancel={event => { event.preventDefault(); if (choice) setChoice(null); else onNew() }}>
       <header>
-        <div className="lot-choice-header-row"><span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10" /></svg> Conflit de contenant S/M</span>
+        <div className="lot-choice-header-row"><span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10" /></svg> Lot à reprendre</span>
           <button type="button" className="lot-choice-close" aria-label="Fermer et effacer le contenant S/M" onClick={onNew}>×</button></div>
         <h2 id="lot-choice-title">{choice ? 'Êtes-vous sûr ?' : 'Un lot est déjà ouvert avec ce S/M'}</h2>
         <ContainerIllustration />
@@ -67,11 +67,11 @@ export default function DouchageResumeChoice({ lots, onChoose, onNew, onRestart 
             <span className="lot-choice-card-text"><strong>Continuer le lot</strong><em>✓ Recommandé</em>
               <span>Garder les {lot.avancement} pièces déjà douchées et scanner la suite.</span></span>
           </button>
-          <button type="button" className="lot-choice-card restart" onClick={() => setChoice('restart')}>
+          {canRestart && <button type="button" className="lot-choice-card restart" onClick={() => setChoice('restart')}>
             <span className="lot-choice-symbol" aria-hidden="true">↻</span>
             <span className="lot-choice-card-text"><strong>Repartir de zéro</strong>
               <span>Retirer les anciens scans du lot et recommencer à 0. Leur trace sera archivée.</span></span>
-          </button>
+          </button>}
         </div>}
       </div>
     </dialog>, document.body

@@ -25,6 +25,15 @@ test('reports invalid fields and unavailable services separately', async () => {
   assert.equal((await validateGalia(values, { ...api, prepare: async () => { throw new Error('network') } })).status, 'INDISPONIBLE')
 })
 
+test('shows an access denial instead of a network error for HTTP 403', async () => {
+  const forbidden = Object.assign(new Error('Ce contenant appartient à un autre opérateur.'), {
+    response: { status: 403, data: { error: 'Ce contenant appartient à un autre opérateur.' } },
+  })
+  const result = await validateGalia(values, { ...api, contenant: async () => { throw forbidden } })
+  assert.equal(result.status, 'INCOMPLET')
+  assert.deepEqual(result.issues, ['Ce contenant appartient à un autre opérateur.'])
+})
+
 test('requires a choice for multiple types and preserves the resumed quantity', async () => {
   const multiple = { ...api, prepare: async () => ({ pnGalia: values.pn, types: [type, { ...type, ligne: 'OTHER' }] }) }
   assert.equal((await validateGalia(values, multiple)).status, 'CHOIX')
