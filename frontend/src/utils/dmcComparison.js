@@ -8,6 +8,9 @@ export const projectKey = value => {
   return projectAliases[name] || name
 }
 
+export const excludedSk316UnassignedLine = (project, line) =>
+  projectKey(project) === 'VW' && ['N/', '/N'].includes(normalized(line))
+
 export function lineKey(value) {
   const text = normalized(value)
   const direct = text.match(/(SP|CP|SA|CA)(\d+)?(?=$|[^A-Z0-9])/)

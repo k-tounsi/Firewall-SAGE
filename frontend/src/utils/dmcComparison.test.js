@@ -1,6 +1,25 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { comparisonForDmcRow, deliberaErpGap, groupDmcRows, lineFamilyKey, lineKey, totalDeliberaForDmcRows, withUnmatchedDeliberaRows } from './dmcComparison.js'
+import { comparisonForDmcRow, deliberaErpGap, excludedSk316UnassignedLine, groupDmcRows, lineFamilyKey, lineKey, totalDeliberaForDmcRows, withUnmatchedDeliberaRows } from './dmcComparison.js'
+
+test('exclut seulement la ligne N/ de SK316_7 des lignes et des totaux', () => {
+  assert.equal(excludedSk316UnassignedLine('VW', 'N/'), true)
+  assert.equal(excludedSk316UnassignedLine('SK316_7', '/n'), true)
+  assert.equal(excludedSk316UnassignedLine('SK316_7', 'SP'), false)
+  assert.equal(excludedSk316UnassignedLine('SK336', 'N/'), false)
+  const dmc = [
+    { prj: 'VW', lig: 'N/', hourly: 8, prod: 20, target: 0 },
+    { prj: 'VW', lig: 'SP', hourly: 8, prod: 5, target: 10 },
+  ].filter(row => !excludedSk316UnassignedLine(row.prj, row.lig))
+  const scans = [
+    { projet: 'SK316_7', ligne: 'N/', heure: 8, delibera: 20 },
+    { projet: 'SK316_7', ligne: 'RSB', heure: 8, delibera: 5 },
+  ].filter(row => !excludedSk316UnassignedLine(row.projet, row.ligne))
+  const rows = withUnmatchedDeliberaRows(dmc, scans)
+  assert.equal(rows.length, 1)
+  assert.equal(rows.reduce((total, row) => total + row.prod, 0), 5)
+  assert.equal(totalDeliberaForDmcRows(rows, rows, scans), 5)
+})
 
 test('affiche les scans OK sans ligne GAMMA correspondante', () => {
   const dmc = [{ prj: 'VW', lig: 'SP', hourly: 8, eq: 'A', prod: 4, target: 5 }]

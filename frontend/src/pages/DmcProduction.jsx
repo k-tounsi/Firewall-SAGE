@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import http, { unwrap } from '../utils/api.js'
 import { erpApi } from '../api/erp.api.js'
-import { comparisonForDmcRow, comparisonKey, deliberaErpGap, groupDmcRows, lineFamilyKey, lineKey, projectKey, totalDeliberaForDmcRows, withUnmatchedDeliberaRows } from '../utils/dmcComparison.js'
+import { comparisonForDmcRow, comparisonKey, deliberaErpGap, excludedSk316UnassignedLine, groupDmcRows, lineFamilyKey, lineKey, projectKey, totalDeliberaForDmcRows, withUnmatchedDeliberaRows } from '../utils/dmcComparison.js'
 import './DmcProgress.css'
 
 const APPLICATION_PROJECTS = ['ALFA965', 'AUDI', 'CR3', 'J4U', 'P6', 'P674', 'P7', 'PANDA139', 'SK316_7', 'SK336']
@@ -98,12 +98,12 @@ export default function DmcProduction() {
   const projectOptions = APPLICATION_PROJECTS
   const visibleShift = currentHourOnly ? shiftLabel(nowHour) : shift
   const hours = SHIFT_HOURS[visibleShift]
-  const shiftRows = withUnmatchedDeliberaRows(groupDmcRows(all.filter(row => hours.includes(Number(row.hourly)))), comparison?.filter(row => hours.includes(Number(row.heure))))
+  const shiftRows = withUnmatchedDeliberaRows(groupDmcRows(all.filter(row => hours.includes(Number(row.hourly)) && !excludedSk316UnassignedLine(row.prj, row.lig))), comparison?.filter(row => hours.includes(Number(row.heure)) && !excludedSk316UnassignedLine(row.projet, row.ligne)))
   const projectRows = shiftRows.filter(row => !project || projectKey(row.prj) === projectKey(project))
   const lineOptions = [...new Set([
-    ...all.filter(row => !project || projectKey(row.prj) === projectKey(project)).map(row => projectKey(row.prj) === 'P74' ? row.lig : lineFamilyKey(row.lig)),
-    ...configuredTargets.filter(row => !project || projectKey(row.project) === projectKey(project)).map(row => projectKey(row.project) === 'P74' ? row.line : lineFamilyKey(row.line)),
-    ...(comparison || []).filter(row => !project || projectKey(row.projet) === projectKey(project)).map(row => projectKey(row.projet) === 'P74' ? lineKey(row.ligne) : lineFamilyKey(row.ligne)),
+    ...all.filter(row => (!project || projectKey(row.prj) === projectKey(project)) && !excludedSk316UnassignedLine(row.prj, row.lig)).map(row => projectKey(row.prj) === 'P74' ? row.lig : lineFamilyKey(row.lig)),
+    ...configuredTargets.filter(row => (!project || projectKey(row.project) === projectKey(project)) && !excludedSk316UnassignedLine(row.project, row.line)).map(row => projectKey(row.project) === 'P74' ? row.line : lineFamilyKey(row.line)),
+    ...(comparison || []).filter(row => (!project || projectKey(row.projet) === projectKey(project)) && !excludedSk316UnassignedLine(row.projet, row.ligne)).map(row => projectKey(row.projet) === 'P74' ? lineKey(row.ligne) : lineFamilyKey(row.ligne)),
   ].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'))
   const selectedHour = currentHourOnly ? String(nowHour) : hour && hours.includes(Number(hour)) ? hour : ''
   const rows = projectRows.filter(row => (!line || row.lig === line) && (!selectedHour || Number(row.hourly) === Number(selectedHour)))
@@ -144,7 +144,7 @@ export default function DmcProduction() {
             <td data-label="Délibéra − ERP" className="dmc-source-gap"><strong>{scanGap === null ? '—' : `${scanGap > 0 ? '+' : ''}${scanGap.toLocaleString('fr-FR')}`}</strong></td></tr>
         })}{!rows.length && <tr className="dmc-empty-row"><td colSpan={9}>Aucune donnée pour cette sélection.</td></tr>}</tbody></table></div>
       <details className="dmc-production-targets"><summary>Targets configurés dans DMC</summary><div className="table-wrapper"><table className="data-table"><thead><tr><th>Projet</th><th>Ligne</th><th>Équipe</th><th>Date d’effet</th><th>Target initial</th></tr></thead>
-        <tbody>{(Array.isArray(data.targets) ? data.targets : []).filter(row => !project || projectKey(row.project) === projectKey(project)).map(row =>
+        <tbody>{(Array.isArray(data.targets) ? data.targets : []).filter(row => (!project || projectKey(row.project) === projectKey(project)) && !excludedSk316UnassignedLine(row.project, row.line)).map(row =>
           <tr key={row.id}><td>{row.project}</td><td>{row.line}</td><td>{row.shift}</td><td>{row.effectiveDate}</td><td>{row.initialTarget}</td></tr>)}</tbody></table></div></details>
     </>}
   </div></section>
