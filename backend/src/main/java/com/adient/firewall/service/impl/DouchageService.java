@@ -250,8 +250,11 @@ public class DouchageService {
         if ("TERMINE".equals(repo.status(lot.id())) || repo.progress(lot.id()) >= lot.quantite()) {
             throw new IllegalArgumentException("Ce contenant est déjà terminé. Son numéro ne peut pas être réutilisé pour un nouveau lot.");
         }
-        if (!lot.operateur().equals(operator) && !"INCOMPLET".equals(repo.status(lot.id())))
-            throw new AccessDeniedException("Ce lot est encore actif chez un autre opérateur. Celui-ci doit le mettre en incomplet avant votre reprise.");
+        if (!lot.operateur().equals(operator) && !"INCOMPLET".equals(repo.status(lot.id()))) {
+            String owner = repo.operatorName(lot.operateur()).orElse(lot.operateur());
+            throw new AccessDeniedException("Ce lot est encore actif chez " + owner + " (matricule " + lot.operateur()
+                    + "). Cet opérateur doit le mettre en incomplet avant votre reprise.");
+        }
         if (!pnMatchesPnGalia(lot.pnGalia(), pn)) throw new IllegalArgumentException("Ce contenant appartient à un autre PN GALIA.");
         if (lot.projet() == null || lot.projet().isBlank()) throw new IllegalArgumentException("Ce lot n’a pas de préparation valide.");
         if (repo.progress(lot.id()) >= lot.quantite()) {

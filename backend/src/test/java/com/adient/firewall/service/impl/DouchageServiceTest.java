@@ -195,7 +195,10 @@ class DouchageServiceTest {
         when(repo.byContenant("S260163051")).thenReturn(Optional.of(previous));
         when(repo.progress(2)).thenReturn(12L);
         when(repo.status(2)).thenReturn("EN_COURS");
-        assertThrows(AccessDeniedException.class, () -> service.resolveContenant("S260163051", reference.pnGalia(), "operator-b"));
+        when(repo.operatorName("operator-a")).thenReturn(Optional.of("Nom de l’opérateur A"));
+        var denied = assertThrows(AccessDeniedException.class,
+                () -> service.resolveContenant("S260163051", reference.pnGalia(), "operator-b"));
+        assertTrue(denied.getMessage().contains("Nom de l’opérateur A (matricule operator-a)"));
         when(repo.status(2)).thenReturn("INCOMPLET");
         assertEquals(12, service.resolveContenant("S260163051", reference.pnGalia(), "operator-b").lotAReprendre().avancement());
         when(repo.lot(2)).thenReturn(previous, transferred);

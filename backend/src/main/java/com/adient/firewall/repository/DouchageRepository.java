@@ -352,6 +352,11 @@ public class DouchageRepository {
                 .stream().findFirst().map(this::lot);
     }
 
+    public Optional<String> operatorName(String matricule) {
+        return db.queryForList("SELECT FULL_NAME FROM SYSTEM.APP_USERS WHERE UPPER(MATRICULE)=UPPER(?)", String.class, matricule)
+                .stream().filter(name -> name != null && !name.isBlank()).findFirst();
+    }
+
     public void archiveAndClearScans(long lotId, String actor) {
         db.update("""
                 INSERT INTO SYSTEM.DOUCHAGE_RESTART_AUDIT (LOT_ID, ACTOR, CONTENANT)
