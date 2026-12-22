@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import http, { unwrap } from '../utils/api.js'
 import { erpApi } from '../api/erp.api.js'
-import { comparisonForDmcRow, comparisonKey, deliberaErpGap, groupDmcRows, lineFamilyKey, projectKey } from '../utils/dmcComparison.js'
+import { comparisonForDmcRow, comparisonKey, deliberaErpGap, groupDmcRows, lineFamilyKey, projectKey, totalDeliberaForDmcRows } from '../utils/dmcComparison.js'
 import './DmcProgress.css'
 
 const APPLICATION_PROJECTS = ['ALFA965', 'AUDI', 'CR3', 'J4U', 'P6', 'P674', 'P7', 'PANDA139', 'SK316_7', 'SK336']
@@ -107,11 +107,12 @@ export default function DmcProduction() {
   const selectedHour = currentHourOnly ? String(nowHour) : hour && hours.includes(Number(hour)) ? hour : ''
   const rows = projectRows.filter(row => (!line || row.lig === line) && (!selectedHour || Number(row.hourly) === Number(selectedHour)))
   const production = rows.reduce((sum, row) => sum + Number(row.prod || 0), 0)
+  const deliberaProduction = totalDeliberaForDmcRows(rows, shiftRows, comparison)
   const target = rows.reduce((sum, row) => sum + Number(row.target || 0), 0)
   return <section ref={pageRef} className="dash-content dmc-production-page"><div className="dmc-progress-card">
     <header className="dmc-production-heading"><div><h1>DMC — Production en temps réel</h1><p><span className="dmc-live-dot" />Source DMC</p></div><button type="button" className="dmc-fullscreen-button" onClick={() => isFullscreen ? document.exitFullscreen() : pageRef.current?.requestFullscreen()}>{isFullscreen ? '↙ Quitter le plein écran' : '⛶ Plein écran'}</button></header>
     <div className="dmc-production-stats">
-      <div className="dmc-stat dmc-stat-primary"><span className="dmc-stat-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round"><path d="m24 5 17 9-17 9L7 14l17-9Z"/><path d="m7 22 17 9 17-9M7 30l17 9 17-9"/></svg></span><div><span>Pièces produites</span><strong>{production.toLocaleString('fr-FR')}</strong></div></div>
+      <div className="dmc-stat dmc-stat-primary dmc-stat-sources"><span className="dmc-stat-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round"><path d="m24 5 17 9-17 9L7 14l17-9Z"/><path d="m7 22 17 9 17-9M7 30l17 9 17-9"/></svg></span><div className="dmc-stat-source"><span>Pièces produites GAMMA</span><strong>{production.toLocaleString('fr-FR')}</strong></div><div className="dmc-stat-source"><span>Pièces produites Délibéra</span><strong>{deliberaProduction === null ? '—' : deliberaProduction.toLocaleString('fr-FR')}</strong></div></div>
       <div className="dmc-stat"><span className="dmc-stat-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="2.5"><circle cx="24" cy="24" r="13"/><circle cx="24" cy="24" r="5" fill="currentColor"/><path d="M24 2v9M24 37v9M2 24h9M37 24h9"/></svg></span><div><span>Target</span><strong>{target.toLocaleString('fr-FR')}</strong></div></div>
       <div className="dmc-stat dmc-stat-completion"><div className="dmc-progress-ring" style={{ '--progress': `${Math.min(target ? production / target * 100 : 0, 100)}%` }}><strong>{target ? `${(production / target * 100).toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %` : '—'}</strong></div><div className="dmc-completion-detail"><span>Réalisation</span><div className="dmc-progress-track"><span style={{ width: `${Math.min(target ? production / target * 100 : 0, 100)}%` }} /></div></div></div>
     </div>

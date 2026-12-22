@@ -1,6 +1,21 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { comparisonForDmcRow, deliberaErpGap, groupDmcRows, lineFamilyKey, lineKey } from './dmcComparison.js'
+import { comparisonForDmcRow, deliberaErpGap, groupDmcRows, lineFamilyKey, lineKey, totalDeliberaForDmcRows } from './dmcComparison.js'
+
+test('total Délibéra suit les lignes visibles sans doubler les équipes', () => {
+  const rows = [
+    { prj: 'VW', lig: 'SP', hourly: 8, eq: 'A' },
+    { prj: 'VW', lig: 'SP', hourly: 8, eq: 'B' },
+    { prj: 'VW', lig: 'CP', hourly: 8, eq: 'A' },
+  ]
+  const scans = [
+    { projet: 'SK316_7', ligne: 'RSB20', heure: 8, delibera: 4 },
+    { projet: 'SK316_7', ligne: 'RSC20', heure: 8, delibera: 3 },
+  ]
+  assert.equal(totalDeliberaForDmcRows(rows, rows, scans), 7)
+  assert.equal(totalDeliberaForDmcRows(rows.slice(0, 2), rows, scans), 4)
+  assert.equal(totalDeliberaForDmcRows(rows, rows, null), null)
+})
 
 test('reconnaît les familles et variantes de lignes qualité', () => {
   assert.equal(lineKey('RSB50%+20% /SP50+20'), 'SP50')

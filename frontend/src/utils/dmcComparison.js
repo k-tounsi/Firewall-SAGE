@@ -80,3 +80,16 @@ export function comparisonForDmcRow(row, dmcRows, sourceRows) {
     csl: total.csl + Number(item.csl || 0),
   }), { produitConforme: 0, delibera: 0, firewall: 0, csl: 0 })
 }
+
+export function totalDeliberaForDmcRows(rows, dmcRows, sourceRows) {
+  if (!sourceRows) return null
+  const counted = new Set()
+  return rows.reduce((sum, row) => {
+    const project = projectKey(row.prj)
+    const line = project === 'P74' ? lineKey(row.lig) : lineFamilyKey(row.lig)
+    const key = `${project}|${line}|${Number(row.hourly)}`
+    if (counted.has(key)) return sum
+    counted.add(key)
+    return sum + Number(comparisonForDmcRow(row, dmcRows, sourceRows)?.delibera || 0)
+  }, 0)
+}
