@@ -213,6 +213,36 @@ class DouchageServiceTest {
     }
 
     @Test
+    void unscannedContainerCanBePreparedByAnotherOperator() {
+        var repo = mock(DouchageRepository.class);
+        var service = new DouchageService(repo);
+        var reference = new Reference(1, "P11235917K106", "11235917K106", 20, true);
+        var empty = new Lot(2, 1, reference.pnGalia(), reference.champTravail(), 20,
+                "operator-a", "SK316_7", "FSB", "K106", "S260144248");
+        var fresh = new Lot(3, 1, reference.pnGalia(), reference.champTravail(), 20,
+                "operator-b", "SK316_7", "FSB", "K106", "S260144248");
+        when(repo.catalogueTypes(reference.pnGalia())).thenReturn(java.util.List.of(new LotType("SK316_7", "FSB", "K106")));
+        when(repo.byChamp(reference.champTravail())).thenReturn(Optional.of(reference));
+        when(repo.reference(1, true)).thenReturn(reference);
+        when(repo.byContenant("S260144248")).thenReturn(Optional.of(empty));
+        when(repo.status(2)).thenReturn("EN_COURS");
+        when(repo.scanCount(2)).thenReturn(1L);
+        when(repo.progress(2)).thenReturn(0L);
+        assertThrows(AccessDeniedException.class,
+                () -> service.resolveContenant("S260144248", reference.pnGalia(), "operator-b"));
+        when(repo.scanCount(2)).thenReturn(0L);
+        assertNull(service.resolveContenant("S260144248", reference.pnGalia(), "operator-b").lotAReprendre());
+        when(repo.lot(2)).thenReturn(empty);
+        when(repo.createLot(reference, 20, "operator-b", "SK316_7", "FSB", "K106", "S260144248")).thenReturn(3L);
+        when(repo.lot(3)).thenReturn(fresh);
+        var started = service.start(new LotRequest(reference.pnGalia(), 20, "SK316_7", "FSB", "K106", null, "S260144248"), "operator-b");
+        assertEquals(3, started.id());
+        assertEquals("operator-b", started.operateur());
+        verify(repo).archiveEmptyLot(2);
+        verify(repo).createLot(reference, 20, "operator-b", "SK316_7", "FSB", "K106", "S260144248");
+    }
+
+    @Test
     void detectsAllCatalogueTypesWithoutGuessingAndCreatesReferenceAtConfirmation() {
         var repo = mock(DouchageRepository.class);
         var service = new DouchageService(repo);

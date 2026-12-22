@@ -100,6 +100,12 @@ public class DouchageService {
         }
         if (previous.isEmpty()) return new Contenant(code, null);
         Lot lot = previous.get();
+        if (repo.scanCount(lot.id()) == 0 && repo.progress(lot.id()) == 0
+                && !"TERMINE".equals(repo.status(lot.id()))) {
+            if (!pnMatchesPnGalia(lot.pnGalia(), preparation.pnGalia()))
+                throw new IllegalArgumentException("Ce contenant appartient à un autre PN GALIA.");
+            return new Contenant(code, null);
+        }
         validateResume(lot, preparation.pnGalia(), DouchageRules.operator(operator));
         if (repo.progress(lot.id()) == 0) return new Contenant(code, null);
         if (!preparation.types().contains(new LotType(lot.projet(), lot.ligne(), lot.version()))) {
@@ -208,8 +214,8 @@ public class DouchageService {
             if (previous.isPresent()) {
                 repo.lockLot(previous.get().id());
                 Lot lot = repo.lot(previous.get().id());
-                if (lot.referenceId() == referenceId && repo.progress(lot.id()) == 0 && request.repriseLotId() == null
-                        && lot.operateur().equals(actor) && !"TERMINE".equals(repo.status(lot.id()))) {
+                if (lot.referenceId() == referenceId && repo.progress(lot.id()) == 0 && repo.scanCount(lot.id()) == 0
+                        && request.repriseLotId() == null && !"TERMINE".equals(repo.status(lot.id()))) {
                     discardEmptyPreparation(lot, actor);
                     return view(repo.lot(repo.createLot(ref, request.quantite(), actor, project, line, version, contenant)));
                 }
@@ -250,12 +256,12 @@ public class DouchageService {
         if ("TERMINE".equals(repo.status(lot.id())) || repo.progress(lot.id()) >= lot.quantite()) {
             throw new IllegalArgumentException("Ce contenant est déjà terminé. Son numéro ne peut pas être réutilisé pour un nouveau lot.");
         }
+        if (!pnMatchesPnGalia(lot.pnGalia(), pn)) throw new IllegalArgumentException("Ce contenant appartient à un autre PN GALIA.");
         if (!lot.operateur().equals(operator) && !"INCOMPLET".equals(repo.status(lot.id()))) {
             String owner = repo.operatorName(lot.operateur()).orElse(lot.operateur());
             throw new AccessDeniedException("Ce lot est encore actif chez " + owner + " (matricule " + lot.operateur()
                     + "). Cet opérateur doit le mettre en incomplet avant votre reprise.");
         }
-        if (!pnMatchesPnGalia(lot.pnGalia(), pn)) throw new IllegalArgumentException("Ce contenant appartient à un autre PN GALIA.");
         if (lot.projet() == null || lot.projet().isBlank()) throw new IllegalArgumentException("Ce lot n’a pas de préparation valide.");
         if (repo.progress(lot.id()) >= lot.quantite()) {
             throw new IllegalArgumentException("Ce contenant est déjà terminé. Son numéro ne peut pas être réutilisé pour un nouveau lot.");
