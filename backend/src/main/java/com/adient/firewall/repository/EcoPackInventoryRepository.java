@@ -125,6 +125,7 @@ public class EcoPackInventoryRepository {
                 "NUMBER(1) DEFAULT 0 NOT NULL");
         ensureColumn("ECOPACK_INVENTORY", "MELANGE_REFS",
                 "CLOB");
+        ensureColumn("ECOPACK_INVENTORY", "COMPLETED_AT", "TIMESTAMP");
         ensure("ECOPACK_INVENTORY_SCAN", """
                 CREATE TABLE SYSTEM.ECOPACK_INVENTORY_SCAN (
                     ID NUMBER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -251,13 +252,19 @@ public class EcoPackInventoryRepository {
     public void closeUnknown(long id, int quantity) {
         db.update("""
                 UPDATE SYSTEM.ECOPACK_INVENTORY
-                SET QUANTITY=?,QUANTITY_KNOWN=1,STATUS='TERMINE'
+                SET QUANTITY=?,QUANTITY_KNOWN=1,STATUS='TERMINE',COMPLETED_AT=CURRENT_TIMESTAMP
                 WHERE ID=?
                 """, quantity, id);
     }
 
     public Inventory find(long id) {
         return db.queryForObject(INVENTORY_SQL + " WHERE i.ID=?", INVENTORY, id);
+    }
+
+    public LocalDateTime completionDate(long id) {
+        Timestamp date = db.queryForObject(
+                "SELECT COMPLETED_AT FROM SYSTEM.ECOPACK_INVENTORY WHERE ID=?", Timestamp.class, id);
+        return date == null ? null : date.toLocalDateTime();
     }
 
     public void lock(long id) {
@@ -357,7 +364,7 @@ public class EcoPackInventoryRepository {
     }
 
     public void setStatus(long id, String status) {
-        db.update("UPDATE SYSTEM.ECOPACK_INVENTORY SET STATUS=? WHERE ID=?", status, id);
+        db.update("UPDATE SYSTEM.ECOPACK_INVENTORY SET STATUS=?,COMPLETED_AT=CASE WHEN ?='TERMINE' THEN CURRENT_TIMESTAMP ELSE NULL END WHERE ID=?", status, status, id);
     }
 
     public void discardEmpty(long id) {
@@ -383,7 +390,7 @@ public class EcoPackInventoryRepository {
         if (scanCount < 1) throw new IllegalArgumentException("Aucun code-barres n’a encore été scanné.");
         db.update("""
                 UPDATE SYSTEM.ECOPACK_INVENTORY
-                SET QUANTITY=?,QUANTITY_KNOWN=1,STATUS='TERMINE'
+                SET QUANTITY=?,QUANTITY_KNOWN=1,STATUS='TERMINE',COMPLETED_AT=CURRENT_TIMESTAMP
                 WHERE ID=?
                 """, (int) Math.min(scanCount, 2147483647L), id);
         return scanCount;
@@ -476,7 +483,8 @@ public class EcoPackInventoryRepository {
         db.update("""
                 UPDATE SYSTEM.ECOPACK_INVENTORY
                 SET SCAN_COUNT=CASE WHEN NVL(SCAN_COUNT,0)>0 THEN SCAN_COUNT-1 ELSE 0 END,
-                    STATUS=CASE WHEN STATUS='TERMINE' THEN 'EN_COURS' ELSE STATUS END
+                    STATUS=CASE WHEN STATUS='TERMINE' THEN 'EN_COURS' ELSE STATUS END,
+                    COMPLETED_AT=NULL
                 WHERE ID=?
                 """, id);
         recalculateIndicators(id);
@@ -486,7 +494,7 @@ public class EcoPackInventoryRepository {
         db.update("DELETE FROM SYSTEM.ECOPACK_INVENTORY_SCAN WHERE INVENTORY_ID=?", id);
         db.update("""
                 UPDATE SYSTEM.ECOPACK_INVENTORY
-                SET PN=NULL,CHAMP=NULL,STATUS='EN_COURS',STARTED=0,SCAN_COUNT=0,DUPLICATE_PROGRESS=0,
+                SET PN=NULL,CHAMP=NULL,STATUS='EN_COURS',COMPLETED_AT=NULL,STARTED=0,SCAN_COUNT=0,DUPLICATE_PROGRESS=0,
                     DOUBLON_COUNT=0,MELANGE=0,MELANGE_REFS=NULL
                 WHERE ID=?
                 """, id);

@@ -19,9 +19,20 @@ public class DouchageExceptionHandler {
     @ExceptionHandler({IllegalArgumentException.class, MethodArgumentNotValidException.class})
     public ResponseEntity<ApiResponse<Void>> invalid(Exception error) {
         log.warn("Douchage : donnees refusees : {}", error.getMessage());
-        String message = error instanceof MethodArgumentNotValidException
-                ? "Renseignez les champs obligatoires : projet, ligne, version, reference, quantite positive et code S/M du contenant ; scan non vide."
-                : error.getMessage();
+        String message;
+        if (error instanceof MethodArgumentNotValidException validationError) {
+            if (validationError.getBindingResult().getTarget() instanceof com.adient.firewall.dto.DouchageDto.PrinterRequest) {
+                message = validationError.getBindingResult().getFieldErrors().stream()
+                        .map(field -> field.getField().equals("ipAddress")
+                                ? "Adresse IP IPv4 invalide ou manquante."
+                                : "Configuration imprimante invalide : " + field.getField() + ".")
+                        .findFirst().orElse("Configuration imprimante invalide.");
+            } else {
+                message = "Renseignez les champs obligatoires : projet, ligne, version, reference, quantite positive et code S/M du contenant ; scan non vide.";
+            }
+        } else {
+            message = error.getMessage();
+        }
         return ResponseEntity.badRequest().body(ApiResponse.error(message));
     }
 

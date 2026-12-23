@@ -160,4 +160,14 @@ public class DouchagePrintHistoryRepository {
                 ) WHERE RN=1
                 """, ENTRY, lotIds.toArray());
     }
+
+    public List<Long> sentLotIds(List<Long> lotIds) {
+        if (lotIds == null || lotIds.isEmpty() || lotIds.size() > 50
+                || lotIds.stream().anyMatch(id -> id == null || id <= 0)) {
+            throw new IllegalArgumentException("Liste de lots invalide.");
+        }
+        String placeholders = String.join(",", Collections.nCopies(lotIds.size(), "?"));
+        return db.queryForList("SELECT DISTINCT LOT_ID FROM SYSTEM.DOUCHAGE_PRINT_HISTORY WHERE STATUS='ENVOYE' AND LOT_ID IN ("
+                + placeholders + ")", Long.class, lotIds.toArray());
+    }
 }

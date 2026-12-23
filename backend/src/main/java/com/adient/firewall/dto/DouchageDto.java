@@ -82,7 +82,7 @@ public final class DouchageDto {
     public record PrinterRequest(@NotBlank @Size(max = 40) String code,
                                  @NotBlank @Size(max = 100) String name,
                                  @NotBlank @Size(max = 40) String model,
-                                 @NotBlank @Pattern(regexp = "(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)(?:\\\\.(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)){3}",
+                                 @NotBlank @Pattern(regexp = "(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)(?:\\.(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)){3}",
                                      message = "Adresse IP IPv4 invalide.") String ipAddress,
                                  boolean enabled, boolean defaultPrinter) {}
     public record PrinterTestResult(boolean success, String message, String ipAddress, int port) {}

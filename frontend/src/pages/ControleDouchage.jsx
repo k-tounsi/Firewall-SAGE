@@ -13,6 +13,7 @@ import DouchageNokAlert from '../components/DouchageNokAlert.jsx'
 import DouchageIncompleteAlert from '../components/DouchageIncompleteAlert.jsx'
 import DouchageResumeLotAlert from '../components/DouchageResumeLotAlert.jsx'
 import DouchagePrintHistory from '../components/DouchagePrintHistory.jsx'
+import DouchageHistoryPrintDialog from '../components/DouchageHistoryPrintDialog.jsx'
 import DouchageSimulator from '../components/DouchageSimulator.jsx'
 import DouchageComparison from '../components/DouchageComparison.jsx'
 import InventaireEcoPacks from './InventaireEcoPacks.jsx'
@@ -81,6 +82,9 @@ export default function ControleDouchage() {
   const [lotOperators, setLotOperators] = useState([])
   const [history, setHistory] = useState({ scans: [], total: 0, page: 1, totalPages: 1 })
   const [lotHistory, setLotHistory] = useState({ lots: [], total: 0, page: 1, totalPages: 1 })
+  const [latestLotPrints, setLatestLotPrints] = useState({})
+  const [historyPrintLotId, setHistoryPrintLotId] = useState(null)
+  const [incompleteLabelLotId, setIncompleteLabelLotId] = useState(null)
   const [editingLot, setEditingLot] = useState(null)
   const [reporting, setReporting] = useState(null)
   const [reportFilters, setReportFilters] = useState(emptyReportFilters)
@@ -94,9 +98,7 @@ export default function ControleDouchage() {
   }
   const [reportLoading, setReportLoading] = useState(false)
   const [reportError, setReportError] = useState('')
-  const [printers, setPrinters] = useState([])
   const [historyView, setHistoryView] = useState('coiffe')
-  const [printerView, setPrinterView] = useState('management')
   const [lotIdFilter, setLotIdFilter] = useState('')
   const piece = useRef(null)
   const audio = useRef(null)
@@ -170,6 +172,19 @@ export default function ControleDouchage() {
   }, [viewMode, tab, activeFilters, historyView, lotIdFilter])
 
   useEffect(() => {
+    if (viewMode !== 'douchage' || tab !== 'history') return
+    const ids = [...new Set(historyView === 'lot'
+      ? lotHistory.lots.map(row => row.id)
+      : history.scans.map(row => row.lotId))]
+    if (!ids.length) { setLatestLotPrints({}); return }
+    let alive = true
+    douchageApi.sentPrintLots(ids).then(rows => {
+      if (alive) setLatestLotPrints(Object.fromEntries(rows.map(id => [id, true])))
+    }).catch(error => { if (alive) setError(errorMessage(error)) })
+    return () => { alive = false }
+  }, [viewMode, tab, historyView, lotHistory.lots, history.scans])
+
+  useEffect(() => {
     if (viewMode !== 'douchage' || tab !== 'reporting') return
     let alive = true
     setReporting(null)
@@ -181,15 +196,6 @@ export default function ControleDouchage() {
       .finally(() => { if (alive) setReportLoading(false) })
     return () => { alive = false }
   }, [viewMode, tab, activeReportFilters])
-
-  useEffect(() => {
-    if (viewMode !== 'douchage' || tab !== 'printing') return
-    let alive = true
-    douchageApi.printers()
-      .then(rows => { if (alive) setPrinters(rows) })
-      .catch(error => { if (alive) setError(errorMessage(error)) })
-    return () => { alive = false }
-  }, [viewMode, tab])
 
   useEffect(() => {
     if (tab === 'scan' && !showLotSetup && !showGuide && !validation && !nokAlert && !incompleteAlert && !resumeLotAlert
@@ -261,6 +267,7 @@ export default function ControleDouchage() {
 
   async function startLot(type) {
     return action(async () => {
+      setIncompleteLabelLotId(null)
       await enableAudio()
       const prepared = await douchageApi.startLot(type)
       setLot(prepared)
@@ -280,6 +287,7 @@ export default function ControleDouchage() {
     if (!lot) return
     await action(async () => {
       const saved = await douchageApi.markLotIncomplete(lot.id)
+      setIncompleteLabelLotId(saved ? lot.id : null)
       resetDouchageView()
       setNotice(saved
         ? `Lot #${lot.id} mis en incomplet. Vous pourrez le reprendre depuis son contenant S/M.`
@@ -447,28 +455,7 @@ export default function ControleDouchage() {
     })
   }
 
-  async function savePrinter(printer) {
-    if (!administrator) return
-    await action(async () => {
-      const saved = await douchageApi.savePrinter(printer)
-      setPrinters(previous => previous.map(row => row.code === saved.code ? saved : row))
-      setNotice(`${saved.name} enregistré${saved.ipAddress ? ' sur ' + saved.ipAddress : ' : IP à saisir'}.`)
-    })
-  }
-
-  async function testPrinter(printerId) {
-    await action(async () => {
-      const result = await douchageApi.testPrinter(printerId)
-      setNotice(result.message)
-    })
-  }
-
-  async function directPrintLot(lotId) {
-    await action(async () => {
-      const result = await douchageApi.printLot(lotId)
-      setNotice(result.message)
-    })
-  }
+  function printPdfLot(lotId) { setHistoryPrintLotId(lotId) }
 
   return (
     <div className="douchage-module">
@@ -487,7 +474,7 @@ export default function ControleDouchage() {
         <nav className="douchage-tabs" aria-label="Contrôle de douchage">
           {(viewMode === 'inventory'
             ? [['inventory', 'Inventaire'], ['history', 'Historique'], ['reporting', 'Reporting']]
-            : [['scan', 'Douchage'], ['simulator', 'Paramétrage'], ['history', 'Historique'], ['reporting', 'Reporting'], ['comparison', 'Comparaison'], ['printing', 'Printer management']]
+            : [['scan', 'Douchage'], ['simulator', 'Paramétrage'], ['history', 'Historique'], ['reporting', 'Reporting'], ['comparison', 'Comparaison'], ['printing', 'Historique des impressions']]
           ).map(([key, label]) => (
             <button key={key} type="button" className={`btn ${tab === key ? 'btn-primary' : 'btn-outline'}`}
               disabled={busy} aria-pressed={tab === key} onClick={() => {
@@ -704,8 +691,10 @@ export default function ControleDouchage() {
                         <button type="button" className="btn btn-outline" disabled={busy} onClick={() => { setLotIdFilter(String(row.id)); setHistoryView('coiffe') }}>Voir les coiffes</button>
                         {superAdministrator &&
                           <button type="button" className="btn btn-danger" disabled={busy} onClick={() => deleteCompleteLot(row)}>Supprimer</button>}
-                        {(status === 'TERMINE' || row.complete) && row.operateur === user?.matricule &&
-                          <button type="button" className="btn btn-outline" disabled={busy} onClick={() => showValidation(row.id)}>Étiquette A5</button>}
+                        {(status === 'TERMINE' || status === 'INCOMPLET' || row.complete) && (administrator || row.operateur === user?.matricule) &&
+                          <button type="button" className="btn btn-primary" disabled={busy} onClick={() => setHistoryPrintLotId(row.id)}>
+                            {latestLotPrints[row.id] ? 'Réimprimer A5' : 'Imprimer A5'}
+                          </button>}
                         {administrator && status !== 'TERMINE' && row.okCount === 0 && row.nokCount === 0 && row.melangeCount === 0 && <>
                           <button type="button" className="btn btn-outline" disabled={busy} onClick={() => editEmptyLot(row)}>Modifier</button>
                           {!superAdministrator && null}
@@ -736,7 +725,8 @@ export default function ControleDouchage() {
                     <td><span className="douchage-pn">{row.pnGalia}</span></td><td><code className="douchage-scan-code">{row.scanBrut}</code></td>
                     <td><span className={`douchage-badge ${row.resultat.toLowerCase()}`}>{row.resultat}</span></td>
                     <td>{displayDate(row.dateScan)}</td><td>{displayDate(row.datePiece)}</td><td>{row.operateur}</td>
-                    <td>{row.operateur === user?.matricule && <button className="btn btn-outline" disabled={busy} onClick={() => showValidation(row.lotId)}>Étiquette A5</button>}</td>
+                    <td>{(administrator || row.operateur === user?.matricule) && <button className="btn btn-outline" disabled={busy} onClick={() => setHistoryPrintLotId(row.lotId)}>
+                      {latestLotPrints[row.lotId] ? 'Réimprimer A5' : 'Imprimer A5'}</button>}</td>
                   </tr>)}
                   {!history.scans.length && <tr><td colSpan={9}><div className="douchage-history-empty" role="status"><span aria-hidden="true">⌕</span><strong>Aucun scan trouvé</strong><p>Vérifiez le code recherché ou élargissez la période.</p><button type="button" className="btn btn-outline" onClick={() => { const next = { referenceId: '', project: '', operator: '', date: '', resultat: '', status: '', search: '', period: 'all' }; setFilters(next); setActiveFilters(next); setLotIdFilter('') }}>Effacer les filtres</button></div></td></tr>}</tbody>
                 </table></div>
@@ -789,72 +779,7 @@ export default function ControleDouchage() {
           </section>
         )}
         {viewMode === 'douchage' && tab === 'printing' && (
-          <section className="card douchage-panel douchage-printing-panel">
-            <div className="douchage-history-heading">
-              <div>
-                <h3>Printer management</h3>
-                <p>Configuration des imprimantes, historique des envois réseau et réimpression.</p>
-              </div>
-              <span className="douchage-print-mode">Réseau local</span>
-            </div>
-            <div className="douchage-actions" role="group" aria-label="Sections de gestion des imprimantes">
-              <button type="button" className={`btn ${printerView === 'management' ? 'btn-primary' : 'btn-outline'}`}
-                disabled={busy} aria-pressed={printerView === 'management'} onClick={() => setPrinterView('management')}>Gestion des imprimantes</button>
-              <button type="button" className={`btn ${printerView === 'history' ? 'btn-primary' : 'btn-outline'}`}
-                disabled={busy} aria-pressed={printerView === 'history'} onClick={() => setPrinterView('history')}>Historique des impressions</button>
-            </div>
-            {printerView === 'management' ? (
-              <div className="douchage-printer-grid">
-                {printers.map(printer => (
-                  <article key={printer.code} className="douchage-printer-card">
-                    <header>
-                      <div>
-                        <span className="douchage-printer-model">{printer.model === 'ZEBRA_ZD421' ? 'Zebra ZD 421' : 'Kyocera 1060'}</span>
-                        <h4>{printer.name}</h4>
-                      </div>
-                      <span className={`douchage-printer-status ${printer.enabled && printer.ipAddress ? 'ready' : 'off'}`}>
-                        {printer.enabled && printer.ipAddress ? 'PRÊTE' : 'NON CONFIGURÉE'}
-                      </span>
-                    </header>
-                    <label>Adresse IP
-                      <input className="form-input" value={printer.ipAddress || ''} inputMode="numeric"
-                        placeholder="192.168.1.100" maxLength={15}
-                        onChange={event => setPrinters(previous => previous.map(row =>
-                          row.code === printer.code ? { ...row, ipAddress: event.target.value } : row))} />
-                    </label>
-                    <label>Nom affiché
-                      <input className="form-input" value={printer.name} maxLength={100}
-                        onChange={event => setPrinters(previous => previous.map(row =>
-                          row.code === printer.code ? { ...row, name: event.target.value } : row))} />
-                    </label>
-                    <div className="douchage-printer-options">
-                      <label><input type="checkbox" checked={printer.enabled}
-                        onChange={event => setPrinters(previous => previous.map(row =>
-                          row.code === printer.code ? { ...row, enabled: event.target.checked } : row))} />
-                        Imprimante activée
-                      </label>
-                      <label><input type="radio" name="default-printer" checked={printer.defaultPrinter}
-                        onChange={() => setPrinters(previous => previous.map(row => ({
-                          ...row, defaultPrinter: row.code === printer.code,
-                        })))} />
-                        Par défaut
-                      </label>
-                    </div>
-                    <footer>
-                      <button type="button" className="btn btn-primary" disabled={busy || !administrator}
-                        onClick={() => savePrinter(printer)}>Enregistrer</button>
-                      <button type="button" className="btn btn-outline"
-                        disabled={busy || !printer.enabled || !printer.ipAddress}
-                        onClick={() => testPrinter(printer.id)}>Tester l'imprimante</button>
-                    </footer>
-                  </article>
-                ))}
-                {!printers.length && <p role="status">Chargement des imprimantes…</p>}
-              </div>
-            ) : (
-              <DouchagePrintHistory canWrite={canWrite} user={user} onPrintingChange={setBusy} />
-            )}
-          </section>
+          <DouchagePrintHistory canWrite={canWrite} user={user} onPrintingChange={setBusy} />
         )}
       </div>
       {showScannedPieces && lot && <DouchageScannedPieces lot={lot} onClose={() => setShowScannedPieces(false)} />}
@@ -891,7 +816,7 @@ export default function ControleDouchage() {
       {showGuide && <DouchageGuide onClose={() => setShowGuide(false)} />}
       {validation && <DouchageValidation validation={validation} onClose={() => resetDouchageView()}
         onNext={tab === 'scan' && canWrite ? () => resetDouchageView({ openPreparation: true }) : undefined}
-        onDirectPrint={tab === 'scan' && canWrite ? directPrintLot : undefined} />}
+        onPrintPdf={printPdfLot} />}
       {nokAlert && <DouchageNokAlert alert={nokAlert} onAcknowledge={() => {
         setNokAlert(null)
         setScan('')
@@ -905,6 +830,17 @@ export default function ControleDouchage() {
         onConfirm={markLotIncomplete} onCancel={() => resetDouchageView({ clearLot: false })} />}
       {resumeLotAlert && <DouchageResumeLotAlert lot={resumeLotAlert} busy={busy}
         onContinue={continueResumeLot} onCancel={() => resetDouchageView({ clearLot: false })} />}
+      {incompleteLabelLotId && <div className="douchage-incomplete-label-prompt" role="status">
+        <span>Lot #{incompleteLabelLotId} incomplet · étiquette A5 disponible</span>
+        <button type="button" className="btn btn-primary" onClick={() => printPdfLot(incompleteLabelLotId)}>Imprimer A5</button>
+        <button type="button" className="btn btn-outline" onClick={() => setIncompleteLabelLotId(null)}>Fermer</button>
+      </div>}
+      {historyPrintLotId && <DouchageHistoryPrintDialog lotId={historyPrintLotId}
+        onClose={() => setHistoryPrintLotId(null)} onSent={network => {
+          if (network) douchageApi.sentPrintLots([historyPrintLotId]).then(rows => {
+            if (rows.includes(historyPrintLotId)) setLatestLotPrints(previous => ({ ...previous, [historyPrintLotId]: true }))
+          }).catch(error => setError(errorMessage(error)))
+        }} />}
     </div>
   )
 }

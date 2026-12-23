@@ -14,6 +14,9 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.multipart.MultipartFile;
 import java.io.*;
 import java.time.LocalDate;
@@ -224,6 +227,11 @@ public class DouchageController {
         return ApiResponse.ok(printHistory.latestForLots(lotIds));
     }
 
+    @GetMapping("/impressions/lots-envoyes")
+    public ApiResponse<List<Long>> sentPrintLots(@RequestParam List<Long> lotIds) {
+        return ApiResponse.ok(printHistory.sentLotIds(lotIds));
+    }
+
     @PutMapping("/printers/{code}")
     @PreAuthorize("hasAnyRole('ADMIN','SUPERADMIN')")
     public ApiResponse<PrinterConfig> savePrinter(@PathVariable String code,
@@ -242,6 +250,14 @@ public class DouchageController {
                                                    @RequestParam(required = false) Long printerId,
                                                    Authentication authentication) {
         return ApiResponse.ok(printService.printLot(id, printerId, authentication.getName(), isAdmin(authentication)));
+    }
+
+    @GetMapping("/lots/{id}/label.pdf")
+    public ResponseEntity<byte[]> pdfLot(@PathVariable long id, Authentication authentication) {
+        byte[] pdf = printService.pdfLot(id, authentication.getName(), isAdmin(authentication));
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=etiquette_douchage_" + id + ".pdf")
+                .body(pdf);
     }
 
     private boolean isAdmin(Authentication authentication) {

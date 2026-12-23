@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 
-export default function DouchageValidation({ validation, onClose, onNext, onDirectPrint }) {
+export default function DouchageValidation({ validation, onClose, onNext, onPrintPdf }) {
   const dialog = useRef(null)
   const { lot, dateValidation } = validation
   const date = new Intl.DateTimeFormat('fr-FR', {
@@ -37,9 +37,8 @@ export default function DouchageValidation({ validation, onClose, onNext, onDire
         <p>Contrôle de douchage : référence des pièces conforme à la GALIA du contenant.</p>
       </section>
       <footer className="douchage-no-print">
-        <p>Impression A5 (148 × 210 mm). Collez cette validation sur le carton correspondant.</p>
-        <button type="button" onClick={() => window.print()}>Imprimer l'étiquette A5</button>
-        {onDirectPrint && <button type="button" onClick={() => onDirectPrint(lot.id)}>Impression directe réseau</button>}
+        <p>Impression A5 paysage (210 × 148 mm). Collez cette validation sur le carton correspondant.</p>
+        <button type="button" onClick={() => onPrintPdf?.(lot.id)}>Imprimer A5</button>
         {onNext && <button type="button" onClick={onNext}>Préparer le lot suivant</button>}
         <button type="button" onClick={onClose}>Fermer</button>
       </footer>

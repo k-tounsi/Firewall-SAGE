@@ -347,7 +347,16 @@ public class DouchageService {
     }
 
     public ValidationLot validationForPrint(long id, String operator, boolean administrator) {
-        return validateLot(id, operator, administrator, true);
+        String status = repo.status(id);
+        if (!"INCOMPLET".equals(status)) return validateLot(id, operator, administrator, true);
+        Lot lot = lockExistingLot(id);
+        if (!"INCOMPLET".equals(repo.status(id)))
+            throw new IllegalArgumentException("Le statut du lot a changé. Rechargez la page avant d’imprimer.");
+        if (!administrator && !lot.operateur().equals(operator))
+            throw new AccessDeniedException("Ce lot appartient à un autre opérateur.");
+        if (lot.projet() == null || lot.projet().isBlank())
+            throw new IllegalArgumentException("Ce lot n’a pas de préparation valide.");
+        return new ValidationLot(view(lot), java.time.LocalDateTime.now());
     }
 
     private ValidationLot validateLot(long id, String operator, boolean administrator, boolean forPrint) {

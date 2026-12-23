@@ -9,6 +9,7 @@ import { useAuth } from '../contexts/AuthContext.jsx'
 import Pagination from '../components/Pagination.jsx'
 import DouchageGuide, { DouchageSteps } from '../components/DouchageGuide.jsx'
 import InventoryPdaAlert from '../components/InventoryPdaAlert.jsx'
+import DouchageHistoryPrintDialog from '../components/DouchageHistoryPrintDialog.jsx'
 import * as XLSX from 'xlsx'
 import './ControleDouchage.css'
 import './InventaireEcoPacks.css'
@@ -110,6 +111,7 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
   const [references, setReferences] = useState([])
   const [scanAlert, setScanAlert] = useState(null)
   const [lotAlert, setLotAlert] = useState(null)
+  const [printLotId, setPrintLotId] = useState(null)
   const [resetNotice, setResetNotice] = useState('')
   const [historyView, setHistoryView] = useState('lot')
   const [historyLots, setHistoryLots] = useState([])
@@ -609,16 +611,22 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
     })
   }
 
-  async function printInventoryLabel() {
-    if (!detail?.lot?.id) return
+  function printInventoryLabel(lotId) {
+    if (lotId) setPrintLotId(lotId)
+  }
+
+  function saveInventoryLabelPdf(lotId) {
+    if (!lotId) return
     run(async () => {
-      const resultPrint = await api.print(detail.lot.id)
-      setLotAlert({
-        kind: 'print',
-        lotId: detail.lot.id,
-        pn: detail.lot.pn,
-        message: resultPrint.message || 'Étiquette inventaire envoyée à l’imprimante.',
-      })
+      const pdf = await api.labelPdf(lotId)
+      const url = URL.createObjectURL(pdf)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `etiquette_inventaire_${lotId}.pdf`
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 60000)
     })
   }
 
@@ -852,12 +860,14 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
                 <button type="button" className="inventory-pda-primary" disabled={busy}
                   onClick={() => changeStatus(true)}>Reprendre le lot</button>
               )}
-              {detail.lot.status === 'TERMINE' && (
+              {['TERMINE', 'INCOMPLET'].includes(detail.lot.status) && (
                 <>
-                  {canWrite && detail.lot.pn && detail.lot.serialCode && <button type="button" className="inventory-pda-secondary"
+                  {canWrite && detail.lot.status === 'TERMINE' && detail.lot.pn && detail.lot.serialCode && <button type="button" className="inventory-pda-secondary"
                     onClick={() => recheck(detail.lot)}>Revérifier cet EcoPack</button>}
                   <button type="button" className="inventory-pda-primary" disabled={busy}
-                    onClick={printInventoryLabel}>Imprimer l’étiquette</button>
+                    onClick={() => printInventoryLabel(detail.lot.id)}>Imprimer A5</button>
+                  <button type="button" className="inventory-pda-secondary" disabled={busy}
+                    onClick={() => saveInventoryLabelPdf(detail.lot.id)}>Save étiquette PDF</button>
                 </>
               )}
               {canWrite && canPrepareAnother && <button type="button" className="inventory-pda-primary" disabled={busy}
@@ -974,6 +984,14 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
         window.setTimeout(() => input.current?.focus(), 0)
       }} />}
       {lotAlert && <InventoryPdaAlert alert={lotAlert} onAcknowledge={() => setLotAlert(null)} />}
+      {printLotId && <DouchageHistoryPrintDialog kind="inventory" lotId={printLotId}
+        onClose={() => setPrintLotId(null)} onSent={network => {
+          const message = network
+            ? `Étiquette du lot #${printLotId} envoyée à l’imprimante réseau.`
+            : `Étiquette A5 du lot #${printLotId} ouverte pour la boîte d’impression du PC.`
+          setResetNotice(message)
+          if (pda) setLotAlert({ kind: 'print', lotId: printLotId, pn: detail?.lot?.pn || '', message })
+        }} />}
       {showPieces && detail && <InventoryScannedPieces lot={detail.lot} onClose={() => setShowPieces(false)} />}
     </div>
   )
@@ -1045,6 +1063,10 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
               <td>#{lot.id}</td><td>{lot.pn || 'En attente'}</td><td>{lot.serialCode || `SINV${lot.id}`}</td>
               <td><div className="inventory-mini-progress"><strong>{lot.progress} / {lot.quantity}</strong><span><i style={{ width: `${lot.quantity ? Math.min(100, lot.progress / lot.quantity * 100) : 0}%` }} /></span></div></td><td><StatusBadge status={lot.status} /></td><td>{lot.operator}</td><td>{date(lot.createdAt)}</td>
               <td><button type="button" className="btn btn-outline" onClick={() => open(lot.id)}>Ouvrir</button>
+                {['TERMINE', 'INCOMPLET'].includes(lot.status) && (administrator || lot.operator === user?.matricule) && <>
+                  <button type="button" className="btn btn-outline" disabled={busy} onClick={() => printInventoryLabel(lot.id)}>Imprimer A5</button>
+                  <button type="button" className="btn btn-outline" disabled={busy} onClick={() => saveInventoryLabelPdf(lot.id)}>PDF</button>
+                </>}
                 {canWrite && lot.status === 'TERMINE' && lot.pn && lot.serialCode && <button type="button" className="btn btn-outline" onClick={() => recheck(lot)}>Revérifier</button>}</td>
             </tr>)}
             {!filteredHistoryLots.length && <tr><td colSpan={8}>Aucun lot d’inventaire pour ces filtres.</td></tr>}</tbody>
@@ -1234,8 +1256,10 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
                 && detail.lot.status === 'EN_COURS' && detail.lot.progress > 0 &&
                 <button type="button" className="btn btn-primary" disabled={busy}
                   onClick={finishRafale}>Clôturer · {detail.lot.progress} pièces</button>}
-              {detail.lot.status === 'TERMINE' && <button type="button" className="btn btn-primary" disabled={busy}
-                onClick={printInventoryLabel}>Imprimer l’étiquette</button>}
+              {['TERMINE', 'INCOMPLET'].includes(detail.lot.status) && <button type="button" className="btn btn-primary" disabled={busy}
+                onClick={() => printInventoryLabel(detail.lot.id)}>Imprimer A5</button>}
+              {['TERMINE', 'INCOMPLET'].includes(detail.lot.status) && <button type="button" className="btn btn-outline" disabled={busy}
+                onClick={() => saveInventoryLabelPdf(detail.lot.id)}>Save étiquette PDF</button>}
               {canWrite && owner && detail.lot.status !== 'TERMINE' && <button type="button" className="btn btn-outline" disabled={busy}
                 onClick={() => changeStatus(detail.lot.status === 'INCOMPLET')}>
                 {detail.lot.status === 'INCOMPLET' ? 'Reprendre le lot' : detail.lot.progress === 0 ? 'Annuler la préparation' : 'Mettre en incomplet'}

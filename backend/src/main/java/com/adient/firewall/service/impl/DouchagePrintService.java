@@ -69,6 +69,11 @@ public class DouchagePrintService {
                 printer.name(), lot.id());
     }
 
+    public byte[] pdfLot(long lotId, String operator, boolean administrator) {
+        ValidationLot validation = douchageService.validationForPrint(lotId, operator, administrator);
+        return pdfLabel(validation.lot(), validation.dateValidation());
+    }
+
     private void validatePrinter(PrinterConfig printer) {
         if (!printer.enabled()) throw new IllegalArgumentException("Cette imprimante est désactivée.");
         if (!isIpv4(printer.ipAddress())) throw new IllegalArgumentException("Adresse IP IPv4 invalide.");
@@ -152,30 +157,12 @@ public class DouchagePrintService {
                     lot.numeroContenant() == null ? lot.pnGalia() : lot.numeroContenant()))
                     .getBytes(StandardCharsets.UTF_8);
         }
-        String date = dateValidation.format(DateTimeFormatter.ofPattern("dd/MM/uuuu HH:mm"));
-        String contenant = lot.numeroContenant() == null ? "ANCIEN LOT SANS S/M" : lot.numeroContenant();
-        return ("""
-                ^XA
-                ^PW812^LL1218^LH0,0^CI28
-                ^FO40,50^A0N,40,40^FDCONTENU DU CONTENANT CONFORME^FS
-                ^FO40,140^A0N,38,38^FDPN: %s^FS
-                ^FO40,210^A0N,34,34^FDN LOT: #%d^FS
-                ^FO40,270^A0N,34,34^FDCONTENANT: %s^FS
-                ^FO40,330^A0N,30,30^FD%s / %s / %s^FS
-                ^FO40,390^A0N,34,34^FDPIECES OK: %d / %d^FS
-                ^FO40,450^A0N,30,30^FDOPERATEUR: %s^FS
-                ^FO40,510^A0N,30,30^FDFIN: %s^FS
-                ^FO40,620^BY3^BCN,160,Y,N,N^FD%s^FS
-                ^XZ
-                """.formatted(labelPn(lot.pnGalia()), lot.id(), contenant,
-                        lot.projet(), lot.ligne().isBlank() ? "Sans ligne" : lot.ligne(),
-                        lot.version().isBlank() ? "Sans version" : lot.version(),
-                        lot.avancement(), lot.quantite(), lot.operateur(), date,
-                        lot.numeroContenant() == null ? lot.pnGalia() : lot.numeroContenant()))
-                .getBytes(StandardCharsets.UTF_8);
+        return ContainerLabelRenderer.zpl(label(lot, dateValidation));
     }
 
     private byte[] pdfLabel(LotView lot, LocalDateTime dateValidation) {
+        if (!DouchageRules.isExcelImport(lot.operateur()))
+            return ContainerLabelRenderer.pdf(label(lot, dateValidation));
         try (ByteArrayOutputStream output = new ByteArrayOutputStream()) {
             Document document = new Document(new Rectangle(420, 595), 28, 28, 28, 28);
             PdfWriter.getInstance(document, output);
@@ -208,5 +195,22 @@ public class DouchagePrintService {
 
     private String labelPn(String pn) {
         return pn.startsWith("P") || pn.startsWith("p") ? pn.substring(1) : pn;
+    }
+
+    private ContainerLabelRenderer.Label label(LotView lot, LocalDateTime dateValidation) {
+        String contenant = lot.numeroContenant() == null ? "ANCIEN LOT SANS S/M" : lot.numeroContenant();
+        return new ContainerLabelRenderer.Label(
+                "CONTENU DU CONTENANT\n" + ("INCOMPLET".equals(repo.status(lot.id())) ? "INCOMPLET" : "CONFORME"),
+                "PN GALIA : " + labelPn(lot.pnGalia()),
+                "Lot de douchage : #" + lot.id(),
+                "N° contenant (S/M) : " + contenant,
+                "Projet / Ligne / Version : " + lot.projet() + " / "
+                        + (lot.ligne().isBlank() ? "Sans ligne" : lot.ligne()) + " / "
+                        + (lot.version().isBlank() ? "Sans version" : lot.version()),
+                "Pièces OK uniques : " + lot.avancement() + " / " + lot.quantite(),
+                "Opérateur : " + lot.operateur(),
+                "Fin du contrôle : " + ("INCOMPLET".equals(repo.status(lot.id())) ? "non terminé"
+                        : dateValidation.format(DateTimeFormatter.ofPattern("dd/MM/uuuu HH:mm:ss"))),
+                lot.numeroContenant() == null ? lot.pnGalia() : lot.numeroContenant());
     }
 }

@@ -53,9 +53,13 @@ export const douchageApi = {
   latestPrints: lotIds => http.get('/douchage/impressions/derniers', {
     params: { lotIds: lotIds.join(',') },
   }).then(unwrap),
+  sentPrintLots: lotIds => http.get('/douchage/impressions/lots-envoyes', {
+    params: { lotIds: lotIds.join(',') },
+  }).then(unwrap),
   savePrinter: printer => http.put(`/douchage/printers/${encodeURIComponent(printer.code)}`, printer).then(unwrap),
   testPrinter: printerId => http.post(`/douchage/printers/${printerId}/test`).then(unwrap),
   printLot: (lotId, printerId) => http.post(`/douchage/lots/${lotId}/print`, null, {
     params: printerId ? { printerId } : undefined,
   }).then(unwrap),
+  labelPdf: lotId => http.get(`/douchage/lots/${lotId}/label.pdf`, { responseType: 'blob' }).then(response => response.data),
 }

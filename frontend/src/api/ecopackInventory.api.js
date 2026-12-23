@@ -14,6 +14,7 @@ export const ecoPackInventoryApi = {
   print: (id, printerId) => http.post(`${base}/${id}/print`, null, {
     params: printerId ? { printerId } : undefined,
   }).then(unwrap),
+  labelPdf: id => http.get(`${base}/${id}/label.pdf`, { responseType: 'blob' }).then(response => response.data),
   clearScans: id => http.delete(`${base}/${id}/scans`).then(unwrap),
   clearAll: () => http.delete(`${base}/all`).then(unwrap),
   scan: (id, label, confirmDuplicate = false) =>

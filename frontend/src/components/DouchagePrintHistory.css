@@ -1,12 +1,53 @@
 .douchage-print-history .douchage-print-explanation { padding: 12px; background: #eff6ff; color: #1e40af; border-radius: 8px; }
 .douchage-print-history .douchage-print-destination { display: grid; gap: 8px; max-width: 480px; margin: 18px 0; }
 .douchage-print-history td { vertical-align: top; }
-.douchage-print-history .data-table { table-layout: fixed; min-width: 800px; }
+.douchage-print-history .data-table { table-layout: fixed; width: 100%; min-width: 1120px; }
 .douchage-print-history .data-table th { white-space: normal; }
-.douchage-print-history .data-table th:last-child { width: 180px; }
+.douchage-print-history .print-col-date { width: 13%; }
+.douchage-print-history .print-col-lot { width: 15%; }
+.douchage-print-history .print-col-pn { width: 13%; }
+.douchage-print-history .print-col-operator { width: 12%; }
+.douchage-print-history .print-col-last { width: 25%; }
+.douchage-print-history .print-col-actions { width: 22%; }
+.douchage-print-history .data-table th, .douchage-print-history .data-table td { white-space: normal; overflow-wrap: anywhere; }
+.douchage-print-history .douchage-print-empty { display: block; max-width: 100%; line-height: 1.4; }
+.douchage-print-history .douchage-print-actions-cell { min-width: 0; }
+.douchage-print-history .douchage-print-actions-cell details { max-width: 100%; }
+.douchage-print-history .douchage-print-actions-cell summary { white-space: normal; }
 .douchage-print-history .douchage-print-ip { overflow-wrap: anywhere; }
 .douchage-print-history summary { cursor: pointer; font-weight: 700; padding: 10px 0; }
 .douchage-print-history dl { min-width: 0; }
 .douchage-print-history dt { font-weight: 700; margin-top: 8px; }
 .douchage-print-history dd { margin: 3px 0 8px; overflow-wrap: anywhere; }
 .douchage-print-history td .btn { margin-top: 8px; }
+.douchage-print-history { border: 1px solid #d9e5e0; border-radius: 18px; box-shadow: 0 10px 30px #123d2912; }
+.douchage-print-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 18px 22px; margin: -4px -4px 18px; border-radius: 14px; background: linear-gradient(120deg, #123e2b, #24764d); color: white; }
+.douchage-print-heading span { font-size: 12px; text-transform: uppercase; letter-spacing: .12em; opacity: .8; }
+.douchage-print-heading h3 { margin: 5px 0 0; color: white; }
+.douchage-print-heading strong { padding: 9px 13px; border: 1px solid #ffffff77; border-radius: 20px; white-space: nowrap; }
+.douchage-print-history .table-wrapper { border: 1px solid #dae5df; border-radius: 12px; overflow-x: auto; }
+.douchage-print-history .data-table thead { background: #eaf4ed; }
+.douchage-print-history .data-table tbody tr:nth-child(even) { background: #f8fbf9; }
+.douchage-reprint-dialog::backdrop { background: #27302fb0; backdrop-filter: blur(3px); }
+.douchage-reprint-dialog { box-sizing: border-box; width: min(calc(100% - 40px), 670px); max-height: calc(100dvh - 40px); margin: auto; overflow-y: auto; padding: clamp(20px, 4vw, 34px); border: 1px solid #e4e7e6; border-radius: 20px; background: #fff; color: #111d24; box-shadow: 0 24px 65px #111a1d55; }
+.douchage-reprint-header { display: flex; align-items: center; gap: 16px; margin-bottom: 24px; }
+.douchage-reprint-icon { display: grid; place-items: center; flex: 0 0 48px; height: 48px; border-radius: 12px; background: #dff0e4; color: #087a36; }
+.douchage-reprint-header h3 { margin: 0; padding-left: 16px; border-left: 1px solid #c9d2ce; font-size: clamp(24px, 3vw, 30px); line-height: 1.15; }
+.douchage-reprint-lot { padding: 7px 12px; border: 1px solid #087a36; border-radius: 9px; background: #f1f8f3; color: #155f34; white-space: nowrap; font-size: 18px; }
+.douchage-reprint-close { margin-left: auto; padding: 0 4px; border: 0; background: transparent; color: #566168; font-size: 34px; line-height: 1; cursor: pointer; }
+.douchage-reprint-format { display: flex; align-items: center; gap: 15px; padding: 15px 20px; border-radius: 11px; background: #e4f3e8; font-size: 18px; }
+.douchage-reprint-format svg { flex: 0 0 auto; color: #087a36; }
+.douchage-reprint-field { display: grid; gap: 11px; margin-top: 22px; }
+.douchage-reprint-field > label { font-size: 20px; font-weight: 750; }
+.douchage-reprint-select { position: relative; display: flex; align-items: center; }
+.douchage-reprint-select > svg { position: absolute; left: 15px; z-index: 1; color: #164e38; pointer-events: none; }
+.douchage-reprint-select select { width: 100%; min-height: 48px; padding-left: 55px; border: 1px solid #8f9b9a; border-radius: 9px; background: white; color: #16242a; font-size: 16px; }
+.douchage-reprint-field > input { min-height: 48px; border-radius: 9px; font-size: 16px; }
+.douchage-reprint-hint { margin: 20px 0 0; padding: 14px 17px; border-radius: 11px; background: #f0f2f3; color: #626b70; font-size: 15px; line-height: 1.5; }
+.douchage-reprint-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 28px; padding-top: 20px; border-top: 1px solid #cfd5d4; }
+.douchage-reprint-actions .btn { min-height: 46px; min-width: 110px; padding: 9px 20px; border-radius: 9px; font-size: 17px; font-weight: 700; }
+.douchage-reprint-actions .btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 10px; background: #087a36; border-color: #087a36; color: white; }
+.douchage-reprint-actions .btn-primary:hover { background: #056329; }
+.douchage-reprint-actions .btn-outline { background: white; border: 1px solid #98a2a3; color: #172329; }
+@media (max-width: 580px) { .douchage-reprint-header { flex-wrap: wrap; gap: 10px; } .douchage-reprint-header h3 { font-size: 22px; } .douchage-reprint-lot { order: 3; margin-left: 58px; } .douchage-reprint-close { margin-left: auto; } .douchage-reprint-format { font-size: 16px; } }
+@media (max-width: 650px) { .douchage-print-heading { align-items: flex-start; flex-direction: column; } }

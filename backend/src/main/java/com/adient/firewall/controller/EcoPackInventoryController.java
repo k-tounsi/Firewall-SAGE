@@ -10,6 +10,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -112,7 +114,21 @@ public class EcoPackInventoryController {
             @PathVariable long id,
             @RequestParam(required=false) Long printerId,
             Authentication auth) {
-        return ApiResponse.ok(printService.printInventoryLot(id, printerId, auth.getName()));
+        return ApiResponse.ok(printService.printInventoryLot(id, printerId, auth.getName(), isAdmin(auth)));
+    }
+
+    @GetMapping("/{id}/label.pdf")
+    public ResponseEntity<byte[]> downloadLabel(@PathVariable long id, Authentication auth) {
+        byte[] pdf = printService.pdfInventoryLot(id, auth.getName(), isAdmin(auth));
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=etiquette_inventaire_" + id + ".pdf")
+                .body(pdf);
+    }
+
+    private boolean isAdmin(Authentication auth) {
+        return auth.getAuthorities().stream().anyMatch(role ->
+                "ROLE_ADMIN".equals(role.getAuthority()) || "ROLE_SUPERADMIN".equals(role.getAuthority()));
     }
 
     @DeleteMapping("/{id}/scans")

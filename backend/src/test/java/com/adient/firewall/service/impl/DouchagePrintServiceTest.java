@@ -26,6 +26,26 @@ class DouchagePrintServiceTest {
             new LotView(7, 1, "P112584523R02", 22, 22, "operator", "AUDI", "S35", "R02", "S123"),
             LocalDateTime.of(2026, 12, 1, 17, 0));
 
+    @Test
+    void incompletePdfUsesIncompleteTitleAndUnfinishedDate() throws Exception {
+        var incomplete = new ValidationLot(
+                new LotView(7, 1, "P112584523R02", 22, 3, "operator", "AUDI", "S35", "R02", "S123"),
+                LocalDateTime.of(2026, 12, 1, 17, 0));
+        when(service.validationForPrint(7, "operator", false)).thenReturn(incomplete);
+        when(repo.status(7)).thenReturn("INCOMPLET");
+        var reader = new PdfReader(printing.pdfLot(7, "operator", false));
+        try {
+            String text = new PdfTextExtractor(reader).getTextFromPage(1);
+            assertEquals(595, reader.getPageSize(1).getWidth(), 1);
+            assertEquals(420, reader.getPageSize(1).getHeight(), 1);
+            assertTrue(text.contains("INCOMPLET"));
+            assertTrue(text.contains("Pièces OK uniques :"));
+            assertTrue(text.contains("3 / 22"));
+            assertTrue(text.contains("Fin du contrôle : non terminé"));
+            assertFalse(text.contains("CONFORME"));
+        } finally { reader.close(); }
+    }
+
     private PrinterConfig setup(int port) {
         var printer = new PrinterConfig(2, "ZEBRA_ZD421", "Zebra", "ZEBRA_ZD421", "127.0.0.1", port, true, true);
         when(service.validationForPrint(7, "admin", true)).thenReturn(validation);
@@ -89,13 +109,17 @@ class DouchagePrintServiceTest {
                 String payload;
                 if (model.equals("ZEBRA_ZD421")) {
                     payload = new String(bytes, StandardCharsets.UTF_8);
-                    assertTrue(payload.contains("^FDPN: 112584523R02^FS"));
+                    assertTrue(payload.contains("^FDPN GALIA : 112584523R02^FS"));
                     assertTrue(payload.contains("^FDS123^FS"));
+                    assertTrue(payload.contains("CONTENU DU CONTENANT CONFORME"));
+                    assertFalse(payload.contains("SIMULATION"));
                 } else {
                     var pdf = new PdfReader(bytes);
                     try { payload = new PdfTextExtractor(pdf).getTextFromPage(1); }
                     finally { pdf.close(); }
                     assertTrue(payload.contains("PN GALIA : 112584523R02"));
+                    assertTrue(payload.contains("CONTENU DU CONTENANT"));
+                    assertFalse(payload.contains("SIMULATION"));
                 }
                 assertFalse(payload.contains("P112584523R02"));
             }
@@ -120,7 +144,7 @@ class DouchagePrintServiceTest {
             assertTrue(printing.printLot(7, null, "admin", true).success());
             assertTrue(printing.printLot(7, null, "admin", true).success());
             String payloads = received.get(5, TimeUnit.SECONDS);
-            assertTrue(payloads.contains("OPERATEUR: operator"));
+            assertTrue(payloads.contains("Opérateur : operator"));
             assertTrue(payloads.contains("S123"));
             var order = inOrder(history);
             order.verify(history).begin(eq(validation), any(), eq("admin"));
