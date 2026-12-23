@@ -49,7 +49,12 @@ export default function DouchageHistoryPrintDialog({ lotId, kind = 'douchage', o
           ? await ecoPackInventoryApi.labelPdf(lotId)
           : await douchageApi.labelPdf(lotId)
         const url = URL.createObjectURL(pdf)
-        preview.addEventListener('load', () => { try { preview.focus(); preview.print() } catch { /* Le PDF reste ouvert pour impression manuelle. */ } }, { once: true })
+        const printLoadedPdf = () => {
+          if (preview.location.href !== url) return
+          preview.removeEventListener('load', printLoadedPdf)
+          try { preview.focus(); preview.print() } catch { /* Le PDF reste ouvert pour impression manuelle. */ }
+        }
+        preview.addEventListener('load', printLoadedPdf)
         preview.location.href = url
         window.setTimeout(() => URL.revokeObjectURL(url), 120000)
       } else {

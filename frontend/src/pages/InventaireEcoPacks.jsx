@@ -782,6 +782,15 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
 
   const filteredHistoryScans = historyScans
 
+  const printDialog = printLotId && <DouchageHistoryPrintDialog kind="inventory" lotId={printLotId}
+    onClose={() => setPrintLotId(null)} onSent={network => {
+      const message = network
+        ? `Étiquette du lot #${printLotId} envoyée à l’imprimante réseau.`
+        : `Étiquette A5 du lot #${printLotId} ouverte pour la boîte d’impression du PC.`
+      setResetNotice(message)
+      if (pda) setLotAlert({ kind: 'print', lotId: printLotId, pn: detail?.lot?.pn || '', message })
+    }} />
+
   if (pda) return (
     <div className="inventory-pda-shell">
       <header className="inventory-pda-header inventory-pda-header-new">
@@ -984,20 +993,14 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
         window.setTimeout(() => input.current?.focus(), 0)
       }} />}
       {lotAlert && <InventoryPdaAlert alert={lotAlert} onAcknowledge={() => setLotAlert(null)} />}
-      {printLotId && <DouchageHistoryPrintDialog kind="inventory" lotId={printLotId}
-        onClose={() => setPrintLotId(null)} onSent={network => {
-          const message = network
-            ? `Étiquette du lot #${printLotId} envoyée à l’imprimante réseau.`
-            : `Étiquette A5 du lot #${printLotId} ouverte pour la boîte d’impression du PC.`
-          setResetNotice(message)
-          if (pda) setLotAlert({ kind: 'print', lotId: printLotId, pn: detail?.lot?.pn || '', message })
-        }} />}
+      {printDialog}
       {showPieces && detail && <InventoryScannedPieces lot={detail.lot} onClose={() => setShowPieces(false)} />}
     </div>
   )
 
   if (!pda && section === 'history') return (
     <div className="inventory-desktop">
+      {printDialog}
       <div className="inventory-desktop-content inventory-history-page">
         <InventoryNavigation section={section} />
         <div className="inventory-history-heading">
@@ -1092,6 +1095,7 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
 
   if (!pda && section === 'reporting') return (
     <div className="inventory-desktop">
+      {printDialog}
       <div className="inventory-desktop-content inventory-reporting-page">
         <InventoryNavigation section={section} />
         <div className="inventory-subsection-heading">
@@ -1125,6 +1129,7 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
 
   if (!pda && section === 'admin') return (
     <div className="inventory-desktop">
+      {printDialog}
       <div className="inventory-desktop-content">
         <div className="inventory-subsection-heading">
           <div><h2>Références / Import — Inventaire</h2><p>Références P utilisées pour reconnaître les pièces. L’import reste partagé avec le douchage.</p></div>
@@ -1148,6 +1153,7 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
 
   return (
     <div className={pda ? 'inventory-pda-shell' : 'inventory-desktop'}>
+      {printDialog}
       {pda && <header className="inventory-pda-header">
         <Link className="btn btn-outline" to="/pda">Menu Zebra</Link>
         <strong>Inventaire EcoPack · Zebra</strong>
