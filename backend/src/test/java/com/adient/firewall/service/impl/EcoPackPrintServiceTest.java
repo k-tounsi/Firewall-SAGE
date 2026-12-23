@@ -14,6 +14,24 @@ import static org.mockito.Mockito.*;
 
 class EcoPackPrintServiceTest {
     @Test
+    void legacyCompletedLotShowsLastScanInsteadOfInventedCompletionDate() throws Exception {
+        var inventory = mock(EcoPackInventoryRepository.class);
+        var service = new EcoPackPrintService(mock(DouchageRepository.class), inventory);
+        var lot = new EcoPackInventoryRepository.Inventory(130, 2, "P6878136-AD", "6878136-AD", "5235",
+                "TERMINE", LocalDateTime.now(), 2, true, true, 2, "CONNUE", null, "LDLDL", 0, false, null);
+        when(inventory.find(130)).thenReturn(lot);
+        when(inventory.lastScanDate(130)).thenReturn(LocalDateTime.of(2026, 12, 19, 13, 14, 50));
+
+        var reader = new PdfReader(service.pdfInventoryLot(130, "5235"));
+        try {
+            String text = new PdfTextExtractor(reader).getTextFromPage(1);
+            assertTrue(text.contains("Dernier scan enregistré : 19/12/2026 13:14:50"));
+            assertFalse(text.contains("Fin du contrôle : 19/12/2026"));
+            assertFalse(text.contains("date non enregistrée"));
+        } finally { reader.close(); }
+    }
+
+    @Test
     void downloadsIncompleteA5LabelWithoutMarkingItComplete() throws Exception {
         var printers = mock(DouchageRepository.class);
         var inventory = mock(EcoPackInventoryRepository.class);

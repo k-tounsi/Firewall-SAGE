@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { douchageApi } from '../api/douchage.api.js'
 import { ecoPackInventoryApi } from '../api/ecopackInventory.api.js'
+import { useAuth } from '../contexts/AuthContext.jsx'
 import './DouchagePrintHistory.css'
 
 const errorText = error => error.response?.data?.error || error.message || "L'impression a échoué."
@@ -14,10 +15,14 @@ function PrintIcon({ document = false }) {
 }
 
 export default function DouchageHistoryPrintDialog({ lotId, kind = 'douchage', onClose, onSent }) {
+  const { user } = useAuth()
+  const canConfigure = ['ADMIN', 'SUPERADMIN'].includes(String(user?.role || '').toUpperCase())
   const dialog = useRef(null)
   const [printers, setPrinters] = useState([])
   const [destination, setDestination] = useState(() => sessionStorage.getItem('douchage-print-destination') || 'local')
   const [printerIp, setPrinterIp] = useState(() => sessionStorage.getItem('douchage-print-ip') || '')
+  const [printerName, setPrinterName] = useState('')
+  const [savedNotice, setSavedNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -29,16 +34,46 @@ export default function DouchageHistoryPrintDialog({ lotId, kind = 'douchage', o
 
   useEffect(() => {
     let alive = true
-    douchageApi.printers().then(rows => { if (alive) setPrinters(rows) })
+    douchageApi.printers().then(rows => {
+      if (!alive) return
+      setPrinters(rows)
+      const selected = rows.find(row => String(row.id) === destination)
+      if (selected) {
+        setPrinterIp(selected.ipAddress || '')
+        setPrinterName(selected.name || '')
+      } else if (destination !== 'local') setDestination('local')
+    })
       .catch(failure => { if (alive) setError(errorText(failure)) })
     return () => { alive = false }
   }, [])
 
+  async function saveConfiguration(selected) {
+    if (!canConfigure) throw new Error('Seul un administrateur peut configurer cette imprimante.')
+    const saved = await douchageApi.savePrinter({
+      code: selected.code, model: selected.model,
+      name: printerName.trim(), ipAddress: printerIp.trim(),
+      enabled: true, defaultPrinter: selected.defaultPrinter,
+    })
+    setPrinters(previous => previous.map(row => row.id === saved.id ? saved : row))
+    setPrinterIp(saved.ipAddress)
+    setPrinterName(saved.name)
+    setSavedNotice(`${saved.name} activée sur ${saved.ipAddress}.`)
+    return saved
+  }
+
+  async function saveSelectedPrinter() {
+    const selected = printers.find(row => String(row.id) === destination)
+    if (!selected) return
+    setBusy(true); setError(''); setSavedNotice('')
+    try { await saveConfiguration(selected) }
+    catch (failure) { setError(errorText(failure)) }
+    finally { setBusy(false) }
+  }
+
   async function print() {
     if (busy) return
-    const printer = printers.find(row => String(row.id) === destination && row.enabled
-      && row.ipAddress === printerIp.trim())
-    if (destination !== 'local' && !printer) { setError('Choisissez une imprimante réseau active et vérifiez son adresse IP.'); return }
+    let printer = printers.find(row => String(row.id) === destination)
+    if (destination !== 'local' && !printer) { setError('Choisissez une imprimante réseau.'); return }
     const preview = destination === 'local' ? window.open('', '_blank') : null
     if (destination === 'local' && !preview) { setError('Autorisez la fenêtre d’impression du navigateur.'); return }
     setBusy(true)
@@ -58,6 +93,9 @@ export default function DouchageHistoryPrintDialog({ lotId, kind = 'douchage', o
         preview.location.href = url
         window.setTimeout(() => URL.revokeObjectURL(url), 120000)
       } else {
+        if (!printer.enabled || printer.ipAddress !== printerIp.trim() || printer.name !== printerName.trim()) {
+          printer = await saveConfiguration(printer)
+        }
         if (kind === 'inventory') await ecoPackInventoryApi.print(lotId, printer.id)
         else await douchageApi.printLot(lotId, printer.id)
       }
@@ -83,20 +121,33 @@ export default function DouchageHistoryPrintDialog({ lotId, kind = 'douchage', o
       <div className="douchage-reprint-field"><label htmlFor="douchage-print-destination">Destination</label>
         <div className="douchage-reprint-select"><PrintIcon /><select id="douchage-print-destination" className="form-select" value={destination} disabled={busy} onChange={event => {
           setDestination(event.target.value)
-          setPrinterIp(printers.find(row => String(row.id) === event.target.value)?.ipAddress || '')
+          const selected = printers.find(row => String(row.id) === event.target.value)
+          setPrinterIp(selected?.ipAddress || '')
+          setPrinterName(selected?.name || '')
+          setSavedNotice('')
         }}>
           <option value="local">Imprimante locale du PC · boîte d’impression</option>
-          {printers.filter(printer => printer.enabled && printer.ipAddress).map(printer =>
-            <option key={printer.id} value={printer.id}>{printer.name} · IP {printer.ipAddress}</option>)}
+          {printers.map(printer =>
+            <option key={printer.id} value={printer.id}>{printer.name} · {printer.ipAddress || 'IP à configurer'} · {printer.enabled ? 'Active' : 'Inactive'}</option>)}
         </select></div>
       </div>
-      {destination !== 'local' && <div className="douchage-reprint-field"><label htmlFor="douchage-print-ip">Adresse IP de l’imprimante active</label>
-        <input id="douchage-print-ip" className="form-input" value={printerIp} inputMode="decimal" disabled={busy}
-          onChange={event => setPrinterIp(event.target.value)} />
+      {destination !== 'local' && <div className="douchage-reprint-configuration">
+        <div className="douchage-reprint-field"><label htmlFor="douchage-print-name">Nom de l’imprimante</label>
+          <input id="douchage-print-name" className="form-input" value={printerName} maxLength={100}
+            disabled={busy || !canConfigure} onChange={event => setPrinterName(event.target.value)} />
+        </div>
+        <div className="douchage-reprint-field"><label htmlFor="douchage-print-ip">Adresse IP de l’imprimante</label>
+          <input id="douchage-print-ip" className="form-input" value={printerIp} inputMode="decimal" maxLength={15}
+            disabled={busy || !canConfigure} onChange={event => setPrinterIp(event.target.value)} />
+        </div>
+        {canConfigure && <button type="button" className="btn btn-outline" disabled={busy || !printerName.trim() || !printerIp.trim()}
+          onClick={saveSelectedPrinter}>Enregistrer et activer l’imprimante</button>}
+        {!canConfigure && <p>La configuration nécessite un compte administrateur.</p>}
       </div>}
       <p className="douchage-reprint-hint">{destination === 'local'
         ? 'La boîte d’impression normale du PC s’ouvre avec le PDF A5. Choisissez l’imprimante locale configurée.'
-        : 'L’adresse IP doit correspondre à l’imprimante réseau active sélectionnée. Ce choix est conservé pendant la session.'}</p>
+        : 'Les imprimantes de production, même non configurées, sont affichées ici. Le choix est conservé pendant cette session.'}</p>
+      {savedNotice && <p className="douchage-notice" role="status">{savedNotice}</p>}
       {error && <p className="douchage-error" role="alert">{error}</p>}
       <div className="douchage-reprint-actions">
         <button type="button" className="btn btn-outline" disabled={busy} onClick={onClose}>Annuler</button>

@@ -88,6 +88,17 @@ public class EcoPackPrintService {
 
     private ContainerLabelRenderer.Label label(EcoPackInventoryRepository.Inventory lot) {
         LocalDateTime completedAt = inventoryRepository.completionDate(lot.id());
+        String controlDate;
+        if ("INCOMPLET".equals(lot.status())) {
+            controlDate = "Fin du contrôle : non terminé";
+        } else if (completedAt != null) {
+            controlDate = "Fin du contrôle : " + completedAt.format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss"));
+        } else {
+            LocalDateTime lastScanAt = inventoryRepository.lastScanDate(lot.id());
+            controlDate = lastScanAt == null
+                    ? "Fin du contrôle : date indisponible (ancien lot)"
+                    : "Dernier scan enregistré : " + lastScanAt.format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss"));
+        }
         return new ContainerLabelRenderer.Label(
                 "CONTENU DU CONTENANT\nINVENTAIRE " + ("INCOMPLET".equals(lot.status()) ? "INCOMPLET" : "CONFORME"),
                 "Référence PN : " + labelPn(lot),
@@ -96,9 +107,7 @@ public class EcoPackPrintService {
                 "Mode de comptage : " + lot.mode(),
                 "Pièces OK uniques : " + lot.progress() + " / " + lot.quantity(),
                 "Opérateur : " + lot.operator(),
-                "Fin du contrôle : " + ("INCOMPLET".equals(lot.status()) ? "non terminé"
-                        : completedAt == null ? "date non enregistrée"
-                        : completedAt.format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss"))),
+                controlDate,
                 labelSerial(lot));
     }
 

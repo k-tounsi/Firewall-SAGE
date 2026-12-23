@@ -43,6 +43,11 @@
 .douchage-reprint-select > svg { position: absolute; left: 15px; z-index: 1; color: #164e38; pointer-events: none; }
 .douchage-reprint-select select { width: 100%; min-height: 48px; padding-left: 55px; border: 1px solid #8f9b9a; border-radius: 9px; background: white; color: #16242a; font-size: 16px; }
 .douchage-reprint-field > input { min-height: 48px; border-radius: 9px; font-size: 16px; }
+.douchage-reprint-configuration { display: grid; gap: 12px; margin-top: 14px; padding: 16px; border: 1px solid #d4e4d8; border-radius: 11px; background: #f8fbf9; }
+.douchage-reprint-configuration .douchage-reprint-field { margin-top: 0; }
+.douchage-reprint-configuration .douchage-reprint-field > label { font-size: 16px; }
+.douchage-reprint-configuration > .btn { justify-self: start; }
+.douchage-reprint-configuration > p { margin: 0; color: #65716a; }
 .douchage-reprint-hint { margin: 20px 0 0; padding: 14px 17px; border-radius: 11px; background: #f0f2f3; color: #626b70; font-size: 15px; line-height: 1.5; }
 .douchage-reprint-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 28px; padding-top: 20px; border-top: 1px solid #cfd5d4; }
 .douchage-reprint-actions .btn { min-height: 46px; min-width: 110px; padding: 9px 20px; border-radius: 9px; font-size: 17px; font-weight: 700; }

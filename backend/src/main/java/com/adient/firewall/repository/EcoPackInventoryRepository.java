@@ -267,6 +267,12 @@ public class EcoPackInventoryRepository {
         return date == null ? null : date.toLocalDateTime();
     }
 
+    public LocalDateTime lastScanDate(long id) {
+        Timestamp date = db.queryForObject(
+                "SELECT MAX(SCANNED_AT) FROM SYSTEM.ECOPACK_INVENTORY_SCAN WHERE INVENTORY_ID=?", Timestamp.class, id);
+        return date == null ? null : date.toLocalDateTime();
+    }
+
     public void lock(long id) {
         db.queryForObject("SELECT ID FROM SYSTEM.ECOPACK_INVENTORY WHERE ID=? FOR UPDATE", Long.class, id);
     }
