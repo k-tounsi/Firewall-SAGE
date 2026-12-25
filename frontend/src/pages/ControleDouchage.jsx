@@ -20,6 +20,7 @@ import InventaireEcoPacks from './InventaireEcoPacks.jsx'
 import DouchageReportFilters from '../components/DouchageReportFilters.jsx'
 import { ReportingChart, ReportingDecisions, ReportingOverview, ReportingTrend } from '../components/DouchageReportingCharts.jsx'
 import { changeReportProject } from '../utils/douchageReportReferences.js'
+import * as XLSX from 'xlsx'
 import './ControleDouchage.css'
 
 const errorMessage = error => error.response?.data?.error || error.message || "L'opération a échoué."
@@ -382,6 +383,41 @@ export default function ControleDouchage() {
     })
   }
 
+  async function exportCompleteHistoryExcel() {
+    await action(async () => {
+      const firstPage = await douchageApi.lotHistory({ page: 1 })
+      const lots = [...firstPage.lots]
+      for (let page = 2; page <= firstPage.totalPages; page += 1) {
+        const data = await douchageApi.lotHistory({ page })
+        lots.push(...data.lots)
+      }
+      const rows = lots.map(lot => ({
+        'PN GALIA': lot.pnGalia,
+        'Contenant S/M': lot.numeroContenant || '',
+        'Quantité Q': `Q${lot.quantite}`,
+        'État': lot.status,
+      }))
+      const worksheet = XLSX.utils.json_to_sheet(rows, {
+        header: ['PN GALIA', 'Contenant S/M', 'Quantité Q', 'État'],
+      })
+      worksheet['!cols'] = [
+        { wch: 22 },
+        { wch: 20 },
+        { wch: 16 },
+        { wch: 18 },
+      ]
+      worksheet['!autofilter'] = {
+        ref: XLSX.utils.encode_range({
+          s: { r: 0, c: 0 },
+          e: { r: rows.length, c: 3 },
+        }),
+      }
+      const workbook = XLSX.utils.book_new()
+      XLSX.utils.book_append_sheet(workbook, worksheet, 'Historique douchage')
+      XLSX.writeFile(workbook, 'historique-complet-douchage.xlsx')
+    })
+  }
+
   async function exportPpt() {
     await action(async () => {
       const blob = await douchageApi.exportPpt(reportParams(activeReportFilters))
@@ -563,7 +599,7 @@ export default function ControleDouchage() {
           <section className="card douchage-panel douchage-history-panel">
             <div className="douchage-history-heading">
               <div><span className="douchage-history-eyebrow">TRAÇABILITÉ · AUDI S35</span><h3>Historique de douchage</h3><p>Recherchez un lot ou une pièce et retrouvez son contrôle, son résultat et son opérateur.</p></div>
-              <button type="button" className="btn btn-outline" disabled={busy} onClick={exportExcel}>Exporter Excel</button>
+              <button type="button" className="btn btn-outline" disabled={busy} onClick={exportCompleteHistoryExcel}>Exporter tout l’historique Excel</button>
             </div>
             <div className="douchage-history-toolbar">
               <div className="history-mode-picker">
