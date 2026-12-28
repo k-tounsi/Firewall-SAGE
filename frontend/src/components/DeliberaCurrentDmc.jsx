@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import http, { unwrap } from '../utils/api.js'
-import { dmcProjectLines, shiftDmcRows } from '../utils/deliberaDmc.js'
+import { shiftDmcRows } from '../utils/deliberaDmc.js'
 import { dmcPeriod } from '../utils/dmcProgress.js'
 import { erpApi } from '../api/erp.api.js'
 import '../pages/DmcProgress.css'
@@ -47,12 +47,8 @@ export default function DeliberaCurrentDmc({ scanType }) {
           }
         }))
         if (active) {
-          const lines = dmcProjectLines(selected, reports)
           const rows = reports.flatMap(({ window, production, counts, erpRows, globalCounts }) =>
-            lines.flatMap((line, index) => shiftDmcRows(
-              window, index === 0 ? selected : { ...selected, ligne: line },
-              production, index === 0 ? counts : null, erpRows, globalCounts,
-            )).sort((a, b) => a.hourly - b.hourly))
+            shiftDmcRows(window, selected, production, counts, erpRows, globalCounts))
           setState({ selection, rows, error: reports.some(report => report.error) })
         }
       } finally { pending = false }
