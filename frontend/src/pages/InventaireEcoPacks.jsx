@@ -120,7 +120,7 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
   const [scanHistoryTotal, setScanHistoryTotal] = useState(0)
   const [historyLoading, setHistoryLoading] = useState(false)
   const [historyProjects, setHistoryProjects] = useState([])
-  const [historyFilters, setHistoryFilters] = useState({ search: '', pn: '', project: '', status: '', date: '' })
+  const [historyFilters, setHistoryFilters] = useState({ search: '', project: '', status: '', date: '' })
   const historyProject = historyFilters.project
   const inFlight = useRef(false)
   const attempted = useRef(null)
@@ -764,10 +764,9 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
   const filteredHistoryLots = (Array.isArray(historyLots) ? historyLots : []).filter(lot => {
     const haystack = `${lot.id} ${lot.pn || ''} ${lot.serialCode || ''} SINV${lot.id} ${lot.operator || ''}`.toLowerCase()
     const searchMatch = !historyFilters.search || haystack.includes(historyFilters.search.toLowerCase())
-    const pnMatch = !historyFilters.pn || (lot.pn || '').toLowerCase().includes(historyFilters.pn.toLowerCase())
     const statusMatch = !historyFilters.status || lot.status === historyFilters.status
     const dateMatch = !historyFilters.date || (lot.createdAt || '').slice(0, 10) === historyFilters.date
-    return searchMatch && pnMatch && statusMatch && dateMatch
+    return searchMatch && statusMatch && dateMatch
   })
 
   const filteredHistoryScans = historyScans
@@ -1014,10 +1013,6 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
             <input className="form-input" value={historyFilters.search} placeholder="Lot, P, S, opérateur ou étiquette"
               onChange={event => setHistoryFilters(previous => ({ ...previous, search: event.target.value }))} />
           </label>
-          <label>P
-            <input className="form-input" value={historyFilters.pn} placeholder="P..."
-              onChange={event => setHistoryFilters(previous => ({ ...previous, pn: event.target.value }))} />
-          </label>
           <label>Projet
             <select className="form-select" value={historyProject}
               onChange={event => setHistoryFilters(previous => ({ ...previous, project: event.target.value }))}>
@@ -1038,7 +1033,7 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
             <input type="date" className="form-input" value={historyFilters.date}
               onChange={event => setHistoryFilters(previous => ({ ...previous, date: event.target.value }))} />
           </label>
-          <button type="button" className="btn btn-outline" onClick={() => setHistoryFilters({ search: '', pn: '', project: '', status: '', date: '' })}>Réinitialiser</button>
+          <button type="button" className="btn btn-outline" onClick={() => setHistoryFilters({ search: '', project: '', status: '', date: '' })}>Réinitialiser</button>
         </form>
         {error && <div className="douchage-error" role="alert">{error}</div>}
         {historyLoading && <p role="status">Chargement de l’historique {historyView === 'scan' ? 'des scans' : 'des lots'}…</p>}
