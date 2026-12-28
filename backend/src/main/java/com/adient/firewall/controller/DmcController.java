@@ -34,7 +34,7 @@ public class DmcController {
     }
 
     @GetMapping("/comparison")
-    @PreAuthorize("@permSvc.hasAccess(authentication.details['role'], 'overview', 'read')")
+    @PreAuthorize("@permSvc.hasAccess(authentication.details['role'], 'overview', 'read') || @permSvc.hasAccess(authentication.details['role'], 'delibera', 'read')")
     public ApiResponse<List<Map<String, Object>>> comparison(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         Map<String, Map<String, Object>> byKey = new LinkedHashMap<>();

@@ -1,4 +1,4 @@
-import { comparisonForDmcRow, lineFamilyKey, lineKey, projectKey } from './dmcComparison.js'
+import { comparisonForDmcRow, excludedSk316UnassignedLine, lineFamilyKey, lineKey, projectKey } from './dmcComparison.js'
 
 export function currentDmcRows(rows, scanType, hour) {
   if (!scanType?.projet || !scanType?.ligne || !Array.isArray(rows)) return []
@@ -10,7 +10,7 @@ export function currentDmcRows(rows, scanType, hour) {
   })
 }
 
-export function shiftDmcRows(window, scanType, production, counts, erpRows) {
+export function shiftDmcRows(window, scanType, production, counts, erpRows, globalCounts) {
   const allRows = production?.production || []
   const isP74 = projectKey(scanType.projet) === 'P74'
   const globalLine = isP74 ? lineKey(scanType.ligne) : lineFamilyKey(scanType.ligne)
@@ -27,7 +27,28 @@ export function shiftDmcRows(window, scanType, production, counts, erpRows) {
       target,
       prod: production == null ? null : matches.reduce((sum, item) => sum + Number(item.prod ?? 0), 0),
       delibera,
+      deliberaGlobal: comparisonForDmcRow(row, allRows, globalCounts)?.delibera ?? (globalCounts == null ? null : 0),
       erp: comparisonForDmcRow(row, allRows, erpRows)?.produitConforme ?? (erpRows == null ? null : 0),
     }
   })
+}
+
+export function dmcProjectLines(scanType, reports) {
+  const project = projectKey(scanType.projet)
+  const normalizeLine = project === 'P74' ? lineKey : lineFamilyKey
+  const selected = normalizeLine(scanType.ligne)
+  const lines = new Set([selected])
+  for (const { production, globalCounts, erpRows } of reports) {
+    const candidates = [
+      ...(production?.production || []).map(row => [row.prj, row.lig]),
+      ...(production?.targets || []).map(row => [row.project, row.line]),
+      ...[...(globalCounts || []), ...(erpRows || [])].map(row => [row.projet, row.ligne]),
+    ]
+    for (const [name, line] of candidates) {
+      if (line && projectKey(name) === project && !excludedSk316UnassignedLine(name, line)) {
+        lines.add(normalizeLine(line))
+      }
+    }
+  }
+  return [selected, ...[...lines].filter(line => line !== selected).sort((a, b) => a.localeCompare(b, 'fr'))]
 }

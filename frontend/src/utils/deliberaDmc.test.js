@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { currentDmcRows, shiftDmcRows } from './deliberaDmc.js'
+import { currentDmcRows, dmcProjectLines, shiftDmcRows } from './deliberaDmc.js'
 import { dmcPeriod } from './dmcProgress.js'
 
 test('affiche les lignes DMC du projet et du créneau sélectionnés', () => {
@@ -36,4 +36,21 @@ test('le shift de nuit affiche huit heures, même sans ligne GAMMA', () => {
     [0, 3, null],
     [0, 0, 10],
   ])
+})
+
+test('affiche les grandes lignes du projet et additionne les scans Délibéra de leurs variantes', () => {
+  const selected = { projet: 'SK316_7', ligne: 'RSB50', version: 'V1' }
+  const production = {
+    production: [{ prj: 'VW', lig: 'SP50', hourly: 6, prod: 7, target: 10 }],
+    targets: [{ project: 'VW', line: 'CA' }, { project: 'SKD', line: 'CP' }],
+  }
+  const globalCounts = [
+    { projet: 'SK316_7', ligne: 'RSB50', heure: 6, delibera: 2 },
+    { projet: 'SK316_7', ligne: 'RSB20', heure: 6, delibera: 3 },
+    { projet: 'SK316_7', ligne: 'SA', heure: 6, delibera: 4 },
+    { projet: 'SK316_7', ligne: 'N/', heure: 6, delibera: 1 },
+  ]
+  assert.deepEqual(dmcProjectLines(selected, [{ production, globalCounts }]), ['SP', 'CA', 'SA'])
+  const [row] = shiftDmcRows({ date: '2026-12-31', from: 6, to: 7 }, selected, production, { 6: 2 }, [], globalCounts)
+  assert.deepEqual([row.prod, row.target, row.delibera, row.deliberaGlobal], [7, 10, 2, 5])
 })
