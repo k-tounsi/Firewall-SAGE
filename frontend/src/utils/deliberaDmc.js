@@ -1,4 +1,4 @@
-import { lineFamilyKey, lineKey, projectKey } from './dmcComparison.js'
+import { comparisonForDmcRow, lineFamilyKey, lineKey, projectKey } from './dmcComparison.js'
 
 export function currentDmcRows(rows, scanType, hour) {
   if (!scanType?.projet || !scanType?.ligne || !Array.isArray(rows)) return []
@@ -7,5 +7,25 @@ export function currentDmcRows(rows, scanType, hour) {
   return rows.filter(row => {
     if (projectKey(row.prj) !== project || Number(row.hourly) !== Number(hour)) return false
     return (project === 'P74' ? lineKey(row.lig) : lineFamilyKey(row.lig)) === line
+  })
+}
+
+export function shiftDmcRows(window, scanType, production, counts, erpRows) {
+  const allRows = production?.production || []
+  return Array.from({ length: window.to - window.from }, (_, index) => {
+    const hourly = window.from + index
+    const matches = currentDmcRows(allRows, scanType, hourly)
+    const delibera = counts == null ? null : Number(counts[hourly] ?? 0)
+    const row = { prj: scanType.projet, lig: scanType.ligne, hourly }
+    const target = matches.length ? matches.reduce((sum, item) => sum + Number(item.target ?? 0), 0) : null
+    return {
+      ...row,
+      date: window.date,
+      eq: [...new Set(matches.map(item => item.eq).filter(Boolean))].join(', ') || '—',
+      target,
+      prod: production == null ? null : matches.reduce((sum, item) => sum + Number(item.prod ?? 0), 0),
+      delibera,
+      erp: comparisonForDmcRow(row, allRows, erpRows)?.produitConforme ?? (erpRows == null ? null : 0),
+    }
   })
 }

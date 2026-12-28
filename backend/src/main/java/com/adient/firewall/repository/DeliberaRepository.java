@@ -647,6 +647,18 @@ public class DeliberaRepository {
     }
 
     public List<Map<String, Object>> countScansParHeureGlobal(String date) {
+        return countReturnedScansParHeure("", date, date, date, date);
+    }
+
+    public List<Map<String, Object>> countReturnedScansByType(String date, String projet, String ligne, String version) {
+        return countReturnedScansParHeure(
+            "AND UPPER(TRIM(r.PROJET)) = UPPER(TRIM(?)) " +
+            "AND NVL(UPPER(TRIM(r.LIGNE)), 'SANS LIGNE') = NVL(UPPER(TRIM(?)), 'SANS LIGNE') " +
+            "AND NVL(UPPER(TRIM(r.VERSION)), 'SANS VERSION') = NVL(UPPER(TRIM(?)), 'SANS VERSION') ",
+            date, date, date, date, projet, ligne, version);
+    }
+
+    private List<Map<String, Object>> countReturnedScansParHeure(String typeFilter, Object... params) {
         String sql =
             "SELECT r.PROJET AS PROJET, NVL(TRIM(r.LIGNE),'SANS LIGNE') AS LIGNE, " +
             "EXTRACT(HOUR FROM NVL(r.RETURNED_AT,r.CREATED_AT)) AS HEURE, COUNT(*) AS CNT " +
@@ -656,8 +668,9 @@ public class DeliberaRepository {
             "AND r.CREATED_AT < TO_DATE(?, 'YYYY-MM-DD') + 1) " +
             "OR (r.RETURNED_AT >= TO_DATE(?, 'YYYY-MM-DD') " +
             "AND r.RETURNED_AT < TO_DATE(?, 'YYYY-MM-DD') + 1)) " +
+            typeFilter +
             "GROUP BY r.PROJET, NVL(TRIM(r.LIGNE),'SANS LIGNE'), EXTRACT(HOUR FROM NVL(r.RETURNED_AT,r.CREATED_AT))";
-        return db.queryForList(sql, date, date, date, date);
+        return db.queryForList(sql, params);
     }
 
     // ─── Agrégations historiques (module Statistiques & Rapport) ──────────────

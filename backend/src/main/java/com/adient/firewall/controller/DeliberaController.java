@@ -419,6 +419,18 @@ public class DeliberaController {
                 "nok", toLong(counts.get("NOK")))));
     }
 
+    @GetMapping("/records/hourly-counts")
+    public ApiResponse<Map<Integer, Long>> getHourlyScanCounts(
+            @RequestParam String date, @RequestParam String projet,
+            @RequestParam String ligne, @RequestParam String version) {
+        if (projet.isBlank()) throw new IllegalArgumentException("Projet requis");
+        Map<Integer, Long> counts = new LinkedHashMap<>();
+        for (Map<String, Object> row : repo.countReturnedScansByType(parseDate(date).toString(), projet, ligne, version)) {
+            counts.merge(((Number) row.get("HEURE")).intValue(), toLong(row.get("CNT")), Long::sum);
+        }
+        return ApiResponse.ok(counts);
+    }
+
     @GetMapping("/records/users")
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> listUsers(
             @RequestParam(required = false) String projet) {

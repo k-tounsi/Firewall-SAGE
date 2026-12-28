@@ -1,71 +1,82 @@
 import { useEffect, useState } from 'react'
 import http, { unwrap } from '../utils/api.js'
-import { currentDmcRows } from '../utils/deliberaDmc.js'
-import { comparisonForDmcRow, deliberaErpGap } from '../utils/dmcComparison.js'
+import { shiftDmcRows } from '../utils/deliberaDmc.js'
+import { dmcPeriod } from '../utils/dmcProgress.js'
 import { erpApi } from '../api/erp.api.js'
 import '../pages/DmcProgress.css'
 
-function tunisSlot() {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Africa/Tunis', year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', hourCycle: 'h23',
-  }).formatToParts(new Date()).map(part => [part.type, part.value]))
-  return { date: `${parts.year}-${parts.month}-${parts.day}`, hour: Number(parts.hour) }
-}
+const value = result => result.status === 'fulfilled' ? result.value : null
+const formatCount = count => count == null ? '—' : count.toLocaleString('fr-FR')
+const formatGap = gap => gap > 0 ? `+${formatCount(gap)}` : formatCount(gap)
 
 export default function DeliberaCurrentDmc({ scanType }) {
-  const [state, setState] = useState({ rows: null, allRows: [], scans: null, erp: null, hour: tunisSlot().hour, error: false })
+  const { projet, ligne, version = '' } = scanType || {}
+  const selection = JSON.stringify([projet, ligne, version])
+  const [state, setState] = useState(null)
 
   useEffect(() => {
-    if (!scanType?.projet || !scanType?.ligne) return
+    if (!projet) return
     let active = true
     let pending = false
-    setState({ rows: null, allRows: [], scans: null, erp: null, hour: tunisSlot().hour, error: false })
     async function refresh() {
       if (pending) return
       pending = true
-      const slot = tunisSlot()
+      const now = new Date()
+      const { windows } = dmcPeriod('shift', now, { includeFuture: true })
+      const today = dmcPeriod('today', now).windows[0].date
+      const selected = { projet, ligne: ligne ?? '', version }
       try {
-        const [productionResult, scansResult, erpResult] = await Promise.allSettled([
-          http.get('/dmc/production', { params: { date: slot.date }, timeout: 55000 }).then(unwrap),
-          http.get('/dmc/comparison', { params: { date: slot.date }, timeout: 55000 }).then(unwrap),
-          erpApi.getHourlyQualityProduction(slot.date),
-        ])
-        if (active) {
-          const allRows = productionResult.status === 'fulfilled' && Array.isArray(productionResult.value?.production) ? productionResult.value.production : []
-          setState({ rows: productionResult.status === 'fulfilled' ? currentDmcRows(allRows, scanType, slot.hour) : null,
-            allRows, scans: scansResult.status === 'fulfilled' && Array.isArray(scansResult.value) ? scansResult.value : null,
-            erp: erpResult.status === 'fulfilled' && Array.isArray(erpResult.value?.lignes) ? erpResult.value.lignes : null,
-            hour: slot.hour, error: productionResult.status === 'rejected' || scansResult.status === 'rejected' })
-        }
-      } catch {
-        if (active) setState(previous => ({ ...previous, hour: slot.hour, error: true }))
+        const reports = await Promise.all(windows.map(async window => {
+          const { date } = window
+          if (date > today) {
+            return { rows: shiftDmcRows(window, selected, { production: [] }, {}, []), error: false }
+          }
+          const [production, scans, erp] = await Promise.allSettled([
+            http.get('/dmc/production', { params: { date }, timeout: 55000 }).then(unwrap),
+            http.get('/delibera/records/hourly-counts', { params: { date, ...selected }, timeout: 55000 }).then(unwrap),
+            erpApi.getHourlyQualityProduction(date),
+          ])
+          return {
+            rows: shiftDmcRows(window, selected, value(production), value(scans), value(erp)?.lignes),
+            error: [production, scans, erp].some(result => result.status === 'rejected'),
+          }
+        }))
+        if (active) setState({ selection, rows: reports.flatMap(report => report.rows), error: reports.some(report => report.error) })
       } finally { pending = false }
     }
+
     refresh()
     const timer = window.setInterval(refresh, 10000)
     return () => { active = false; window.clearInterval(timer) }
-  }, [scanType?.projet, scanType?.ligne])
+  }, [projet, ligne, version, selection])
 
-  const hour = state.hour
-  return <section className="delibera-current-dmc" aria-label="Production DMC du créneau actuel">
-    {!scanType?.projet || !scanType?.ligne ? <p className="delibera-current-dmc__message">Choisissez le projet et la ligne pour afficher leur production DMC.</p>
-      : <>
-        {state.error && <p className="delibera-current-dmc__message delibera-current-dmc__message--error">Données DMC ou Délibéra indisponibles. Nouvelle tentative dans 10 secondes.</p>}
-        {state.rows === null ? <p className="delibera-current-dmc__message">Chargement des données DMC…</p>
-          : state.rows.length === 0 ? <p className="delibera-current-dmc__message">Aucune ligne DMC pour ce projet, cette ligne et ce créneau.</p>
-            : <div className="delibera-current-dmc__table-wrap dmc-production-table-wrap"><table className="delibera-current-dmc__table dmc-production-table">
-              <thead><tr><th>Heure</th><th>Projet</th><th>Ligne</th><th>Équipe</th><th>Target</th><th>Scan GAMMA</th><th>Écart</th><th>Scan Délibera</th><th>Délibéra − ERP</th></tr></thead>
-              <tbody>{state.rows.map((row, index) => {
-                const gap = Number(row.prod || 0) - Number(row.target || 0)
-                const scans = comparisonForDmcRow(row, state.allRows, state.scans)
-                const erp = comparisonForDmcRow(row, state.allRows, state.erp)
-                const scanGap = deliberaErpGap(scans, erp)
-                return <tr key={`${row.hourly}-${row.prj}-${row.lig}-${row.eq}-${index}`}>
-                  <td data-label="Heure">{row.hourly}h</td><td data-label="Projet">{row.prj}</td><td data-label="Ligne">{row.lig}</td><td data-label="Équipe">{row.eq}</td><td data-label="Target">{row.target}</td><td data-label="Scan GAMMA" className="dmc-production-value">{row.prod}</td><td data-label="Écart"><span className={`dmc-difference ${gap > 0 ? 'positive' : gap < 0 ? 'negative' : 'neutral'}`}>{gap > 0 ? '+' : ''}{gap}</span></td><td data-label="Scan Délibera">{scans ? Number(scans.delibera || 0).toLocaleString('fr-FR') : '—'}</td><td data-label="Délibéra − ERP" className="dmc-source-gap"><strong>{scanGap === null ? '—' : `${scanGap > 0 ? '+' : ''}${scanGap.toLocaleString('fr-FR')}`}</strong></td>
-                </tr>
-              })}</tbody>
-            </table></div>}
-      </>}
+  if (!projet) return null
+  const report = state?.selection === selection ? state : null
+  return <section className="delibera-current-dmc" aria-label="Production DMC du shift en cours">
+    {!report ? <p className="delibera-current-dmc__message">Chargement des données DMC…</p> : <>
+      {report.error && <p className="delibera-current-dmc__message delibera-current-dmc__message--error">
+        Certaines données sont indisponibles. Nouvelle tentative dans 10 secondes.
+      </p>}
+      <div className="delibera-current-dmc__table-wrap dmc-production-table-wrap">
+        <table className="delibera-current-dmc__table dmc-production-table">
+          <thead><tr><th>Heure</th><th>Projet</th><th>Ligne</th><th>Équipe</th><th>Target</th><th>Scan GAMMA</th><th>Écart</th><th>Scan Délibéra</th><th>Délibéra − ERP</th></tr></thead>
+          <tbody>{report.rows.map(row => {
+            const gap = row.prod == null || row.target == null ? null : row.prod - row.target
+            const scanGap = row.delibera == null || row.erp == null ? null : row.delibera - row.erp
+            return <tr key={`${row.date}-${row.hourly}`}>
+              <td data-label="Heure">{String(row.hourly).padStart(2, '0')}h</td>
+              <td data-label="Projet">{row.prj}</td>
+              <td data-label="Ligne">{row.lig || 'Sans ligne'}</td>
+              <td data-label="Équipe">{row.eq}</td>
+              <td data-label="Target">{formatCount(row.target)}</td>
+              <td data-label="Scan GAMMA" className="dmc-production-value">{formatCount(row.prod)}</td>
+              <td data-label="Écart"><span className={`dmc-difference ${gap > 0 ? 'positive' : gap < 0 ? 'negative' : 'neutral'}`}>{formatGap(gap)}</span></td>
+              <td data-label="Scan Délibéra">{formatCount(row.delibera)}</td>
+              <td data-label="Délibéra − ERP" className="dmc-source-gap"><strong>{formatGap(scanGap)}</strong></td>
+            </tr>
+          })}</tbody>
+        </table>
+      </div>
+    </>}
   </section>
 }

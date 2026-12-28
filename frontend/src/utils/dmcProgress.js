@@ -7,7 +7,7 @@ const tunisDateTime = new Intl.DateTimeFormat('en-CA', {
   hourCycle: 'h23',
 })
 
-export function dmcPeriod(period, now = new Date()) {
+export function dmcPeriod(period, now = new Date(), { includeFuture = false } = {}) {
   const parts = Object.fromEntries(tunisDateTime.formatToParts(now).map(part => [part.type, part.value]))
   const date = `${parts.year}-${parts.month}-${parts.day}`
   const hour = Number(parts.hour)
@@ -16,7 +16,15 @@ export function dmcPeriod(period, now = new Date()) {
   if (period !== 'shift') throw new Error('Période DMC invalide.')
   if (hour >= 6 && hour < 14) return { label: 'Matin (06h–14h)', windows: [{ date, from: 6, to: 14 }] }
   if (hour >= 14 && hour < 22) return { label: 'Après-midi (14h–22h)', windows: [{ date, from: 14, to: 22 }] }
-  if (hour >= 22) return { label: 'Nuit (22h–06h)', windows: [{ date, from: 22, to: 24 }] }
+  if (hour >= 22) {
+    const windows = [{ date, from: 22, to: 24 }]
+    if (includeFuture) {
+      const next = new Date(Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day) + 1))
+        .toISOString().slice(0, 10)
+      windows.push({ date: next, from: 0, to: 6 })
+    }
+    return { label: 'Nuit (22h–06h)', windows }
+  }
 
   const previous = new Date(Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day) - 1))
     .toISOString().slice(0, 10)
