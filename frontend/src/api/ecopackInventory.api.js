@@ -2,7 +2,9 @@ import http, { unwrap } from '../utils/api.js'
 
 const base = '/douchage/inventaire-ecopacks'
 export const ecoPackInventoryApi = {
-  list: page => http.get(base, { params: { page } }).then(unwrap),
+  list: (page, project) => http.get(base, { params: { page, project } }).then(unwrap),
+  historyProjects: () => http.get(`${base}/history/projects`).then(unwrap),
+  historyPartProjects: scans => http.get(`${base}/history/part-projects`, { params: { scans } }).then(unwrap),
   resolvePn: pn => http.get(`${base}/resolve-pn`, { params: { pn } }).then(unwrap),
   detail: (id, page = 1) => http.get(`${base}/${id}`, { params: { page } }).then(unwrap),
   scanHistory: params => http.get(`${base}/history/scans`, { params }).then(unwrap),

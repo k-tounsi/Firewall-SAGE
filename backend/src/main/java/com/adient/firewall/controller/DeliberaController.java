@@ -409,7 +409,7 @@ public class DeliberaController {
 
     @GetMapping("/records/today-counts")
     public ResponseEntity<ApiResponse<Map<String, Object>>> getTodayScanCounts(
-            @RequestParam String projet, @RequestParam String ligne, @RequestParam String version) {
+            @RequestParam String projet, @RequestParam String ligne, @RequestParam(required = false) String version) {
         if (projet.isBlank()) throw new IllegalArgumentException("Projet requis");
         String today = LocalDate.now(TUNIS).toString();
         Map<String, Object> counts = repo.countTodayByScanType(projet, ligne, version, today);
@@ -417,6 +417,12 @@ public class DeliberaController {
                 "date", today,
                 "ok", toLong(counts.get("OK")),
                 "nok", toLong(counts.get("NOK")))));
+    }
+
+    @GetMapping("/records/today-line-counts")
+    public ApiResponse<List<Map<String, Object>>> getTodayLineCounts(@RequestParam String projet) {
+        if (projet.isBlank()) throw new IllegalArgumentException("Projet requis");
+        return ApiResponse.ok(repo.countTodayByLine(projet, LocalDate.now(TUNIS).toString()));
     }
 
     @GetMapping("/records/hourly-counts")

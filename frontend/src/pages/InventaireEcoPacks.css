@@ -662,7 +662,7 @@
 .inventory-history-view button span { display: grid; gap: 2px; font-weight: 700; font-size: 15px; }
 .inventory-history-view button small { font-weight: 500; font-size: 12px; }
 .inventory-history-view button.active { background: white; border-color: #a4cbb1; color: #145b37; box-shadow: 0 2px 8px #1c52321a; }
-.inventory-history-filters { display: grid; grid-template-columns: minmax(150px, 2fr) repeat(3, minmax(110px, 1fr)) auto; align-items: end; gap: 12px; padding: 16px; border: 1px solid #d8e5dc; border-radius: 14px; background: #fff; }
+.inventory-history-filters { display: grid; grid-template-columns: minmax(150px, 2fr) repeat(4, minmax(110px, 1fr)) auto; align-items: end; gap: 12px; padding: 16px; border: 1px solid #d8e5dc; border-radius: 14px; background: #fff; }
 .inventory-filter-title { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; color: #20583b; padding-bottom: 4px; }
 .inventory-filter-title span { margin-left: auto; color: #64776b; font-size: 12px; }
 .inventory-history-filters label { display: grid; gap: 5px; color: #405748; font-size: 13px; font-weight: 650; min-width: 0; }

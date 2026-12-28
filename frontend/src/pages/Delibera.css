@@ -630,6 +630,8 @@
 .delibera-today-counts__conformity small { font-size: 12px; }
 .delibera-today-counts__error { display: block; margin-top: 16px; color: #b91c1c; font-size: 12px; }
 .delibera-fast-scan__photo .delibera-today-counts { margin-top: 12px; }
+.delibera-today-counts__line-totals { display: flex; flex-wrap: wrap; gap: 6px 24px; margin-top: 10px; color: #1d4ed8; font-size: 16px; font-weight: 600; }
+.delibera-today-counts__line-totals strong { margin-left: 6px; font-size: 24px; font-variant-numeric: tabular-nums; }
 .delibera-current-dmc { margin: 22px 24px 30px; padding: 20px; border: 1px solid #bfd6ca; border-radius: 16px; background: #fff; box-shadow: 0 8px 22px rgb(12 56 38 / 6%); }
 .delibera-fast-scan > .delibera-current-dmc { grid-column: 1 / -1; grid-row: 3; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; }
 .delibera-current-dmc__header { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid #dce9e1; padding-bottom: 14px; }
@@ -642,7 +644,6 @@
 .delibera-current-dmc__table-wrap { width: 100%; overflow-x: auto; }
 .delibera-current-dmc__table { width: 100%; border-collapse: collapse; table-layout: fixed; text-align: center; }
 .delibera-current-dmc__table th { padding: 11px 5px; color: #3b5549; background: #f1f6f2; font-size: 11px; text-transform: uppercase; }
-.delibera-current-dmc__table.dmc-production-table th:nth-child(n) { width: auto; }
 .delibera-current-dmc__table td { padding: 12px 5px; border-bottom: 1px solid #e5ebe7; color: #172821; font-size: 14px; overflow-wrap: anywhere; }
 .delibera-current-dmc__table th:last-child { color: #5b21b6; background: #eae4fa; }
 .delibera-current-dmc__table .dmc-source-gap { color: #5b21b6; background: #f0ebfc; }

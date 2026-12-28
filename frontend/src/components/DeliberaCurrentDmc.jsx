@@ -29,26 +29,24 @@ export default function DeliberaCurrentDmc({ scanType }) {
         const reports = await Promise.all(windows.map(async window => {
           const { date } = window
           if (date > today) {
-            return { window, production: { production: [] }, counts: {}, erpRows: [], globalCounts: [], error: false }
+            return { window, production: { production: [] }, erpRows: [], globalCounts: [], error: false }
           }
-          const [production, scans, erp, comparison] = await Promise.allSettled([
+          const [production, erp, comparison] = await Promise.allSettled([
             http.get('/dmc/production', { params: { date }, timeout: 55000 }).then(unwrap),
-            http.get('/delibera/records/hourly-counts', { params: { date, ...selected }, timeout: 55000 }).then(unwrap),
             erpApi.getHourlyQualityProduction(date),
             http.get('/dmc/comparison', { params: { date }, timeout: 55000 }).then(unwrap),
           ])
           return {
             window,
             production: value(production),
-            counts: value(scans),
             erpRows: value(erp)?.lignes,
             globalCounts: value(comparison),
-            error: [production, scans, erp, comparison].some(result => result.status === 'rejected'),
+            error: [production, erp, comparison].some(result => result.status === 'rejected'),
           }
         }))
         if (active) {
-          const rows = reports.flatMap(({ window, production, counts, erpRows, globalCounts }) =>
-            shiftDmcRows(window, selected, production, counts, erpRows, globalCounts))
+          const rows = reports.flatMap(({ window, production, erpRows, globalCounts }) =>
+            shiftDmcRows(window, selected, production, erpRows, globalCounts))
           setState({ selection, rows, error: reports.some(report => report.error) })
         }
       } finally { pending = false }
@@ -68,7 +66,7 @@ export default function DeliberaCurrentDmc({ scanType }) {
       </p>}
       <div className="delibera-current-dmc__table-wrap dmc-production-table-wrap">
         <table className="delibera-current-dmc__table dmc-production-table">
-          <thead><tr><th>Heure</th><th>Projet</th><th>Ligne</th><th>Équipe</th><th>Target</th><th>Scan GAMMA</th><th>Écart</th><th>Délibéra version</th><th>Délibéra global</th><th>Délibéra global − ERP</th></tr></thead>
+          <thead><tr><th>Heure</th><th>Projet</th><th>Ligne</th><th>Équipe</th><th>Target</th><th>Scan GAMMA</th><th>Écart</th><th>Délibéra global</th><th>Délibéra global − ERP</th></tr></thead>
           <tbody>{report.rows.map(row => {
             const gap = row.prod == null || row.target == null ? null : row.prod - row.target
             const scanGap = row.deliberaGlobal == null || row.erp == null ? null : row.deliberaGlobal - row.erp
@@ -80,7 +78,6 @@ export default function DeliberaCurrentDmc({ scanType }) {
               <td data-label="Target">{formatCount(row.target)}</td>
               <td data-label="Scan GAMMA" className="dmc-production-value">{formatCount(row.prod)}</td>
               <td data-label="Écart"><span className={`dmc-difference ${gap > 0 ? 'positive' : gap < 0 ? 'negative' : 'neutral'}`}>{formatGap(gap)}</span></td>
-              <td data-label="Délibéra version">{formatCount(row.delibera)}</td>
               <td data-label="Délibéra global">{formatCount(row.deliberaGlobal)}</td>
               <td data-label="Délibéra global − ERP" className="dmc-source-gap"><strong>{formatGap(scanGap)}</strong></td>
             </tr>

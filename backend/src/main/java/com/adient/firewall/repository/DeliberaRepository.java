@@ -493,14 +493,29 @@ public class DeliberaRepository {
     }
 
     public Map<String, Object> countTodayByScanType(String projet, String ligne, String version, String date) {
-        return db.queryForMap(
+        String sql =
             "SELECT SUM(CASE WHEN STATUT_REPRISE='RETURNED' THEN 1 ELSE 0 END) AS OK, " +
             "SUM(CASE WHEN STATUT_REPRISE IN ('NOT_RETURNED','SCRAP') THEN 1 ELSE 0 END) AS NOK " +
             "FROM SYSTEM.DELIBERA_RECORDS WHERE UPPER(TRIM(PROJET))=UPPER(TRIM(?)) " +
             "AND NVL(UPPER(TRIM(LIGNE)),'SANS LIGNE')=NVL(UPPER(TRIM(?)),'SANS LIGNE') " +
-            "AND NVL(UPPER(TRIM(VERSION)),'SANS VERSION')=NVL(UPPER(TRIM(?)),'SANS VERSION') " +
-            "AND CREATED_AT>=TO_DATE(?,'YYYY-MM-DD') AND CREATED_AT<TO_DATE(?,'YYYY-MM-DD')+1",
-            projet, ligne, version, date, date);
+            "AND CREATED_AT>=TO_DATE(?,'YYYY-MM-DD') AND CREATED_AT<TO_DATE(?,'YYYY-MM-DD')+1";
+        if (version == null) {
+            return db.queryForMap(sql, projet, ligne, date, date);
+        }
+        return db.queryForMap(
+            sql + " AND NVL(UPPER(TRIM(VERSION)),'SANS VERSION')=NVL(UPPER(TRIM(?)),'SANS VERSION')",
+            projet, ligne, date, date, version);
+    }
+
+    public List<Map<String, Object>> countTodayByLine(String projet, String date) {
+        return db.queryForList(
+            "SELECT TRIM(LIGNE) AS LIGNE, " +
+            "SUM(CASE WHEN STATUT_REPRISE='RETURNED' THEN 1 ELSE 0 END) AS OK, " +
+            "SUM(CASE WHEN STATUT_REPRISE IN ('NOT_RETURNED','SCRAP') THEN 1 ELSE 0 END) AS NOK " +
+            "FROM SYSTEM.DELIBERA_RECORDS WHERE UPPER(TRIM(PROJET))=UPPER(TRIM(?)) " +
+            "AND CREATED_AT>=TO_DATE(?,'YYYY-MM-DD') AND CREATED_AT<TO_DATE(?,'YYYY-MM-DD')+1 " +
+            "GROUP BY TRIM(LIGNE)",
+            projet, date, date);
     }
 
     private void appendDeliberaFilters(StringBuilder sql, List<Object> params,

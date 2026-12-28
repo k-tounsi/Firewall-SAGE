@@ -31,9 +31,9 @@ public class EcoPackInventoryService {
         return page;
     }
 
-    public Page list(int page) {
+    public Page list(int page, String project) {
         validPage(page);
-        return new Page(inventories.list(page), inventories.count(), page);
+        return new Page(inventories.list(page, project), inventories.count(project), page);
     }
 
     public Detail detail(long id, int page) {

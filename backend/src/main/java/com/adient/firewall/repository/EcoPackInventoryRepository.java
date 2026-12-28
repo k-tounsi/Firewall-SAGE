@@ -21,7 +21,11 @@ import java.util.Optional;
 @DependsOn("douchageRepository")
 @RequiredArgsConstructor
 public class EcoPackInventoryRepository {
+    private static final String HISTORY_LOT_CONDITION = " WHERE NVL(i.SCAN_COUNT,0)>0";
+    private static final List<String> HISTORY_PROJECTS = List.of(
+            "ALFA965", "AUDI", "CR3", "J4U", "P6", "P674", "P7", "PANDA139", "SK316_7", "SK336");
     private final JdbcTemplate db;
+    private final QualityRepository quality;
 
     public record Inventory(long id, int quantity, String pn, String champ, String operator,
                             String status, LocalDateTime createdAt, long progress, boolean quantityKnown,
@@ -54,8 +58,56 @@ public class EcoPackInventoryRepository {
                               LocalDate pieceDate, LocalDateTime scannedAt, String operator,
                               String indicator, long indicatorCount) {}
     public record HistoryPage(List<HistoryScan> rows, long total, int page) {}
+    public record HistoryPartProject(String pn, String project) {}
 
-    public HistoryPage scanHistory(String search, String pn, String status, LocalDate date, int page) {
+    public List<String> historyProjects() {
+        var catalogueProjects = java.util.Set.copyOf(quality.getProjectNames());
+        return HISTORY_PROJECTS.stream().filter(project -> !db.queryForList(
+                "SELECT 1 FROM SYSTEM.ECOPACK_INVENTORY i" + HISTORY_LOT_CONDITION
+                        + projectFilter(project, "i.PN", catalogueProjects.contains(project))
+                        + " FETCH FIRST 1 ROW ONLY", Integer.class, project).isEmpty()).toList();
+    }
+
+    public List<HistoryPartProject> historyPartProjects(boolean scans) {
+        var catalogueProjects = java.util.Set.copyOf(quality.getProjectNames());
+        String source = scans
+                ? " FROM SYSTEM.ECOPACK_INVENTORY_SCAN i WHERE i.PN IS NOT NULL"
+                : " FROM SYSTEM.ECOPACK_INVENTORY i" + HISTORY_LOT_CONDITION + " AND i.PN IS NOT NULL";
+        var matches = new java.util.ArrayList<HistoryPartProject>();
+        for (String project : HISTORY_PROJECTS) {
+            List<String> partNumbers = db.queryForList(
+                    "SELECT i.PN FROM (SELECT DISTINCT i.PN" + source + ") i WHERE 1=1"
+                    + projectFilter(project, "i.PN", catalogueProjects.contains(project)), String.class, project);
+            for (String pn : partNumbers) matches.add(new HistoryPartProject(pn, project));
+        }
+        return matches;
+    }
+
+    private static String normalizedPn(String column) {
+        return "REGEXP_REPLACE(UPPER(TRIM(CAST(" + column + " AS VARCHAR2(128)))), '^P', '')";
+    }
+
+    private String projectFilter(String project, String pnColumn, List<Object> args) {
+        if (project == null || project.isBlank()) return "";
+        String name = project.trim().toUpperCase(Locale.ROOT);
+        if (!HISTORY_PROJECTS.contains(name)) return " AND 1=0";
+        args.add(name);
+        return projectFilter(name, pnColumn, quality.getProjectNames().contains(name));
+    }
+
+    private static String projectFilter(String name, String pnColumn, boolean inCatalogue) {
+        String pn = normalizedPn(pnColumn);
+        String match = "EXISTS (SELECT 1 FROM SYSTEM.DOUCHAGE_REFERENCES r"
+                + " WHERE UPPER(TRIM(r.PROJET))=? AND " + normalizedPn("r.PN_GALIA") + "=" + pn + ")";
+        if (inCatalogue) {
+            String table = QualityRepository.safe(name);
+            match += " OR EXISTS (SELECT 1 FROM SYSTEM.\"" + table + "\" r WHERE " + pn + " IN ("
+                    + normalizedPn("r.PDEF") + "," + normalizedPn("r.FAS_ADIENT_PART_NUMBER") + "))";
+        }
+        return " AND (" + match + ")";
+    }
+
+    public HistoryPage scanHistory(String search, String pn, String project, String status, LocalDate date, int page) {
         if (page < 1 || page > 1000000) throw new IllegalArgumentException("Page invalide.");
         StringBuilder where = new StringBuilder(" FROM SYSTEM.ECOPACK_INVENTORY_SCAN s JOIN SYSTEM.ECOPACK_INVENTORY i ON i.ID=s.INVENTORY_ID WHERE 1=1");
         var args = new java.util.ArrayList<Object>();
@@ -77,6 +129,7 @@ public class EcoPackInventoryRepository {
             args.add(Timestamp.valueOf(date.atStartOfDay()));
             args.add(Timestamp.valueOf(date.plusDays(1).atStartOfDay()));
         }
+        where.append(projectFilter(project, "s.PN", args));
         Long total = db.queryForObject("SELECT COUNT(*)" + where, Long.class, args.toArray());
         args.add((page - 1L) * 50);
         List<HistoryScan> rows = db.query("SELECT s.ID,s.INVENTORY_ID,s.PN,i.SERIAL_CODE,s.LABEL,s.RESULT,s.PIECE_DATE,s.SCANNED_AT,s.OPERATOR_NAME,s.INDICATOR,s.INDICATOR_COUNT"
@@ -277,13 +330,19 @@ public class EcoPackInventoryRepository {
         db.queryForObject("SELECT ID FROM SYSTEM.ECOPACK_INVENTORY WHERE ID=? FOR UPDATE", Long.class, id);
     }
 
-    public List<Inventory> list(int page) {
-        return db.query(INVENTORY_SQL + " WHERE NVL(i.SCAN_COUNT,0)>0 ORDER BY i.ID DESC OFFSET ? ROWS FETCH NEXT 50 ROWS ONLY",
-                INVENTORY, (page - 1L) * 50);
+    public List<Inventory> list(int page, String project) {
+        var args = new java.util.ArrayList<Object>();
+        String filter = projectFilter(project, "i.PN", args);
+        args.add((page - 1L) * 50);
+        return db.query(INVENTORY_SQL + HISTORY_LOT_CONDITION + filter
+                + " ORDER BY i.ID DESC OFFSET ? ROWS FETCH NEXT 50 ROWS ONLY", INVENTORY, args.toArray());
     }
 
-    public long count() {
-        Long count = db.queryForObject("SELECT COUNT(*) FROM SYSTEM.ECOPACK_INVENTORY WHERE NVL(SCAN_COUNT,0)>0", Long.class);
+    public long count(String project) {
+        var args = new java.util.ArrayList<Object>();
+        String filter = projectFilter(project, "i.PN", args);
+        Long count = db.queryForObject("SELECT COUNT(*) FROM SYSTEM.ECOPACK_INVENTORY i"
+                + HISTORY_LOT_CONDITION + filter, Long.class, args.toArray());
         if (count == null) throw new IllegalStateException("Impossible de compter les inventaires.");
         return count;
     }

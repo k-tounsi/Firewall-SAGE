@@ -10,7 +10,7 @@ import Pagination from '../components/Pagination.jsx'
 import DouchageGuide, { DouchageSteps } from '../components/DouchageGuide.jsx'
 import InventoryPdaAlert from '../components/InventoryPdaAlert.jsx'
 import DouchageHistoryPrintDialog from '../components/DouchageHistoryPrintDialog.jsx'
-import * as XLSX from 'xlsx'
+import { writeEcoPackHistoryExcel } from '../utils/ecoPackHistoryExcel.js'
 import './ControleDouchage.css'
 import './InventaireEcoPacks.css'
 
@@ -119,7 +119,9 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
   const [scanHistoryPage, setScanHistoryPage] = useState(1)
   const [scanHistoryTotal, setScanHistoryTotal] = useState(0)
   const [historyLoading, setHistoryLoading] = useState(false)
-  const [historyFilters, setHistoryFilters] = useState({ search: '', pn: '', status: '', date: '' })
+  const [historyProjects, setHistoryProjects] = useState([])
+  const [historyFilters, setHistoryFilters] = useState({ search: '', pn: '', project: '', status: '', date: '' })
+  const historyProject = historyFilters.project
   const inFlight = useRef(false)
   const attempted = useRef(null)
   const input = useRef(null)
@@ -306,15 +308,24 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
   }, [pda, section])
 
   useEffect(() => {
+    if (pda || section !== 'history') return
+    let active = true
+    api.historyProjects()
+      .then(projects => { if (active) setHistoryProjects(projects) })
+      .catch(err => { if (active) setError(errorMessage(err)) })
+    return () => { active = false }
+  }, [pda, section])
+
+  useEffect(() => {
     if (pda || section !== 'history' || historyView !== 'lot') return
     let active = true
     setHistoryLoading(true)
     async function loadHistory() {
-      const first = await api.list(1)
+      const first = await api.list(1, historyProject)
       const lots = [...(first.lots || [])]
       const total = Number(first.total || lots.length)
-      for (let current = 2; lots.length < total; current++) {
-        const next = await api.list(current)
+      for (let current = 2; active && lots.length < total; current++) {
+        const next = await api.list(current, historyProject)
         lots.push(...(next.lots || []))
         if (!next.lots?.length) break
       }
@@ -325,7 +336,7 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
     loadHistory().catch(err => { if (active) setError(errorMessage(err)) })
       .finally(() => { if (active) setHistoryLoading(false) })
     return () => { active = false }
-  }, [pda, section, historyView])
+  }, [pda, section, historyView, historyProject])
 
   useEffect(() => {
     if (pda || section !== 'history' || historyView !== 'scan') return
@@ -465,41 +476,17 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
 
   function exportInventoryHistory() {
     run(async () => {
-    const scans = []
-    if (historyView === 'scan') {
-      for (let current = 1; ; current++) {
-        const data = await api.scanHistory({ ...historyFilters, page: current })
-        scans.push(...(data.rows || []))
-        if (!data.rows?.length || scans.length >= data.total) break
+      let entries = filteredHistoryLots
+      if (historyView === 'scan') {
+        entries = []
+        for (let current = 1; ; current++) {
+          const data = await api.scanHistory({ ...historyFilters, page: current })
+          entries.push(...(data.rows || []))
+          if (!data.rows?.length || entries.length >= data.total) break
+        }
       }
-    }
-    const rows = historyView === 'lot'
-      ? filteredHistoryLots.map(lot => ({
-          Lot: lot.id,
-          P: lot.pn || '',
-          S_M: lot.serialCode || `SINV${lot.id}`,
-          Quantite: lot.quantity,
-          Pieces_OK: lot.progress,
-          Etat: lot.status,
-          Operateur: lot.operator,
-          Date: lot.createdAt,
-        }))
-      : scans.map(piece => ({
-          Lot: piece.lotId,
-          P: piece.pn || '',
-          S_M: piece.sinterne,
-          Etiquette: piece.label,
-          Resultat: piece.result,
-          Indice: piece.indicator || '',
-          Nombre_indice: piece.indicatorCount || 0,
-          Date_piece: piece.pieceDate || '',
-          Date_scan: piece.scannedAt,
-          Operateur: piece.operator,
-        }))
-    const sheet = XLSX.utils.json_to_sheet(rows)
-    const workbook = XLSX.utils.book_new()
-    XLSX.utils.book_append_sheet(workbook, sheet, historyView === 'lot' ? 'Lots inventaire' : 'Scans inventaire')
-    XLSX.writeFile(workbook, `historique-inventaire-${historyView}-${new Date().toISOString().slice(0,10)}.xlsx`)
+      const partProjects = entries.length ? await api.historyPartProjects(historyView === 'scan') : []
+      writeEcoPackHistoryExcel(historyView, entries, partProjects)
     })
   }
 
@@ -765,6 +752,9 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
       setDetail(null)
       setHistoryLots([])
       setHistoryScans([])
+      setScanHistoryTotal(0)
+      setHistoryProjects([])
+      setHistoryFilters(previous => ({ ...previous, project: '' }))
       setReporting({ lots: 0, complete: 0, incomplete: 0, current: 0, ok: 0, quantity: 0 })
       setList({ lots: [], total: 0 })
       setResetNotice('Historique Inventaire supprimé. Reporting remis à zéro.')
@@ -1028,6 +1018,13 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
             <input className="form-input" value={historyFilters.pn} placeholder="P..."
               onChange={event => setHistoryFilters(previous => ({ ...previous, pn: event.target.value }))} />
           </label>
+          <label>Projet
+            <select className="form-select" value={historyProject}
+              onChange={event => setHistoryFilters(previous => ({ ...previous, project: event.target.value }))}>
+              <option value="">Tous les projets</option>
+              {historyProjects.map(project => <option key={project} value={project}>{project}</option>)}
+            </select>
+          </label>
           <label>État / résultat
             <select className="form-select" value={historyFilters.status}
               onChange={event => setHistoryFilters(previous => ({ ...previous, status: event.target.value }))}>
@@ -1041,7 +1038,7 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
             <input type="date" className="form-input" value={historyFilters.date}
               onChange={event => setHistoryFilters(previous => ({ ...previous, date: event.target.value }))} />
           </label>
-          <button type="button" className="btn btn-outline" onClick={() => setHistoryFilters({ search: '', pn: '', status: '', date: '' })}>Réinitialiser</button>
+          <button type="button" className="btn btn-outline" onClick={() => setHistoryFilters({ search: '', pn: '', project: '', status: '', date: '' })}>Réinitialiser</button>
         </form>
         {error && <div className="douchage-error" role="alert">{error}</div>}
         {historyLoading && <p role="status">Chargement de l’historique {historyView === 'scan' ? 'des scans' : 'des lots'}…</p>}

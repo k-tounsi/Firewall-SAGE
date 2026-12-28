@@ -44,6 +44,8 @@ export const deliberaApi = {
     http.get('/delibera/records' + buildQuery(params)).then(unwrap),
   getTodayScanCounts: (params) =>
     http.get('/delibera/records/today-counts', { params }).then(unwrap),
+  getTodayLineCounts: (projet) =>
+    http.get('/delibera/records/today-line-counts', { params: { projet } }).then(unwrap),
   createRecord: (body) =>
     checkedBarcodeLookup(body.barcode, () => http.post('/delibera/records', body).then(unwrap), body.scanCodes),
   // Import CSV : pas de popup bloquante, les erreurs sont collectées ligne par ligne

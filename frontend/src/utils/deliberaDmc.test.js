@@ -27,12 +27,13 @@ test('le shift de nuit affiche huit heures, même sans ligne GAMMA', () => {
   const { windows } = dmcPeriod('shift', new Date('2026-12-31T22:00:00Z'), { includeFuture: true })
   const selected = { projet: 'SK316_7', ligne: 'FSB', version: 'V1' }
   const production = { production: [{ prj: 'VW', lig: 'SA', hourly: 23, prod: 0, target: 10 }] }
-  const rows = windows.flatMap(window => shiftDmcRows(window, selected, production, { 22: 3 }, []))
+  const globalCounts = [{ projet: 'VW', ligne: 'SA', heure: 22, delibera: 3 }]
+  const rows = windows.flatMap(window => shiftDmcRows(window, selected, production, [], globalCounts))
 
   assert.deepEqual(rows.map(row => row.hourly), [22, 23, 0, 1, 2, 3, 4, 5])
   assert.ok(rows.every(row => row.lig === 'SA'))
   assert.equal(rows[2].date, '2027-01-01')
-  assert.deepEqual(rows.slice(0, 2).map(row => [row.prod, row.delibera, row.target]), [
+  assert.deepEqual(rows.slice(0, 2).map(row => [row.prod, row.deliberaGlobal, row.target]), [
     [0, 3, null],
     [0, 0, 10],
   ])
@@ -52,8 +53,8 @@ test('affiche seulement SP pour RSB40/SP et cumule les scans Délibéra de la gr
     { projet: 'SK316_7', ligne: 'SA', heure: 6, delibera: 4 },
     { projet: 'SK316_7', ligne: 'N/', heure: 6, delibera: 1 },
   ]
-  const rows = shiftDmcRows({ date: '2026-12-31', from: 6, to: 14 }, selected, production, { 6: 2 }, [], globalCounts)
+  const rows = shiftDmcRows({ date: '2026-12-31', from: 6, to: 14 }, selected, production, [], globalCounts)
   assert.deepEqual(rows.map(row => row.lig), Array(8).fill('SP'))
   const [row] = rows
-  assert.deepEqual([row.prod, row.target, row.delibera, row.deliberaGlobal], [7, 10, 2, 5])
+  assert.deepEqual([row.prod, row.target, row.deliberaGlobal], [7, 10, 5])
 })

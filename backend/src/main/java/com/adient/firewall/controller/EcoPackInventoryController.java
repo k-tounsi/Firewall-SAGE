@@ -41,18 +41,31 @@ public class EcoPackInventoryController {
     }
 
     @GetMapping
-    public ApiResponse<EcoPackInventoryService.Page> list(@RequestParam(defaultValue = "1") int page) {
-        return ApiResponse.ok(service.list(page));
+    public ApiResponse<EcoPackInventoryService.Page> list(@RequestParam(defaultValue = "1") int page,
+                                                          @RequestParam(required = false) String project) {
+        return ApiResponse.ok(service.list(page, project));
+    }
+
+    @GetMapping("/history/projects")
+    public ApiResponse<java.util.List<String>> historyProjects() {
+        return ApiResponse.ok(inventoryRepository.historyProjects());
+    }
+
+    @GetMapping("/history/part-projects")
+    public ApiResponse<java.util.List<EcoPackInventoryRepository.HistoryPartProject>> historyPartProjects(
+            @RequestParam(defaultValue = "false") boolean scans) {
+        return ApiResponse.ok(inventoryRepository.historyPartProjects(scans));
     }
 
     @GetMapping("/history/scans")
     public ApiResponse<EcoPackInventoryRepository.HistoryPage> scanHistory(
             @RequestParam(required = false) String search,
             @RequestParam(required = false) String pn,
+            @RequestParam(required = false) String project,
             @RequestParam(required = false) String status,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @RequestParam(defaultValue = "1") int page) {
-        return ApiResponse.ok(inventoryRepository.scanHistory(search, pn, status, date, page));
+        return ApiResponse.ok(inventoryRepository.scanHistory(search, pn, project, status, date, page));
     }
 
     @GetMapping("/resolve-pn")
