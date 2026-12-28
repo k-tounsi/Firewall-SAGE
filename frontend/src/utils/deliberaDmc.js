@@ -12,11 +12,13 @@ export function currentDmcRows(rows, scanType, hour) {
 
 export function shiftDmcRows(window, scanType, production, counts, erpRows) {
   const allRows = production?.production || []
+  const isP74 = projectKey(scanType.projet) === 'P74'
+  const globalLine = isP74 ? lineKey(scanType.ligne) : lineFamilyKey(scanType.ligne)
   return Array.from({ length: window.to - window.from }, (_, index) => {
     const hourly = window.from + index
     const matches = currentDmcRows(allRows, scanType, hourly)
     const delibera = counts == null ? null : Number(counts[hourly] ?? 0)
-    const row = { prj: scanType.projet, lig: scanType.ligne, hourly }
+    const row = { prj: scanType.projet, lig: isP74 ? matches[0]?.lig ?? globalLine : globalLine, hourly }
     const target = matches.length ? matches.reduce((sum, item) => sum + Number(item.target ?? 0), 0) : null
     return {
       ...row,

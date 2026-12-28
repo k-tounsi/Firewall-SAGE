@@ -30,6 +30,7 @@ test('le shift de nuit affiche huit heures, même sans ligne GAMMA', () => {
   const rows = windows.flatMap(window => shiftDmcRows(window, selected, production, { 22: 3 }, []))
 
   assert.deepEqual(rows.map(row => row.hourly), [22, 23, 0, 1, 2, 3, 4, 5])
+  assert.ok(rows.every(row => row.lig === 'SA'))
   assert.equal(rows[2].date, '2027-01-01')
   assert.deepEqual(rows.slice(0, 2).map(row => [row.prod, row.delibera, row.target]), [
     [0, 3, null],
