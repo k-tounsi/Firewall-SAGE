@@ -1,4 +1,4 @@
-import { notify, confirmAction, promptAction } from '../utils/sweetDialogs.js'
+import { notify, notifyTimedSuccess, confirmAction, promptAction } from '../utils/sweetDialogs.js'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Swal from 'sweetalert2'
@@ -35,7 +35,7 @@ function StatusBadge({ status }) {
   return <span className={`inventory-status inventory-status-${String(status || '').toLowerCase()}`}>{statusLabel(status)}</span>
 }
 
-function InventoryScannedPieces({ lot, onClose }) {
+function InventoryScannedPieces({ lot, onClose, archived = false }) {
   const dialog = useRef(null)
   const [page, setPage] = useState(1)
   const [data, setData] = useState(null)
@@ -49,13 +49,14 @@ function InventoryScannedPieces({ lot, onClose }) {
     let active = true
     setData(null)
     setError('')
-    api.detail(lot.id, page).then(response => { if (active) setData(response) })
+    const load = archived ? api.archivedDetail : api.detail
+    load(lot.id, page).then(response => { if (active) setData(response) })
       .catch(err => { if (active) setError(errorMessage(err)) })
     return () => { active = false }
-  }, [lot.id, page])
+  }, [archived, lot.id, page])
   return createPortal(<dialog ref={dialog} className="douchage-pieces-dialog" aria-labelledby="inventory-pieces-title"
     onCancel={event => { event.preventDefault(); onClose() }}>
-    <header><div><span>EcoPack #{lot.id}</span><h2 id="inventory-pieces-title">Pièces déjà douchées</h2></div>
+    <header><div><span>EcoPack #{lot.id}</span><h2 id="inventory-pieces-title">{archived ? 'Scans du lot archivé' : 'Pièces déjà douchées'}</h2></div>
       <button type="button" className="lot-choice-close" onClick={onClose} aria-label="Fermer">×</button></header>
     <div className="pieces-dialog-body">
       {error ? <p role="alert">{error}</p> : !data ? <p role="status">Chargement des pièces…</p> : <>
@@ -70,6 +71,39 @@ function InventoryScannedPieces({ lot, onClose }) {
     </div>
     <footer><button type="button" className="btn btn-primary" onClick={onClose}>Fermer</button></footer>
   </dialog>, document.body)
+}
+
+function InventoryArchives() {
+  const [page, setPage] = useState(1)
+  const [data, setData] = useState(null)
+  const [error, setError] = useState('')
+  const [selectedLot, setSelectedLot] = useState(null)
+
+  useEffect(() => {
+    let active = true
+    setData(null)
+    setError('')
+    api.archives(page).then(response => { if (active) setData(response) })
+      .catch(err => { if (active) setError(errorMessage(err)) })
+    return () => { active = false }
+  }, [page])
+
+  return <section className="card douchage-panel inventory-list-panel">
+    <div className="inventory-results-heading"><h3>Lots archivés</h3></div>
+    {error ? <p role="alert">{error}</p> : !data ? <p role="status">Chargement des archives…</p>
+      : !data.lots.length ? <p>Aucun lot archivé.</p> : <>
+        <div className="table-wrapper"><table className="data-table">
+          <thead><tr><th>Lot</th><th>P</th><th>S/M</th><th>État</th><th>Opérateur</th><th>Date d’archivage</th><th>Actions</th></tr></thead>
+          <tbody>{data.lots.map(({ lot, archivedAt }) => <tr key={lot.id}>
+            <td>#{lot.id}</td><td>{lot.pn || '—'}</td><td>{lot.serialCode || `SINV${lot.id}`}</td>
+            <td><StatusBadge status={lot.status} /></td><td>{lot.operator}</td><td>{date(archivedAt)}</td>
+            <td><button type="button" className="btn btn-outline" onClick={() => setSelectedLot(lot)}>Voir les scans</button></td>
+          </tr>)}</tbody>
+        </table></div>
+        <Pagination page={data.page} totalPages={totalPages(data.total)} total={data.total} limit={50} onPage={setPage} />
+      </>}
+    {selectedLot && <InventoryScannedPieces lot={selectedLot} archived onClose={() => setSelectedLot(null)} />}
+  </section>
 }
 
 function InventoryNavigation({ section }) {
@@ -89,6 +123,7 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
   const { user, can, logout, isAdmin } = useAuth()
   const canWrite = ['operator', 'operateur'].includes(String(user?.role || '').toLowerCase()) || can('douchage', 'write')
   const administrator = isAdmin || ['ADMIN', 'SUPERADMIN'].includes(String(user?.role || '').toUpperCase())
+  const superAdministrator = user?.role?.toUpperCase() === 'SUPERADMIN'
   const [pdaTab, setPdaTab] = useState('scan')
   const [showSetup, setShowSetup] = useState(pda)
   const [page, setPage] = useState(1)
@@ -120,6 +155,7 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
   const [scanHistoryTotal, setScanHistoryTotal] = useState(0)
   const [historyLoading, setHistoryLoading] = useState(false)
   const [historyProjects, setHistoryProjects] = useState([])
+  const [historyRevision, setHistoryRevision] = useState(0)
   const [historyFilters, setHistoryFilters] = useState({ search: '', project: '', status: '', date: '' })
   const historyProject = historyFilters.project
   const inFlight = useRef(false)
@@ -315,10 +351,16 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
     if (pda || section !== 'history') return
     let active = true
     api.historyProjects()
-      .then(projects => { if (active) setHistoryProjects(projects) })
+      .then(projects => {
+        if (!active) return
+        setHistoryProjects(projects)
+        setHistoryFilters(previous => previous.project && !projects.includes(previous.project)
+          ? { ...previous, project: '' }
+          : previous)
+      })
       .catch(err => { if (active) setError(errorMessage(err)) })
     return () => { active = false }
-  }, [pda, section])
+  }, [pda, section, historyRevision])
 
   useEffect(() => {
     if (pda || section !== 'history' || historyView !== 'lot') return
@@ -340,7 +382,7 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
     loadHistory().catch(err => { if (active) setError(errorMessage(err)) })
       .finally(() => { if (active) setHistoryLoading(false) })
     return () => { active = false }
-  }, [pda, section, historyView, historyProject])
+  }, [pda, section, historyView, historyProject, historyRevision])
 
   useEffect(() => {
     if (pda || section !== 'history' || historyView !== 'scan') return
@@ -353,7 +395,7 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
         .finally(() => { if (active) setHistoryLoading(false) })
     }, 250)
     return () => { active = false; window.clearTimeout(timer) }
-  }, [pda, section, historyView, historyFilters, scanHistoryPage])
+  }, [pda, section, historyView, historyFilters, scanHistoryPage, historyRevision])
 
   useEffect(() => { setScanHistoryPage(1) }, [historyFilters])
 
@@ -848,8 +890,21 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
     })
   }
 
+  async function archiveHistoryLot(lot) {
+    if (!superAdministrator) return
+    if (!(await confirmAction(`Archiver le lot d’inventaire #${lot.id} et masquer ses scans de l’historique ?`))) return
+    run(async () => {
+      await api.archiveHistoryLot(lot.id)
+      setHistoryLots(lots => lots.filter(entry => entry.id !== lot.id))
+      setDetail(current => current?.lot.id === lot.id ? null : current)
+      setScanHistoryPage(1)
+      setHistoryRevision(revision => revision + 1)
+      await notifyTimedSuccess(`Le lot d’inventaire #${lot.id} a été archivé.`)
+    })
+  }
+
   async function clearAllInventory() {
-    if (!administrator) return
+    if (!superAdministrator) return
     if (!(await confirmAction('Supprimer TOUT l’historique Inventaire, tous les lots et tous les scans ? Cette action remet le reporting à zéro.'))) return
     run(async () => {
       await api.clearAll()
@@ -1101,18 +1156,21 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
         <div className="inventory-history-heading">
           <div className="inventory-history-title"><span className="inventory-title-icon"><InventoryIcon name="history" /></span>
             <div><span className="inventory-eyebrow">INVENTAIRE · TRAÇABILITÉ</span><h2>Historique EcoPacks</h2><p>Retrouvez les vérifications et les pièces enregistrées.</p></div></div>
-          <div className="inventory-history-detail-actions">
-            {administrator && <button type="button" className="btn inventory-danger-outline" disabled={busy}
+          {historyView !== 'archives' && <div className="inventory-history-detail-actions">
+            {superAdministrator && <button type="button" className="btn inventory-danger-outline" disabled={busy}
               onClick={clearAllInventory}>Supprimer tout l’historique</button>}
             <button type="button" className="btn btn-primary" disabled={busy || historyLoading} onClick={exportInventoryHistory}><InventoryIcon name="download" /> Exporter Excel</button>
-          </div>
+          </div>}
         </div>
         <div className="inventory-history-view" role="group" aria-label="Vue historique inventaire">
           <button type="button" className={historyView === 'lot' ? 'active' : ''} aria-pressed={historyView === 'lot'}
             onClick={() => { setHistoryView('lot'); setHistoryFilters(previous => ({ ...previous, status: '' })) }}><InventoryIcon name="box" /><span>Par lot<small>Vérifications EcoPack</small></span></button>
           <button type="button" className={historyView === 'scan' ? 'active' : ''} aria-pressed={historyView === 'scan'}
             onClick={() => { setHistoryView('scan'); setHistoryFilters(previous => ({ ...previous, status: '' })) }}><InventoryIcon name="scan" /><span>Par pièce<small>Scans individuels</small></span></button>
+          {superAdministrator && <button type="button" className={historyView === 'archives' ? 'active' : ''} aria-pressed={historyView === 'archives'}
+            onClick={() => setHistoryView('archives')}><InventoryIcon name="history" /><span>Archives</span></button>}
         </div>
+        {historyView === 'archives' ? (superAdministrator && <InventoryArchives />) : <>
         <form className="inventory-history-filters" onSubmit={event => event.preventDefault()}>
           <div className="inventory-filter-title"><InventoryIcon name="search" /><strong>Filtrer l’historique</strong><span>Actualisation automatique</span></div>
           <label>Recherche
@@ -1170,7 +1228,9 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
                 </>}
                 {canEditLotComment(lot) && <button type="button" className="btn btn-outline" disabled={busy}
                   onClick={() => editLotComment(lot)}>Ajouter / modifier un commentaire</button>}
-                {canWrite && lot.status === 'TERMINE' && lot.pn && lot.serialCode && <button type="button" className="btn btn-outline" onClick={() => recheck(lot)}>Revérifier</button>}</td>
+                {canWrite && lot.status === 'TERMINE' && lot.pn && lot.serialCode && <button type="button" className="btn btn-outline" onClick={() => recheck(lot)}>Revérifier</button>}
+                {superAdministrator && <button type="button" className="btn inventory-danger-outline" disabled={busy || historyLoading}
+                  aria-label={`Supprimer le lot #${lot.id}`} onClick={() => archiveHistoryLot(lot)}>Supprimer</button>}</td>
             </tr>)}
             {!filteredHistoryLots.length && <tr><td colSpan={8}>Aucun lot d’inventaire pour ces filtres.</td></tr>}</tbody>
           </table></div> : <div className="table-wrapper"><table className="data-table">
@@ -1189,6 +1249,7 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
           {historyView === 'scan' && <Pagination page={scanHistoryPage} totalPages={totalPages(scanHistoryTotal)}
             total={scanHistoryTotal} limit={50} onPage={setScanHistoryPage} />}
         </section>
+        </>}
       </div>
     </div>
   )
@@ -1200,7 +1261,7 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
         <InventoryNavigation section={section} />
         <div className="inventory-subsection-heading">
           <div><h2>Reporting inventaire EcoPack</h2><p>Statistiques limitées aux lots d’inventaire.</p></div>
-          {administrator && <button type="button" className="btn btn-danger" disabled={busy}
+          {superAdministrator && <button type="button" className="btn btn-danger" disabled={busy}
             onClick={clearAllInventory}>Réinitialiser tout l’inventaire</button>}
         </div>
         {error && <div className="douchage-error" role="alert">{error}</div>}

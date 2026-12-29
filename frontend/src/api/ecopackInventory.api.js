@@ -4,6 +4,8 @@ const base = '/douchage/inventaire-ecopacks'
 export const ecoPackInventoryApi = {
   list: (page, project) => http.get(base, { params: { page, project } }).then(unwrap),
   historyProjects: () => http.get(`${base}/history/projects`).then(unwrap),
+  archives: page => http.get(`${base}/history/archives`, { params: { page } }).then(unwrap),
+  archivedDetail: (id, page) => http.get(`${base}/history/archives/${id}`, { params: { page } }).then(unwrap),
   historyPartProjects: scans => http.get(`${base}/history/part-projects`, { params: { scans } }).then(unwrap),
   resolvePn: pn => http.get(`${base}/resolve-pn`, { params: { pn } }).then(unwrap),
   detail: (id, page = 1) => http.get(`${base}/${id}`, { params: { page } }).then(unwrap),
@@ -19,6 +21,7 @@ export const ecoPackInventoryApi = {
   }).then(unwrap),
   labelPdf: id => http.get(`${base}/${id}/label.pdf`, { responseType: 'blob' }).then(response => response.data),
   clearScans: id => http.delete(`${base}/${id}/scans`).then(unwrap),
+  archiveHistoryLot: id => http.delete(`${base}/${id}`).then(unwrap),
   clearAll: () => http.delete(`${base}/all`).then(unwrap),
   scan: (id, label, confirmDuplicate = false) =>
     http.post(`${base}/${id}/scans`, { label, confirmDuplicate }).then(unwrap),

@@ -20,6 +20,7 @@ public class EcoPackInventoryService {
     private final DouchageRepository references;
 
     public record Page(java.util.List<EcoPackInventoryRepository.Inventory> lots, long total, int page) {}
+    public record ArchivePage(java.util.List<EcoPackInventoryRepository.ArchivedLot> lots, long total, int page) {}
     public record Detail(EcoPackInventoryRepository.Inventory lot,
                          java.util.List<EcoPackInventoryRepository.Piece> pieces,
                          long total, int page, String generatedS) {}
@@ -38,7 +39,21 @@ public class EcoPackInventoryService {
 
     public Detail detail(long id, int page) {
         validPage(page);
-        EcoPackInventoryRepository.Inventory lot = inventories.find(id);
+        return detail(inventories.find(id), page);
+    }
+
+    public ArchivePage archives(int page) {
+        validPage(page);
+        return new ArchivePage(inventories.archivedLots(page), inventories.archivedCount(), page);
+    }
+
+    public Detail archivedDetail(long id, int page) {
+        validPage(page);
+        return detail(inventories.findArchived(id), page);
+    }
+
+    private Detail detail(EcoPackInventoryRepository.Inventory lot, int page) {
+        long id = lot.id();
         String generatedS = lot.serialCode() == null || lot.serialCode().isBlank()
                 ? "SINV" + id
                 : lot.serialCode();
@@ -145,6 +160,10 @@ public class EcoPackInventoryService {
 
     public void clearAll() {
         inventories.clearAll();
+    }
+
+    public void archiveHistoryLot(long id) {
+        inventories.archiveHistoryLot(id);
     }
 
     public Detail clearScans(long id) {

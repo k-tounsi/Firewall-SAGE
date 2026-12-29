@@ -29,7 +29,7 @@ public class EcoPackInventoryController {
     @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
     public ResponseEntity<ApiResponse<Void>> accessDenied(org.springframework.security.access.AccessDeniedException error) {
         String message = error.getMessage();
-        if (message == null || message.equals("Access Denied")) message = "Cette action d’administration nécessite un rôle administrateur.";
+        if (message == null || message.equals("Access Denied")) message = "Vous n’avez pas les droits nécessaires pour effectuer cette action.";
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(ApiResponse.error(message));
     }
     public record CreateRequest(Integer quantity, String mode, String pn, String serial, String poste) {}
@@ -50,6 +50,19 @@ public class EcoPackInventoryController {
     @GetMapping("/history/projects")
     public ApiResponse<java.util.List<String>> historyProjects() {
         return ApiResponse.ok(inventoryRepository.historyProjects());
+    }
+
+    @GetMapping("/history/archives")
+    @PreAuthorize("hasRole('SUPERADMIN')")
+    public ApiResponse<EcoPackInventoryService.ArchivePage> archives(@RequestParam(defaultValue = "1") int page) {
+        return ApiResponse.ok(service.archives(page));
+    }
+
+    @GetMapping("/history/archives/{id}")
+    @PreAuthorize("hasRole('SUPERADMIN')")
+    public ApiResponse<EcoPackInventoryService.Detail> archivedDetail(@PathVariable long id,
+                                                                      @RequestParam(defaultValue = "1") int page) {
+        return ApiResponse.ok(service.archivedDetail(id, page));
     }
 
     @GetMapping("/history/part-projects")
@@ -160,8 +173,15 @@ public class EcoPackInventoryController {
         return ApiResponse.ok(service.clearScans(id));
     }
 
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('SUPERADMIN')")
+    public ApiResponse<Void> archiveHistoryLot(@PathVariable long id) {
+        service.archiveHistoryLot(id);
+        return ApiResponse.ok(null, "Le lot d’inventaire a été archivé.");
+    }
+
     @DeleteMapping("/all")
-    @PreAuthorize("hasAnyRole('ADMIN','SUPERADMIN')")
+    @PreAuthorize("hasRole('SUPERADMIN')")
     public ApiResponse<Void> clearAll() {
         service.clearAll();
         return ApiResponse.ok(null, "Tout l'historique inventaire a ete supprimé.");

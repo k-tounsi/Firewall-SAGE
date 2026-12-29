@@ -21,7 +21,7 @@ import java.util.Optional;
 @DependsOn("douchageRepository")
 @RequiredArgsConstructor
 public class EcoPackInventoryRepository {
-    private static final String HISTORY_LOT_CONDITION = " WHERE NVL(i.SCAN_COUNT,0)>0";
+    private static final String HISTORY_LOT_CONDITION = " WHERE i.ARCHIVED_AT IS NULL AND NVL(i.SCAN_COUNT,0)>0";
     private static final List<String> HISTORY_PROJECTS = List.of(
             "ALFA965", "AUDI", "CR3", "J4U", "P6", "P674", "P7", "PANDA139", "SK316_7", "SK336");
     private final JdbcTemplate db;
@@ -42,6 +42,8 @@ public class EcoPackInventoryRepository {
                     quantityKnown ? "CONNUE" : "RAFALE", null, null, 0, false, null, null);
         }
     }
+
+    public record ArchivedLot(Inventory lot, LocalDateTime archivedAt) {}
     public record Piece(long id, long inventoryId, String label, String result,
                         LocalDate pieceDate, LocalDateTime scannedAt, String operator, String indicator,
                         long indicatorCount) {
@@ -71,7 +73,8 @@ public class EcoPackInventoryRepository {
     public List<HistoryPartProject> historyPartProjects(boolean scans) {
         var catalogueProjects = java.util.Set.copyOf(quality.getProjectNames());
         String source = scans
-                ? " FROM SYSTEM.ECOPACK_INVENTORY_SCAN i WHERE i.PN IS NOT NULL"
+                ? " FROM SYSTEM.ECOPACK_INVENTORY_SCAN i JOIN SYSTEM.ECOPACK_INVENTORY lot"
+                        + " ON lot.ID=i.INVENTORY_ID WHERE lot.ARCHIVED_AT IS NULL AND i.PN IS NOT NULL"
                 : " FROM SYSTEM.ECOPACK_INVENTORY i" + HISTORY_LOT_CONDITION + " AND i.PN IS NOT NULL";
         var matches = new java.util.ArrayList<HistoryPartProject>();
         for (String project : HISTORY_PROJECTS) {
@@ -109,7 +112,7 @@ public class EcoPackInventoryRepository {
 
     public HistoryPage scanHistory(String search, String pn, String project, String status, LocalDate date, int page) {
         if (page < 1 || page > 1000000) throw new IllegalArgumentException("Page invalide.");
-        StringBuilder where = new StringBuilder(" FROM SYSTEM.ECOPACK_INVENTORY_SCAN s JOIN SYSTEM.ECOPACK_INVENTORY i ON i.ID=s.INVENTORY_ID WHERE 1=1");
+        StringBuilder where = new StringBuilder(" FROM SYSTEM.ECOPACK_INVENTORY_SCAN s JOIN SYSTEM.ECOPACK_INVENTORY i ON i.ID=s.INVENTORY_ID WHERE i.ARCHIVED_AT IS NULL");
         var args = new java.util.ArrayList<Object>();
         if (search != null && !search.isBlank()) {
             where.append(" AND (UPPER(s.LABEL) LIKE ? OR UPPER(s.PN) LIKE ? OR UPPER(i.SERIAL_CODE) LIKE ? OR UPPER(s.OPERATOR_NAME) LIKE ? OR TO_CHAR(i.ID) LIKE ?)");
@@ -179,6 +182,7 @@ public class EcoPackInventoryRepository {
         ensureColumn("ECOPACK_INVENTORY", "MELANGE_REFS",
                 "CLOB");
         ensureColumn("ECOPACK_INVENTORY", "COMPLETED_AT", "TIMESTAMP");
+        ensureColumn("ECOPACK_INVENTORY", "ARCHIVED_AT", "TIMESTAMP");
         ensureColumn("ECOPACK_INVENTORY", "DESCRIPTION", "VARCHAR2(100 CHAR)");
         Integer descriptionLength = db.queryForObject("""
                 SELECT CHAR_LENGTH FROM ALL_TAB_COLUMNS
@@ -241,7 +245,7 @@ public class EcoPackInventoryRepository {
               i.SERIAL_CODE,
               NVL(i.DOUBLON_COUNT,0) DOUBLON_COUNT,
               NVL(i.MELANGE,0) MELANGE,
-              i.MELANGE_REFS,i.DESCRIPTION
+              i.MELANGE_REFS,i.DESCRIPTION,i.ARCHIVED_AT
             FROM SYSTEM.ECOPACK_INVENTORY i
             """;
     private static final RowMapper<Inventory> INVENTORY = (rs, row) -> new Inventory(
@@ -319,7 +323,22 @@ public class EcoPackInventoryRepository {
     }
 
     public Inventory find(long id) {
-        return db.queryForObject(INVENTORY_SQL + " WHERE i.ID=?", INVENTORY, id);
+        return db.queryForObject(INVENTORY_SQL + " WHERE i.ID=? AND i.ARCHIVED_AT IS NULL", INVENTORY, id);
+    }
+
+    public Inventory findArchived(long id) {
+        return db.queryForObject(INVENTORY_SQL + " WHERE i.ID=? AND i.ARCHIVED_AT IS NOT NULL", INVENTORY, id);
+    }
+
+    public List<ArchivedLot> archivedLots(int page) {
+        return db.query(INVENTORY_SQL + " WHERE i.ARCHIVED_AT IS NOT NULL"
+                        + " ORDER BY i.ARCHIVED_AT DESC, i.ID DESC OFFSET ? ROWS FETCH NEXT 50 ROWS ONLY",
+                (rs, row) -> new ArchivedLot(INVENTORY.mapRow(rs, row), rs.getTimestamp("ARCHIVED_AT").toLocalDateTime()),
+                (page - 1L) * 50);
+    }
+
+    public long archivedCount() {
+        return db.queryForObject("SELECT COUNT(*) FROM SYSTEM.ECOPACK_INVENTORY WHERE ARCHIVED_AT IS NOT NULL", Long.class);
     }
 
     public LocalDateTime completionDate(long id) {
@@ -335,7 +354,8 @@ public class EcoPackInventoryRepository {
     }
 
     public void lock(long id) {
-        db.queryForObject("SELECT ID FROM SYSTEM.ECOPACK_INVENTORY WHERE ID=? FOR UPDATE", Long.class, id);
+        db.queryForObject("SELECT ID FROM SYSTEM.ECOPACK_INVENTORY WHERE ID=? AND ARCHIVED_AT IS NULL FOR UPDATE",
+                Long.class, id);
     }
 
     public List<Inventory> list(int page, String project) {
@@ -577,8 +597,18 @@ public class EcoPackInventoryRepository {
                 """, id);
     }
 
+    public void archiveHistoryLot(long id) {
+        int archived = db.update("UPDATE SYSTEM.ECOPACK_INVENTORY i SET ARCHIVED_AT=CURRENT_TIMESTAMP"
+                + HISTORY_LOT_CONDITION + " AND i.ID=?", id);
+        if (archived == 0) throw new java.util.NoSuchElementException();
+    }
+
     public void clearAll() {
-        db.update("DELETE FROM SYSTEM.ECOPACK_INVENTORY_SCAN");
-        db.update("DELETE FROM SYSTEM.ECOPACK_INVENTORY");
+        db.queryForList("SELECT ID FROM SYSTEM.ECOPACK_INVENTORY WHERE ARCHIVED_AT IS NULL FOR UPDATE", Long.class);
+        db.update("""
+                DELETE FROM SYSTEM.ECOPACK_INVENTORY_SCAN
+                WHERE INVENTORY_ID IN (SELECT ID FROM SYSTEM.ECOPACK_INVENTORY WHERE ARCHIVED_AT IS NULL)
+                """);
+        db.update("DELETE FROM SYSTEM.ECOPACK_INVENTORY WHERE ARCHIVED_AT IS NULL");
     }
 }
