@@ -201,8 +201,8 @@ public class EcoPackInventoryService {
     private String normalizeDescription(String description) {
         if (description == null || description.isBlank()) return null;
         String value = description.strip();
-        if (value.length() > 30 || value.codePoints().anyMatch(Character::isISOControl)) {
-            throw new IllegalArgumentException("La description doit tenir sur une ligne de 30 caractères maximum.");
+        if (value.length() > 45 || value.codePoints().anyMatch(Character::isISOControl)) {
+            throw new IllegalArgumentException("La description doit tenir sur une ligne de 45 caractères maximum.");
         }
         return value;
     }

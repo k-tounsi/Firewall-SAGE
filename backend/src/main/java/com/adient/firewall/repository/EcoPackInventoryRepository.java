@@ -179,7 +179,14 @@ public class EcoPackInventoryRepository {
         ensureColumn("ECOPACK_INVENTORY", "MELANGE_REFS",
                 "CLOB");
         ensureColumn("ECOPACK_INVENTORY", "COMPLETED_AT", "TIMESTAMP");
-        ensureColumn("ECOPACK_INVENTORY", "DESCRIPTION", "VARCHAR2(30 CHAR)");
+        ensureColumn("ECOPACK_INVENTORY", "DESCRIPTION", "VARCHAR2(45 CHAR)");
+        Integer descriptionLength = db.queryForObject("""
+                SELECT CHAR_LENGTH FROM ALL_TAB_COLUMNS
+                WHERE OWNER='SYSTEM' AND TABLE_NAME='ECOPACK_INVENTORY' AND COLUMN_NAME='DESCRIPTION'
+                """, Integer.class);
+        if (descriptionLength != null && descriptionLength < 45) {
+            db.execute("ALTER TABLE SYSTEM.ECOPACK_INVENTORY MODIFY (DESCRIPTION VARCHAR2(45 CHAR))");
+        }
         ensure("ECOPACK_INVENTORY_SCAN", """
                 CREATE TABLE SYSTEM.ECOPACK_INVENTORY_SCAN (
                     ID NUMBER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

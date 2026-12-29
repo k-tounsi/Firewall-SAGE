@@ -43,7 +43,7 @@ final class ContainerLabelRenderer {
             }
             canvas.setLineWidth(1);
             if (label.description() != null) {
-                text(canvas, bold, "Description : " + label.description(), 28, 49, 13, false, 270);
+                text(canvas, bold, "Commentaire : " + label.description(), 28, 29, 13, false, 539);
             }
             canvas.rectangle(331, 240, 233, 73);
             canvas.stroke();
@@ -57,9 +57,10 @@ final class ContainerLabelRenderer {
             barcode.setFont(null);
             Image bars = barcode.createImageWithBarcode(canvas, null, null);
             bars.scaleToFit(190, 90);
-            bars.setAbsolutePosition(447.5f - bars.getScaledWidth() / 2, 70);
+            int barcodeOffset = label.description() == null ? 0 : 22;
+            bars.setAbsolutePosition(447.5f - bars.getScaledWidth() / 2, 70 + barcodeOffset);
             document.add(bars);
-            text(canvas, bold, label.barcode(), 447.5f, 45, 16, true, 220);
+            text(canvas, bold, label.barcode(), 447.5f, 45 + barcodeOffset, 16, true, 220);
             document.close();
             return output.toByteArray();
         } catch (Exception error) {
@@ -87,14 +88,14 @@ final class ContainerLabelRenderer {
                 ^FO40,765^GB732,2,2^FS
                 ^FO40,790^A0N,30,30^FB732,1,0,L^FD%s^FS
                 ^FO40,845^GB732,2,2^FS
-                %s^FO95,910^BY3^BCN,165,Y,N,N^FD%s^FS
+                %s^FO95,%d^BY3^BCN,165,Y,N,N^FD%s^FS
                 ^XZ
                 """.formatted(safe(label.title()), safe(label.reference()), safe(label.lot()),
                 safe(label.container()), safe(label.context()), safe(label.count()),
                 safe(label.operator()), safe(label.finished()),
-                label.description() == null ? "" : "^FO40,855^A0N,24,16^FB732,1,0,L^FDDescription : "
+                label.description() == null ? "" : "^FO40,855^A0N,24,12^FB732,1,0,L^FDCommentaire : "
                         + safe(label.description()) + "^FS\n",
-                safe(label.barcode())))
+                label.description() == null ? 910 : 898, safe(label.barcode())))
                 .getBytes(StandardCharsets.UTF_8);
     }
 

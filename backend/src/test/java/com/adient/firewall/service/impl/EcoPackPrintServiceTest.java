@@ -28,7 +28,7 @@ class EcoPackPrintServiceTest {
             assertTrue(text.contains("Dernier scan enregistré : 19/12/2026 13:14:50"));
             assertFalse(text.contains("Fin du contrôle : 19/12/2026"));
             assertFalse(text.contains("date non enregistrée"));
-            assertFalse(text.contains("Description"));
+            assertFalse(text.contains("Commentaire"));
         } finally { reader.close(); }
     }
 
@@ -60,8 +60,9 @@ class EcoPackPrintServiceTest {
         var printers = mock(DouchageRepository.class);
         var inventory = mock(EcoPackInventoryRepository.class);
         var service = new EcoPackPrintService(printers, inventory);
+        String description = "W".repeat(45);
         var lot = new EcoPackInventoryRepository.Inventory(128, 3, "6878136-AD", "6878136-AD", "5235",
-                "TERMINE", LocalDateTime.now(), 3, true, true, 3, "CONNUE", null, "LDLDL", 0, false, null, "Bac vérifié");
+                "TERMINE", LocalDateTime.now(), 3, true, true, 3, "CONNUE", null, "LDLDL", 0, false, null, description);
         when(inventory.find(128)).thenReturn(lot);
         when(inventory.completionDate(128)).thenReturn(LocalDateTime.of(2026, 12, 22, 17, 42, 11));
 
@@ -79,7 +80,7 @@ class EcoPackPrintServiceTest {
                 assertTrue(text.contains("Référence PN : 6878136-AD"));
                 int endOfControl = text.indexOf("Fin du contrôle : 22/12/2026 17:42:11");
                 assertTrue(endOfControl >= 0);
-                assertTrue(text.indexOf("Description : Bac vérifié") > endOfControl);
+                assertTrue(text.indexOf("Commentaire : " + description) > endOfControl);
                 assertFalse(text.contains("SIMULATION"));
             } finally { reader.close(); }
         } catch (Exception error) {

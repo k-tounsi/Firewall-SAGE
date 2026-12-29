@@ -125,6 +125,7 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
   const inFlight = useRef(false)
   const attempted = useRef(null)
   const input = useRef(null)
+  const pieceSequence = useRef(null)
   const setupPnInput = useRef(null)
   const setupQuantityInput = useRef(null)
   const setupSerialInput = useRef(null)
@@ -137,6 +138,9 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
   const owner = detail?.lot.operator === user?.matricule
   const canScan = canWrite && owner && (pda || section === 'inventory') && detail?.lot.status === 'EN_COURS'
   const completed = detail?.lot.status === 'TERMINE'
+  const sequence = pieceSequence.current
+  const pieceReady = scan.trim().length >= 5 && sequence?.value === scan
+    && sequence.lastAt - sequence.firstAt <= 90 * (scan.length - 1)
 
   useEffect(() => {
     const enable = () => {
@@ -354,10 +358,13 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
   useEffect(() => { setScanHistoryPage(1) }, [historyFilters])
 
   useEffect(() => {
-    if (!autoScan || !canScan || busy || !scan.trim() || attempted.current === scan) return
-    const timer = window.setTimeout(() => scanPiece(), 300)
+    if (!canScan || busy || !scan || attempted.current === scan) return
+    const timer = window.setTimeout(() => {
+      if (!pieceReady) setScan('')
+      else if (autoScan) scanPiece()
+    }, 300)
     return () => window.clearTimeout(timer)
-  }, [autoScan, canScan, scan, busy])
+  }, [autoScan, canScan, scan, busy, pieceReady])
 
   useEffect(() => {
     if (canScan && !busy) input.current?.focus()
@@ -602,8 +609,8 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
       ...options,
       title: 'Ajouter un commentaire',
       input: 'text',
-      inputLabel: 'Description (30 caractères maximum)',
-      inputAttributes: { maxlength: '30' },
+      inputLabel: 'Description (45 caractères maximum)',
+      inputAttributes: { maxlength: '45' },
       showCancelButton: true,
       confirmButtonText: 'Valider',
       cancelButtonText: 'Continuer sans commentaire',
@@ -652,9 +659,38 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
     })
   }
 
+  function changePieceInput(event) {
+    const nextValue = event.target.value
+    const previous = pieceSequence.current
+    const now = performance.now()
+    const appending = Boolean(scan) && nextValue.startsWith(scan) && nextValue.length > scan.length
+    const continuing = appending && previous?.value === scan && !previous.pasted && now - previous.lastAt <= 220
+    let value = nextValue
+    if (scan && !continuing) {
+      value = appending ? nextValue.slice(scan.length) : (event.nativeEvent.data ?? '')
+    }
+    pieceSequence.current = { value, firstAt: continuing ? previous.firstAt : now, lastAt: now }
+    attempted.current = null
+    setScan(value)
+  }
+
+  function pastePieceInput(event) {
+    event.preventDefault()
+    if (busy || inFlight.current) return
+    const value = event.clipboardData.getData('text/plain').trim()
+    if (value.length < 5 || value.length > 512 || /[\r\n]/.test(value)) return
+    pieceSequence.current = { value, firstAt: 0, lastAt: 0, pasted: true }
+    attempted.current = null
+    setScan(value)
+  }
+
+  function handlePieceEnter(event) {
+    if (event.key === 'Enter' && !event.nativeEvent.isComposing) scanPiece(event)
+  }
+
   function scanPiece(event) {
     event?.preventDefault()
-    if (!canScan || inFlight.current || !scan.trim()) return
+    if (!canScan || inFlight.current || !pieceReady || scan.length > 512) return
     const value = scan
     attempted.current = value
     run(async () => {
@@ -921,15 +957,15 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
 
         {detail && ['EN_COURS', 'TERMINE'].includes(detail.lot.status) && canScan && <section className="inventory-pda-scanner">
           <label htmlFor="inventory-piece">Scanner une pièce</label>
-          <input id="inventory-piece" ref={input} value={scan} maxLength={512} readOnly={busy}
-            autoComplete="off" spellCheck={false}
-            onChange={event => { attempted.current = null; setScan(event.target.value) }} />
+          <input id="inventory-piece" ref={input} value={scan} readOnly={busy} maxLength={512}
+            autoComplete="off" spellCheck={false} onChange={changePieceInput} onKeyDown={handlePieceEnter}
+            onPaste={pastePieceInput} onDrop={event => event.preventDefault()} />
           <label className="inventory-pda-auto">
             <input type="checkbox" checked={autoScan} disabled={busy}
               onChange={event => setAutoScan(event.target.checked)} />
             Validation automatique
           </label>
-          <button type="button" className="inventory-pda-secondary" disabled={busy || !scan.trim()}
+          <button type="button" className="inventory-pda-secondary" disabled={busy || !pieceReady}
             onClick={scanPiece}>Valider</button>
         </section>}
         {result && <div role="status" className={`inventory-pda-result ${result.duplicate ? 'duplicate' : result.result.toLowerCase()}`}>
@@ -1326,11 +1362,11 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
                   Validation automatique (douchette)
                 </label>
                 <label htmlFor="inventory-piece">Scanner une étiquette de pièce</label>
-                <input id="inventory-piece" ref={input} className="form-input" value={scan} maxLength={512} readOnly={busy}
-                  autoComplete="off" spellCheck={false}
-                  onChange={event => { attempted.current = null; setScan(event.target.value) }} />
-                {!autoScan && <button type="submit" className="btn btn-primary" disabled={busy || !scan.trim()}>Valider la pièce</button>}
-                <p>{autoScan ? 'Validation après 300 ms sans saisie. Attendez le résultat avant le scan suivant.' : 'Appuyez sur Entrée pour valider.'}</p>
+                <input id="inventory-piece" ref={input} className="form-input" value={scan} readOnly={busy} maxLength={512}
+                  autoComplete="off" spellCheck={false} onChange={changePieceInput} onKeyDown={handlePieceEnter}
+                  onPaste={pastePieceInput} onDrop={event => event.preventDefault()} />
+                {!autoScan && <button type="submit" className="btn btn-primary" disabled={busy || !pieceReady}>Valider la pièce</button>}
+                <p>{autoScan ? 'Attendez le résultat avant le scan suivant.' : 'Cliquez sur Valider la pièce après le scan.'}</p>
               </form>}
               {result && <div role="status" className={`douchage-result ${result.duplicate ? 'duplicate' : result.result.toLowerCase()}`}>
                 <strong>{result.duplicate ? 'DOUBLON' : result.result}</strong> — {result.message}
