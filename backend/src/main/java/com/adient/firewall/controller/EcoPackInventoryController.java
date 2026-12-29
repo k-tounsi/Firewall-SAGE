@@ -134,10 +134,10 @@ public class EcoPackInventoryController {
     }
 
     @PutMapping("/{id}/description")
+    @PreAuthorize("isAuthenticated()")
     public ApiResponse<EcoPackInventoryService.Detail> describeCompletedLot(@PathVariable long id,
-                                                                             @RequestBody DescriptionRequest request,
-                                                                             Authentication auth) {
-        return ApiResponse.ok(service.describeCompletedLot(id, auth.getName(), request.description(), isAdmin(auth)));
+                                                                             @RequestBody DescriptionRequest request) {
+        return ApiResponse.ok(service.describeCompletedLot(id, request.description()));
     }
 
     @PostMapping("/{id}/scans/last/cancel")
@@ -174,7 +174,7 @@ public class EcoPackInventoryController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('SUPERADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN','SUPERADMIN')")
     public ApiResponse<Void> archiveHistoryLot(@PathVariable long id) {
         service.archiveHistoryLot(id);
         return ApiResponse.ok(null, "Le lot d’inventaire a été archivé.");

@@ -120,8 +120,8 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
   const requestedSection = new URLSearchParams(location.search).get('tab')
   const section = suppliedSection || (['history', 'reporting'].includes(requestedSection) ? requestedSection : 'inventory')
   const navigate = useNavigate()
-  const { user, can, logout, isAdmin } = useAuth()
-  const canWrite = ['operator', 'operateur'].includes(String(user?.role || '').toLowerCase()) || can('douchage', 'write')
+  const { user, can, logout, isAdmin, isOperateur } = useAuth()
+  const canWrite = isOperateur || can('douchage', 'write')
   const administrator = isAdmin || ['ADMIN', 'SUPERADMIN'].includes(String(user?.role || '').toUpperCase())
   const superAdministrator = user?.role?.toUpperCase() === 'SUPERADMIN'
   const [pdaTab, setPdaTab] = useState('scan')
@@ -679,10 +679,6 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
     })
   }
 
-  function canEditLotComment(lot) {
-    return lot.status === 'TERMINE' && (administrator || (canWrite && lot.operator === user?.matricule))
-  }
-
   function editLotComment(lot) {
     run(async () => {
       const result = await descriptionDialog(
@@ -891,7 +887,7 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
   }
 
   async function archiveHistoryLot(lot) {
-    if (!superAdministrator) return
+    if (!administrator) return
     if (!(await confirmAction(`Archiver le lot d’inventaire #${lot.id} et masquer ses scans de l’historique ?`))) return
     run(async () => {
       await api.archiveHistoryLot(lot.id)
@@ -1066,7 +1062,7 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
             <td>#{lot.id}</td><td>{lot.pn || 'En attente'}</td><td>{lot.serialCode || `SINV${lot.id}`}</td>
             <td>{lot.progress} / {lot.quantity}</td><td>{lot.status}</td>
             <td><button type="button" className="inventory-pda-secondary" onClick={() => open(lot.id)}>Ouvrir</button>
-              {canEditLotComment(lot) && <button type="button" className="inventory-pda-secondary" disabled={busy}
+              {lot.status === 'TERMINE' && <button type="button" className="inventory-pda-secondary" disabled={busy}
                 onClick={() => editLotComment(lot)}>Ajouter / modifier un commentaire</button>}
               {canWrite && lot.status === 'TERMINE' && lot.pn && lot.serialCode && <button type="button" className="inventory-pda-secondary" onClick={() => recheck(lot)}>Revérifier</button>}</td>
           </tr>)}
@@ -1226,10 +1222,10 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
                   <button type="button" className="btn btn-outline" disabled={busy} onClick={() => printInventoryLabel(lot.id)}>Imprimer A5</button>
                   <button type="button" className="btn btn-outline" disabled={busy} onClick={() => saveInventoryLabelPdf(lot.id)}>PDF</button>
                 </>}
-                {canEditLotComment(lot) && <button type="button" className="btn btn-outline" disabled={busy}
+                {lot.status === 'TERMINE' && <button type="button" className="btn btn-outline" disabled={busy}
                   onClick={() => editLotComment(lot)}>Ajouter / modifier un commentaire</button>}
                 {canWrite && lot.status === 'TERMINE' && lot.pn && lot.serialCode && <button type="button" className="btn btn-outline" onClick={() => recheck(lot)}>Revérifier</button>}
-                {superAdministrator && <button type="button" className="btn inventory-danger-outline" disabled={busy || historyLoading}
+                {administrator && <button type="button" className="btn inventory-danger-outline" disabled={busy || historyLoading}
                   aria-label={`Supprimer le lot #${lot.id}`} onClick={() => archiveHistoryLot(lot)}>Supprimer</button>}</td>
             </tr>)}
             {!filteredHistoryLots.length && <tr><td colSpan={8}>Aucun lot d’inventaire pour ces filtres.</td></tr>}</tbody>

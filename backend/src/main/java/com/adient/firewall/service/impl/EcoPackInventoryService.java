@@ -205,13 +205,9 @@ public class EcoPackInventoryService {
         return detail(id, 1);
     }
 
-    public Detail describeCompletedLot(long id, String operator, String description, boolean administrator) {
-        String actor = DouchageRules.operator(operator);
+    public Detail describeCompletedLot(long id, String description) {
         inventories.lock(id);
         EcoPackInventoryRepository.Inventory lot = inventories.find(id);
-        if (!administrator && !lot.operator().equals(actor)) {
-            throw new AccessDeniedException("Ce lot appartient à un autre opérateur.");
-        }
         if (!"TERMINE".equals(lot.status())) {
             throw new IllegalArgumentException("Le lot doit être terminé pour modifier son commentaire.");
         }
