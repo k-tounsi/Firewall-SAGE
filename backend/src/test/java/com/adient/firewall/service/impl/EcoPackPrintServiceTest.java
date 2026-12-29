@@ -60,7 +60,7 @@ class EcoPackPrintServiceTest {
         var printers = mock(DouchageRepository.class);
         var inventory = mock(EcoPackInventoryRepository.class);
         var service = new EcoPackPrintService(printers, inventory);
-        String description = "W".repeat(45);
+        String description = "W".repeat(30) + "\n" + "M".repeat(30) + "\n" + "W".repeat(30) + "\n" + "M".repeat(7);
         var lot = new EcoPackInventoryRepository.Inventory(128, 3, "6878136-AD", "6878136-AD", "5235",
                 "TERMINE", LocalDateTime.now(), 3, true, true, 3, "CONNUE", null, "LDLDL", 0, false, null, description);
         when(inventory.find(128)).thenReturn(lot);
@@ -78,9 +78,9 @@ class EcoPackPrintServiceTest {
                 assertTrue(text.contains("CONTENU DU CONTENANT"));
                 assertTrue(text.contains("INVENTAIRE CONFORME"));
                 assertTrue(text.contains("Référence PN : 6878136-AD"));
-                int endOfControl = text.indexOf("Fin du contrôle : 22/12/2026 17:42:11");
-                assertTrue(endOfControl >= 0);
-                assertTrue(text.indexOf("Commentaire : " + description) > endOfControl);
+                assertTrue(text.contains("Fin du contrôle : 22/12/2026 17:42:11"));
+                assertFalse(text.contains("Commentaire"));
+                assertTrue(text.replaceAll("\\s+", "").contains(description.replace("\n", "")));
                 assertFalse(text.contains("SIMULATION"));
             } finally { reader.close(); }
         } catch (Exception error) {

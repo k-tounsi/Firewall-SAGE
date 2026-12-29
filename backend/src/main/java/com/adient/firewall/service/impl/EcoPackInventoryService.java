@@ -186,13 +186,15 @@ public class EcoPackInventoryService {
         return detail(id, 1);
     }
 
-    public Detail describeCompletedLot(long id, String operator, String description) {
+    public Detail describeCompletedLot(long id, String operator, String description, boolean administrator) {
         String actor = DouchageRules.operator(operator);
         inventories.lock(id);
         EcoPackInventoryRepository.Inventory lot = inventories.find(id);
-        if (!lot.operator().equals(actor)) throw new AccessDeniedException("Ce lot appartient à un autre opérateur.");
-        if (!"TERMINE".equals(lot.status()) || !"CONNUE".equals(lot.mode())) {
-            throw new IllegalArgumentException("Le lot en quantité connue doit être terminé.");
+        if (!administrator && !lot.operator().equals(actor)) {
+            throw new AccessDeniedException("Ce lot appartient à un autre opérateur.");
+        }
+        if (!"TERMINE".equals(lot.status())) {
+            throw new IllegalArgumentException("Le lot doit être terminé pour modifier son commentaire.");
         }
         inventories.setDescription(id, normalizeDescription(description));
         return detail(id, 1);
@@ -200,9 +202,10 @@ public class EcoPackInventoryService {
 
     private String normalizeDescription(String description) {
         if (description == null || description.isBlank()) return null;
-        String value = description.strip();
-        if (value.length() > 45 || value.codePoints().anyMatch(Character::isISOControl)) {
-            throw new IllegalArgumentException("La description doit tenir sur une ligne de 45 caractères maximum.");
+        String value = description.replace("\r\n", "\n").replace('\r', '\n').strip();
+        if (value.length() > 100 || value.lines().count() > 4
+                || value.codePoints().anyMatch(character -> character != '\n' && Character.isISOControl(character))) {
+            throw new IllegalArgumentException("La description est limitée à 100 caractères et 4 lignes saisies.");
         }
         return value;
     }

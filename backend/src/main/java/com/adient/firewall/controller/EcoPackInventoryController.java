@@ -124,7 +124,7 @@ public class EcoPackInventoryController {
     public ApiResponse<EcoPackInventoryService.Detail> describeCompletedLot(@PathVariable long id,
                                                                              @RequestBody DescriptionRequest request,
                                                                              Authentication auth) {
-        return ApiResponse.ok(service.describeCompletedLot(id, auth.getName(), request.description()));
+        return ApiResponse.ok(service.describeCompletedLot(id, auth.getName(), request.description(), isAdmin(auth)));
     }
 
     @PostMapping("/{id}/scans/last/cancel")

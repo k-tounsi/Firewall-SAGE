@@ -4,6 +4,7 @@ import com.adient.firewall.dto.DouchageDto.Reference;
 import com.adient.firewall.repository.DouchageRepository;
 import com.adient.firewall.repository.EcoPackInventoryRepository;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.access.AccessDeniedException;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
@@ -30,6 +31,21 @@ class EcoPackInventoryServiceTest {
         service.create("CONNUE", 60, pn, "S260154365", null, "123");
         verify(inventories).create("CONNUE", 60, pn, champ, "260154365", null, "123");
         verify(inventories, never()).clearScans(anyLong());
+    }
+
+    @Test
+    void completedRafaleCommentCanBeUpdatedByOwnerOrAdministrator() {
+        var closed = new EcoPackInventoryRepository.Inventory(7, 2, pn, champ, "123", "TERMINE",
+                LocalDateTime.now(), 2, true, true, 2, "RAFALE", null, "AUTO-7", 0, false, null, null);
+        when(inventories.find(7)).thenReturn(closed);
+
+        service.describeCompletedLot(7, "123", "Vérifié\nBac conforme", false);
+        assertThrows(AccessDeniedException.class, () -> service.describeCompletedLot(7, "456", "Autre", false));
+        service.describeCompletedLot(7, "456", " ", true);
+
+        verify(inventories).setDescription(7, "Vérifié\nBac conforme");
+        verify(inventories).setDescription(7, null);
+        verify(inventories, never()).setDescription(7, "Autre");
     }
 
     @Test

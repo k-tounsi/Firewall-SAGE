@@ -605,15 +605,24 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
     })
     if (!choice.isConfirmed) return save(null)
 
-    const entry = await Swal.fire({
-      ...options,
-      title: 'Ajouter un commentaire',
-      input: 'text',
-      inputLabel: 'Description (45 caractères maximum)',
-      inputAttributes: { maxlength: '45' },
+    const entry = await descriptionDialog(save, '', 'Continuer sans commentaire')
+    return entry.isConfirmed ? entry.value : save(null)
+  }
+
+  function descriptionDialog(save, value, cancelButtonText) {
+    return Swal.fire({
+      allowOutsideClick: false,
+      allowEscapeKey: false,
+      returnFocus: false,
+      title: 'Ajouter / modifier un commentaire',
+      input: 'textarea',
+      inputValue: value,
+      inputLabel: 'Description',
+      inputPlaceholder: '100 caractères et 4 lignes maximum',
+      inputAttributes: { maxlength: '100', rows: '4' },
       showCancelButton: true,
       confirmButtonText: 'Valider',
-      cancelButtonText: 'Continuer sans commentaire',
+      cancelButtonText,
       showLoaderOnConfirm: true,
       preConfirm: async value => {
         try {
@@ -626,7 +635,26 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
         }
       },
     })
-    return entry.isConfirmed ? entry.value : save(null)
+  }
+
+  function canEditLotComment(lot) {
+    return lot.status === 'TERMINE' && (administrator || (canWrite && lot.operator === user?.matricule))
+  }
+
+  function editLotComment(lot) {
+    run(async () => {
+      const result = await descriptionDialog(
+        description => api.describeCompletedLot(lot.id, description),
+        lot.description ?? '',
+        'Annuler',
+      )
+      if (!result.isConfirmed) return
+      const updatedLot = result.value.lot
+      const update = item => item.id === lot.id ? { ...item, description: updatedLot.description } : item
+      setHistoryLots(lots => lots.map(update))
+      setList(current => ({ ...current, lots: current.lots.map(update) }))
+      setDetail(current => current?.lot.id === lot.id ? { ...current, lot: update(current.lot) } : current)
+    })
   }
 
   async function finishRafale() {
@@ -983,6 +1011,8 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
             <td>#{lot.id}</td><td>{lot.pn || 'En attente'}</td><td>{lot.serialCode || `SINV${lot.id}`}</td>
             <td>{lot.progress} / {lot.quantity}</td><td>{lot.status}</td>
             <td><button type="button" className="inventory-pda-secondary" onClick={() => open(lot.id)}>Ouvrir</button>
+              {canEditLotComment(lot) && <button type="button" className="inventory-pda-secondary" disabled={busy}
+                onClick={() => editLotComment(lot)}>Ajouter / modifier un commentaire</button>}
               {canWrite && lot.status === 'TERMINE' && lot.pn && lot.serialCode && <button type="button" className="inventory-pda-secondary" onClick={() => recheck(lot)}>Revérifier</button>}</td>
           </tr>)}
           {!list.lots.length && <tr><td colSpan={6}>Aucun lot d’inventaire.</td></tr>}</tbody>
@@ -1138,6 +1168,8 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
                   <button type="button" className="btn btn-outline" disabled={busy} onClick={() => printInventoryLabel(lot.id)}>Imprimer A5</button>
                   <button type="button" className="btn btn-outline" disabled={busy} onClick={() => saveInventoryLabelPdf(lot.id)}>PDF</button>
                 </>}
+                {canEditLotComment(lot) && <button type="button" className="btn btn-outline" disabled={busy}
+                  onClick={() => editLotComment(lot)}>Ajouter / modifier un commentaire</button>}
                 {canWrite && lot.status === 'TERMINE' && lot.pn && lot.serialCode && <button type="button" className="btn btn-outline" onClick={() => recheck(lot)}>Revérifier</button>}</td>
             </tr>)}
             {!filteredHistoryLots.length && <tr><td colSpan={8}>Aucun lot d’inventaire pour ces filtres.</td></tr>}</tbody>

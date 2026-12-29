@@ -1,15 +1,21 @@
 package com.adient.firewall.service.impl;
 
 import com.lowagie.text.Document;
+import com.lowagie.text.DocumentException;
+import com.lowagie.text.Element;
+import com.lowagie.text.Font;
 import com.lowagie.text.Image;
+import com.lowagie.text.Phrase;
 import com.lowagie.text.Rectangle;
 import com.lowagie.text.pdf.Barcode128;
 import com.lowagie.text.pdf.BaseFont;
+import com.lowagie.text.pdf.ColumnText;
 import com.lowagie.text.pdf.PdfContentByte;
 import com.lowagie.text.pdf.PdfWriter;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.stream.Collectors;
 
 /** A5 label shared by inventory downloads and both Zebra print flows. */
 final class ContainerLabelRenderer {
@@ -42,10 +48,8 @@ final class ContainerLabelRenderer {
                 if (i < rows.length - 1) rule(canvas, baselines[i] - 21, 28, 297);
             }
             canvas.setLineWidth(1);
-            if (label.description() != null) {
-                text(canvas, bold, "Commentaire : " + label.description(), 28, 29, 13, false, 539);
-            }
-            canvas.rectangle(331, 240, 233, 73);
+            float countBoxBottom = 240;
+            canvas.rectangle(331, countBoxBottom, 233, 73);
             canvas.stroke();
             text(canvas, bold, "Pièces OK uniques :", 447.5f, 283, 16, true, 220);
             String count = label.count().replaceFirst("^Pièces OK uniques\\s*:\\s*", "");
@@ -57,15 +61,36 @@ final class ContainerLabelRenderer {
             barcode.setFont(null);
             Image bars = barcode.createImageWithBarcode(canvas, null, null);
             bars.scaleToFit(190, 90);
-            int barcodeOffset = label.description() == null ? 0 : 22;
-            bars.setAbsolutePosition(447.5f - bars.getScaledWidth() / 2, 70 + barcodeOffset);
+            float barcodeBottom = countBoxBottom - 14 - bars.getScaledHeight();
+            bars.setAbsolutePosition(447.5f - bars.getScaledWidth() / 2, barcodeBottom);
             document.add(bars);
-            text(canvas, bold, label.barcode(), 447.5f, 45 + barcodeOffset, 16, true, 220);
+            float barcodeTextBaseline = barcodeBottom - 19;
+            text(canvas, bold, label.barcode(), 447.5f, barcodeTextBaseline, 16, true, 220);
+            if (label.description() != null) {
+                float commentBoxTop = Math.min(141, barcodeTextBaseline - 7);
+                canvas.rectangle(325, 18, 245, commentBoxTop - 18);
+                canvas.stroke();
+                drawComment(canvas, bold, label.description(), commentBoxTop - 8);
+            }
             document.close();
             return output.toByteArray();
         } catch (Exception error) {
             throw new IllegalStateException("Impossible de générer l’étiquette A5.", error);
         }
+    }
+
+    private static void drawComment(PdfContentByte canvas, BaseFont font, String description, float top)
+            throws DocumentException {
+        for (int size = 13; size >= 8; size--) {
+            ColumnText comment = new ColumnText(canvas);
+            comment.setSimpleColumn(new Phrase(description, new Font(font, size)),
+                    331, 24, 564, top, size + 3, Element.ALIGN_LEFT);
+            if (!ColumnText.hasMoreText(ColumnText.duplicate(comment).go(true))) {
+                comment.go();
+                return;
+            }
+        }
+        throw new IllegalStateException("Le commentaire dépasse la zone prévue sur l’étiquette.");
     }
 
     static byte[] zpl(Label label) {
@@ -88,14 +113,15 @@ final class ContainerLabelRenderer {
                 ^FO40,765^GB732,2,2^FS
                 ^FO40,790^A0N,30,30^FB732,1,0,L^FD%s^FS
                 ^FO40,845^GB732,2,2^FS
-                %s^FO95,%d^BY3^BCN,165,Y,N,N^FD%s^FS
-                ^XZ
+                ^FO95,%d^BY3^BCN,165,Y,N,N^FD%s^FS
+                %s^XZ
                 """.formatted(safe(label.title()), safe(label.reference()), safe(label.lot()),
                 safe(label.container()), safe(label.context()), safe(label.count()),
                 safe(label.operator()), safe(label.finished()),
-                label.description() == null ? "" : "^FO40,855^A0N,24,12^FB732,1,0,L^FDCommentaire : "
-                        + safe(label.description()) + "^FS\n",
-                label.description() == null ? 910 : 898, safe(label.barcode())))
+                label.description() == null ? 910 : 898, safe(label.barcode()),
+                label.description() == null ? "" : "^FO40,1105^GB732,107,2^FS\n^FO48,1110^A0N,15,10^FB716,6,1,L^FD"
+                        + label.description().lines().map(ContainerLabelRenderer::safe)
+                                .collect(Collectors.joining("\\&")) + "^FS\n"))
                 .getBytes(StandardCharsets.UTF_8);
     }
 
