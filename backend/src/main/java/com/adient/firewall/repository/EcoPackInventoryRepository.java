@@ -30,16 +30,16 @@ public class EcoPackInventoryRepository {
     public record Inventory(long id, int quantity, String pn, String champ, String operator,
                             String status, LocalDateTime createdAt, long progress, boolean quantityKnown,
                             boolean started, long scanCount, String mode, String poste, String serialCode,
-                            long duplicateCount, boolean melange, String melangeRefs) {
+                            long duplicateCount, boolean melange, String melangeRefs, String description) {
         public Inventory(long id, int quantity, String pn, String champ, String operator,
                          String status, LocalDateTime createdAt, long progress) {
             this(id, quantity, pn, champ, operator, status, createdAt, progress, true, true, progress,
-                    "CONNUE", null, null, 0, false, null);
+                    "CONNUE", null, null, 0, false, null, null);
         }
         public Inventory(long id, int quantity, String pn, String champ, String operator,
                          String status, LocalDateTime createdAt, long progress, boolean quantityKnown) {
             this(id, quantity, pn, champ, operator, status, createdAt, progress, quantityKnown, true, progress,
-                    quantityKnown ? "CONNUE" : "RAFALE", null, null, 0, false, null);
+                    quantityKnown ? "CONNUE" : "RAFALE", null, null, 0, false, null, null);
         }
     }
     public record Piece(long id, long inventoryId, String label, String result,
@@ -179,6 +179,7 @@ public class EcoPackInventoryRepository {
         ensureColumn("ECOPACK_INVENTORY", "MELANGE_REFS",
                 "CLOB");
         ensureColumn("ECOPACK_INVENTORY", "COMPLETED_AT", "TIMESTAMP");
+        ensureColumn("ECOPACK_INVENTORY", "DESCRIPTION", "VARCHAR2(30 CHAR)");
         ensure("ECOPACK_INVENTORY_SCAN", """
                 CREATE TABLE SYSTEM.ECOPACK_INVENTORY_SCAN (
                     ID NUMBER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -233,7 +234,7 @@ public class EcoPackInventoryRepository {
               i.SERIAL_CODE,
               NVL(i.DOUBLON_COUNT,0) DOUBLON_COUNT,
               NVL(i.MELANGE,0) MELANGE,
-              i.MELANGE_REFS
+              i.MELANGE_REFS,i.DESCRIPTION
             FROM SYSTEM.ECOPACK_INVENTORY i
             """;
     private static final RowMapper<Inventory> INVENTORY = (rs, row) -> new Inventory(
@@ -242,7 +243,7 @@ public class EcoPackInventoryRepository {
             rs.getLong(9), rs.getInt(8) == 1,
             rs.getInt(10) == 1, rs.getLong(11), rs.getString(12),
             rs.getString(13), rs.getString(14), rs.getLong(15),
-            rs.getInt(16) == 1, rs.getString(17));
+            rs.getInt(16) == 1, rs.getString(17), rs.getString("DESCRIPTION"));
     private static final RowMapper<Piece> PIECE = (rs, row) -> new Piece(
             rs.getLong("ID"), rs.getLong("INVENTORY_ID"), rs.getString("LABEL"), rs.getString("RESULT"),
             rs.getDate("PIECE_DATE") == null ? null : rs.getDate("PIECE_DATE").toLocalDate(),
@@ -449,15 +450,19 @@ public class EcoPackInventoryRepository {
                 """, id);
     }
 
-    public long finish(long id) {
+    public void setDescription(long id, String description) {
+        db.update("UPDATE SYSTEM.ECOPACK_INVENTORY SET DESCRIPTION=? WHERE ID=?", description, id);
+    }
+
+    public long finish(long id, String description) {
         Long count = db.queryForObject("SELECT NVL(SCAN_COUNT,0) FROM SYSTEM.ECOPACK_INVENTORY WHERE ID=?", Long.class, id);
         long scanCount = count == null ? 0L : count;
         if (scanCount < 1) throw new IllegalArgumentException("Aucun code-barres n’a encore été scanné.");
         db.update("""
                 UPDATE SYSTEM.ECOPACK_INVENTORY
-                SET QUANTITY=?,QUANTITY_KNOWN=1,STATUS='TERMINE',COMPLETED_AT=CURRENT_TIMESTAMP
+                SET QUANTITY=?,QUANTITY_KNOWN=1,STATUS='TERMINE',COMPLETED_AT=CURRENT_TIMESTAMP,DESCRIPTION=?
                 WHERE ID=?
-                """, (int) Math.min(scanCount, 2147483647L), id);
+                """, (int) Math.min(scanCount, 2147483647L), description, id);
         return scanCount;
     }
 
@@ -549,7 +554,7 @@ public class EcoPackInventoryRepository {
                 UPDATE SYSTEM.ECOPACK_INVENTORY
                 SET SCAN_COUNT=CASE WHEN NVL(SCAN_COUNT,0)>0 THEN SCAN_COUNT-1 ELSE 0 END,
                     STATUS=CASE WHEN STATUS='TERMINE' THEN 'EN_COURS' ELSE STATUS END,
-                    COMPLETED_AT=NULL
+                    COMPLETED_AT=NULL,DESCRIPTION=NULL
                 WHERE ID=?
                 """, id);
         recalculateIndicators(id);
@@ -559,7 +564,7 @@ public class EcoPackInventoryRepository {
         db.update("DELETE FROM SYSTEM.ECOPACK_INVENTORY_SCAN WHERE INVENTORY_ID=?", id);
         db.update("""
                 UPDATE SYSTEM.ECOPACK_INVENTORY
-                SET PN=NULL,CHAMP=NULL,STATUS='EN_COURS',COMPLETED_AT=NULL,STARTED=0,SCAN_COUNT=0,DUPLICATE_PROGRESS=0,
+                SET PN=NULL,CHAMP=NULL,STATUS='EN_COURS',COMPLETED_AT=NULL,DESCRIPTION=NULL,STARTED=0,SCAN_COUNT=0,DUPLICATE_PROGRESS=0,
                     DOUBLON_COUNT=0,MELANGE=0,MELANGE_REFS=NULL
                 WHERE ID=?
                 """, id);

@@ -16,7 +16,7 @@ final class ContainerLabelRenderer {
     private ContainerLabelRenderer() {}
 
     record Label(String title, String reference, String lot, String container, String context,
-                 String count, String operator, String finished, String barcode) {}
+                 String count, String operator, String finished, String description, String barcode) {}
 
     static byte[] pdf(Label label) {
         try (ByteArrayOutputStream output = new ByteArrayOutputStream()) {
@@ -42,6 +42,9 @@ final class ContainerLabelRenderer {
                 if (i < rows.length - 1) rule(canvas, baselines[i] - 21, 28, 297);
             }
             canvas.setLineWidth(1);
+            if (label.description() != null) {
+                text(canvas, bold, "Description : " + label.description(), 28, 49, 13, false, 270);
+            }
             canvas.rectangle(331, 240, 233, 73);
             canvas.stroke();
             text(canvas, bold, "Pièces OK uniques :", 447.5f, 283, 16, true, 220);
@@ -84,11 +87,14 @@ final class ContainerLabelRenderer {
                 ^FO40,765^GB732,2,2^FS
                 ^FO40,790^A0N,30,30^FB732,1,0,L^FD%s^FS
                 ^FO40,845^GB732,2,2^FS
-                ^FO95,910^BY3^BCN,165,Y,N,N^FD%s^FS
+                %s^FO95,910^BY3^BCN,165,Y,N,N^FD%s^FS
                 ^XZ
                 """.formatted(safe(label.title()), safe(label.reference()), safe(label.lot()),
                 safe(label.container()), safe(label.context()), safe(label.count()),
-                safe(label.operator()), safe(label.finished()), safe(label.barcode())))
+                safe(label.operator()), safe(label.finished()),
+                label.description() == null ? "" : "^FO40,855^A0N,24,16^FB732,1,0,L^FDDescription : "
+                        + safe(label.description()) + "^FS\n",
+                safe(label.barcode())))
                 .getBytes(StandardCharsets.UTF_8);
     }
 

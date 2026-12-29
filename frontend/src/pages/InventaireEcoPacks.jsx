@@ -587,10 +587,45 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
     })
   }
 
+  async function askForDescription(save) {
+    const options = { allowOutsideClick: false, allowEscapeKey: false, returnFocus: false }
+    const choice = await Swal.fire({
+      ...options,
+      title: 'Voulez-vous ajouter un commentaire ?',
+      showCancelButton: true,
+      confirmButtonText: 'Oui',
+      cancelButtonText: 'Non',
+    })
+    if (!choice.isConfirmed) return save(null)
+
+    const entry = await Swal.fire({
+      ...options,
+      title: 'Ajouter un commentaire',
+      input: 'text',
+      inputLabel: 'Description (30 caractères maximum)',
+      inputAttributes: { maxlength: '30' },
+      showCancelButton: true,
+      confirmButtonText: 'Valider',
+      cancelButtonText: 'Continuer sans commentaire',
+      showLoaderOnConfirm: true,
+      preConfirm: async value => {
+        try {
+          return await save(value.trim() || null)
+        } catch (err) {
+          const message = document.createElement('span')
+          message.textContent = errorMessage(err)
+          Swal.showValidationMessage(message.outerHTML)
+          return false
+        }
+      },
+    })
+    return entry.isConfirmed ? entry.value : save(null)
+  }
+
   async function finishRafale() {
     if (!detail?.lot?.id) return
     run(async () => {
-      const closed = await api.finish(detail.lot.id)
+      const closed = await askForDescription(description => api.finish(detail.lot.id, description))
       setDetail(closed)
       setScan('')
       setResult(null)
@@ -625,7 +660,12 @@ export default function InventaireEcoPacks({ pda = false, section: suppliedSecti
     run(async () => {
       try {
         const response = await api.scan(detail.lot.id, value)
-        setDetail(response.detail)
+        let updated = response.detail
+        if (updated.lot.status === 'TERMINE' && updated.lot.mode === 'CONNUE') {
+          updated = await askForDescription(description =>
+            description === null ? response.detail : api.describeCompletedLot(updated.lot.id, description))
+        }
+        setDetail(updated)
         if (response.result === 'OK') setCancelledScansLotId(null)
         const rejected = response.duplicate || response.result === 'MELANGE' || response.result === 'NOK'
         setResult(rejected ? null : response)

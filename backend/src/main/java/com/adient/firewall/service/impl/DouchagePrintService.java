@@ -211,6 +211,7 @@ public class DouchagePrintService {
                 "Opérateur : " + lot.operateur(),
                 "Fin du contrôle : " + ("INCOMPLET".equals(repo.status(lot.id())) ? "non terminé"
                         : dateValidation.format(DateTimeFormatter.ofPattern("dd/MM/uuuu HH:mm:ss"))),
+                null,
                 lot.numeroContenant() == null ? lot.pnGalia() : lot.numeroContenant());
     }
 }

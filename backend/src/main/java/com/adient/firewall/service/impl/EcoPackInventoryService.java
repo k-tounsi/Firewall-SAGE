@@ -177,13 +177,34 @@ public class EcoPackInventoryService {
         return detail(id, 1);
     }
 
-    public Detail finish(long id, String operator) {
+    public Detail finish(long id, String operator, String description) {
         String actor = DouchageRules.operator(operator);
         inventories.lock(id);
         EcoPackInventoryRepository.Inventory lot = inventories.find(id);
         if (!lot.operator().equals(actor)) throw new AccessDeniedException("Ce lot appartient à un autre opérateur.");
-        inventories.finish(id);
+        if (!"TERMINE".equals(lot.status())) inventories.finish(id, normalizeDescription(description));
         return detail(id, 1);
+    }
+
+    public Detail describeCompletedLot(long id, String operator, String description) {
+        String actor = DouchageRules.operator(operator);
+        inventories.lock(id);
+        EcoPackInventoryRepository.Inventory lot = inventories.find(id);
+        if (!lot.operator().equals(actor)) throw new AccessDeniedException("Ce lot appartient à un autre opérateur.");
+        if (!"TERMINE".equals(lot.status()) || !"CONNUE".equals(lot.mode())) {
+            throw new IllegalArgumentException("Le lot en quantité connue doit être terminé.");
+        }
+        inventories.setDescription(id, normalizeDescription(description));
+        return detail(id, 1);
+    }
+
+    private String normalizeDescription(String description) {
+        if (description == null || description.isBlank()) return null;
+        String value = description.strip();
+        if (value.length() > 30 || value.codePoints().anyMatch(Character::isISOControl)) {
+            throw new IllegalArgumentException("La description doit tenir sur une ligne de 30 caractères maximum.");
+        }
+        return value;
     }
 
     public ScanResult scan(long id, String label, String operator) {

@@ -18,7 +18,7 @@ class EcoPackPrintServiceTest {
         var inventory = mock(EcoPackInventoryRepository.class);
         var service = new EcoPackPrintService(mock(DouchageRepository.class), inventory);
         var lot = new EcoPackInventoryRepository.Inventory(130, 2, "P6878136-AD", "6878136-AD", "5235",
-                "TERMINE", LocalDateTime.now(), 2, true, true, 2, "CONNUE", null, "LDLDL", 0, false, null);
+                "TERMINE", LocalDateTime.now(), 2, true, true, 2, "CONNUE", null, "LDLDL", 0, false, null, null);
         when(inventory.find(130)).thenReturn(lot);
         when(inventory.lastScanDate(130)).thenReturn(LocalDateTime.of(2026, 12, 19, 13, 14, 50));
 
@@ -28,6 +28,7 @@ class EcoPackPrintServiceTest {
             assertTrue(text.contains("Dernier scan enregistré : 19/12/2026 13:14:50"));
             assertFalse(text.contains("Fin du contrôle : 19/12/2026"));
             assertFalse(text.contains("date non enregistrée"));
+            assertFalse(text.contains("Description"));
         } finally { reader.close(); }
     }
 
@@ -37,7 +38,7 @@ class EcoPackPrintServiceTest {
         var inventory = mock(EcoPackInventoryRepository.class);
         var service = new EcoPackPrintService(printers, inventory);
         var lot = new EcoPackInventoryRepository.Inventory(129, 21, "P6878136-AD", "6878136-AD", "5235",
-                "INCOMPLET", LocalDateTime.now(), 1, true, true, 1, "CONNUE", null, "LDLDL", 0, false, null);
+                "INCOMPLET", LocalDateTime.now(), 1, true, true, 1, "CONNUE", null, "LDLDL", 0, false, null, null);
         when(inventory.find(129)).thenReturn(lot);
 
         var reader = new PdfReader(service.pdfInventoryLot(129, "5235"));
@@ -60,7 +61,7 @@ class EcoPackPrintServiceTest {
         var inventory = mock(EcoPackInventoryRepository.class);
         var service = new EcoPackPrintService(printers, inventory);
         var lot = new EcoPackInventoryRepository.Inventory(128, 3, "6878136-AD", "6878136-AD", "5235",
-                "TERMINE", LocalDateTime.now(), 3, true, true, 3, "CONNUE", null, "LDLDL", 0, false, null);
+                "TERMINE", LocalDateTime.now(), 3, true, true, 3, "CONNUE", null, "LDLDL", 0, false, null, "Bac vérifié");
         when(inventory.find(128)).thenReturn(lot);
         when(inventory.completionDate(128)).thenReturn(LocalDateTime.of(2026, 12, 22, 17, 42, 11));
 
@@ -76,7 +77,9 @@ class EcoPackPrintServiceTest {
                 assertTrue(text.contains("CONTENU DU CONTENANT"));
                 assertTrue(text.contains("INVENTAIRE CONFORME"));
                 assertTrue(text.contains("Référence PN : 6878136-AD"));
-                assertTrue(text.contains("Fin du contrôle : 22/12/2026 17:42:11"));
+                int endOfControl = text.indexOf("Fin du contrôle : 22/12/2026 17:42:11");
+                assertTrue(endOfControl >= 0);
+                assertTrue(text.indexOf("Description : Bac vérifié") > endOfControl);
                 assertFalse(text.contains("SIMULATION"));
             } finally { reader.close(); }
         } catch (Exception error) {

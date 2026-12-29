@@ -108,6 +108,7 @@ public class EcoPackPrintService {
                 "Pièces OK uniques : " + lot.progress() + " / " + lot.quantity(),
                 "Opérateur : " + lot.operator(),
                 controlDate,
+                lot.description(),
                 labelSerial(lot));
     }
 

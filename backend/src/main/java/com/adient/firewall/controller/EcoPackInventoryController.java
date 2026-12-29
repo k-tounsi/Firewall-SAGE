@@ -33,6 +33,7 @@ public class EcoPackInventoryController {
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(ApiResponse.error(message));
     }
     public record CreateRequest(Integer quantity, String mode, String pn, String serial, String poste) {}
+    public record DescriptionRequest(String description) {}
     public record ModeRequest(String mode, Integer quantity, String pn, String serial, String poste) {}
     public record ScanRequest(String label, boolean confirmDuplicate) {
         public ScanRequest(String label) {
@@ -113,8 +114,17 @@ public class EcoPackInventoryController {
     }
 
     @PostMapping("/{id}/finish")
-    public ApiResponse<EcoPackInventoryService.Detail> finish(@PathVariable long id, Authentication auth) {
-        return ApiResponse.ok(service.finish(id, auth.getName()));
+    public ApiResponse<EcoPackInventoryService.Detail> finish(@PathVariable long id,
+                                                                @RequestBody(required = false) DescriptionRequest request,
+                                                                Authentication auth) {
+        return ApiResponse.ok(service.finish(id, auth.getName(), request == null ? null : request.description()));
+    }
+
+    @PutMapping("/{id}/description")
+    public ApiResponse<EcoPackInventoryService.Detail> describeCompletedLot(@PathVariable long id,
+                                                                             @RequestBody DescriptionRequest request,
+                                                                             Authentication auth) {
+        return ApiResponse.ok(service.describeCompletedLot(id, auth.getName(), request.description()));
     }
 
     @PostMapping("/{id}/scans/last/cancel")

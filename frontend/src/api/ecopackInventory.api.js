@@ -11,7 +11,8 @@ export const ecoPackInventoryApi = {
   create: payload => http.post(base, payload).then(unwrap),
   changeMode: (id, payload) => http.put(`${base}/${id}/mode`, payload).then(unwrap),
   close: id => http.post(`${base}/${id}/close`).then(unwrap),
-  finish: id => http.post(`${base}/${id}/finish`).then(unwrap),
+  finish: (id, description) => http.post(`${base}/${id}/finish`, { description }).then(unwrap),
+  describeCompletedLot: (id, description) => http.put(`${base}/${id}/description`, { description }).then(unwrap),
   cancelLast: id => http.post(`${base}/${id}/scans/last/cancel`).then(unwrap),
   print: (id, printerId) => http.post(`${base}/${id}/print`, null, {
     params: printerId ? { printerId } : undefined,
