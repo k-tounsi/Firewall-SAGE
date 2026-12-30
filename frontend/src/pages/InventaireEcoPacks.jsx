@@ -97,7 +97,7 @@ function InventoryArchives() {
           <tbody>{data.lots.map(({ lot, archivedAt }) => <tr key={lot.id}>
             <td>#{lot.id}</td><td>{lot.pn || '—'}</td><td>{lot.serialCode || `SINV${lot.id}`}</td>
             <td><StatusBadge status={lot.status} /></td><td>{lot.operator}</td><td>{date(archivedAt)}</td>
-            <td><button type="button" className="btn btn-outline" onClick={() => setSelectedLot(lot)}>Voir les scans</button></td>
+            <td><button type="button" className="btn btn-outline" onClick={() => setSelectedLot(lot)}>Voir les scans</button> <button type="button" className="btn btn-outline" onClick={async event => { const button = event.currentTarget; if (!await confirmAction(`Restaurer le lot #${lot.id} dans l’historique ?`)) return; button.disabled = true; try { await api.restoreHistoryLot(lot.id); setSelectedLot(null); setData(await api.archives(page)); } catch (err) { setError(errorMessage(err)); } finally { button.disabled = false; } }}>Restaurer dans l’historique</button></td>
           </tr>)}</tbody>
         </table></div>
         <Pagination page={data.page} totalPages={totalPages(data.total)} total={data.total} limit={50} onPage={setPage} />

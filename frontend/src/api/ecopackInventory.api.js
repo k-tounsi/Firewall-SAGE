@@ -4,6 +4,7 @@ const base = '/douchage/inventaire-ecopacks'
 export const ecoPackInventoryApi = {
   list: (page, project) => http.get(base, { params: { page, project } }).then(unwrap),
   historyProjects: () => http.get(`${base}/history/projects`).then(unwrap),
+  restoreHistoryLot: id => http.post(`${base}/history/archives/${id}/restore`).then(unwrap),
   archives: page => http.get(`${base}/history/archives`, { params: { page } }).then(unwrap),
   archivedDetail: (id, page) => http.get(`${base}/history/archives/${id}`, { params: { page } }).then(unwrap),
   historyPartProjects: scans => http.get(`${base}/history/part-projects`, { params: { scans } }).then(unwrap),

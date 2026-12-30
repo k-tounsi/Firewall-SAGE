@@ -162,6 +162,10 @@ public class EcoPackInventoryService {
         inventories.clearAll();
     }
 
+    public void restoreHistoryLot(long id) {
+        inventories.restoreHistoryLot(id);
+    }
+
     public void archiveHistoryLot(long id) {
         inventories.archiveHistoryLot(id);
     }

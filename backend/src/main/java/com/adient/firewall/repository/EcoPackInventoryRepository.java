@@ -597,6 +597,10 @@ public class EcoPackInventoryRepository {
                 """, id);
     }
 
+    public void restoreHistoryLot(long id) {
+        int restored = db.update("UPDATE SYSTEM.ECOPACK_INVENTORY SET ARCHIVED_AT=NULL WHERE ID=? AND ARCHIVED_AT IS NOT NULL", id);
+        if (restored == 0) throw new java.util.NoSuchElementException();
+    }
     public void archiveHistoryLot(long id) {
         int archived = db.update("UPDATE SYSTEM.ECOPACK_INVENTORY i SET ARCHIVED_AT=CURRENT_TIMESTAMP"
                 + HISTORY_LOT_CONDITION + " AND i.ID=?", id);

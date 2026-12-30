@@ -173,6 +173,12 @@ public class EcoPackInventoryController {
         return ApiResponse.ok(service.clearScans(id));
     }
 
+    @PostMapping("/history/archives/{id}/restore")
+    @PreAuthorize("hasRole('SUPERADMIN')")
+    public ApiResponse<Void> restoreHistoryLot(@PathVariable long id) {
+        service.restoreHistoryLot(id);
+        return ApiResponse.ok(null, "Lot restaure dans l'historique.");
+    }
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN','SUPERADMIN')")
     public ApiResponse<Void> archiveHistoryLot(@PathVariable long id) {
